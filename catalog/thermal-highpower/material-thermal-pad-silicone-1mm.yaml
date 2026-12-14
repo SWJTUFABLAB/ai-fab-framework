@@ -1,0 +1,61 @@
+# COTS 器件卡 · 1.0 mm 导热硅胶垫 / 硅脂 TIM 工艺参考卡
+# 渠道：Arctic TP-3 官方用户手册（source_url：越薄热阻越低、0.5/1.0/1.5 mm 厚度系、
+# 极软需小心贴装）；零售规格页补充：55 Shore 00、-40~150 C、UL94 V-0、
+# 压缩率 42%@50psi、击穿 7.6 kV/mm。注意：Arctic 官方明确不公布 W/mK 数值
+# （见 conflicts）；契约 1.5–6 W/mK 为通用导热垫行业区间口径。
+# 证据：E1_wiki_only（官方手册 + 零售规格页）。本卡不含任何 E3 实测数据。
+id: material-thermal-pad-silicone-1mm
+name: "导热硅胶垫 1.0 mm（TIM 工艺参考 / 1.5–6 W/m·K / 压缩 15–30%）"
+sku: "通用 1.0 mm 导热硅胶垫 / 锚点 Arctic TP-3 100×100×1.0 mm（ACTPD 系）"
+source_url: "https://support.arctic.de/ko/tp-3"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: null      # 100×100×1.0 约 34 g（比重 3.4 g/cm3 零售页口径），按需裁切
+envelope_mm:
+  length: 100.0       # 片材 100×100（另有 120×20 等），按热源 footprint 裁切
+  width: 100.0
+  thickness_pcb: null
+  max_height_with_components: 1.0    # 自由态厚 1.0；设计压缩后 0.7–0.85
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 0.0
+  recommended_screw: "none（耗材）；配合 M3 螺钉/压板刚性压紧使用"
+  notes: >-
+    导热垫不是结构胶：>5 W 热源必须刚性压紧（THM-TEMP-03），垫子只填隙不承重；
+    裁切略大于热源 footprint（每边 +1 mm），双面保护膜贴装后再撕，防拉伸变形。
+connector_keepout:
+  type: "无电气接口（绝缘耗材）"
+  orientation: "夹于热源（COB 铝基板）与散热片底面之间，全面积覆盖无气泡"
+  clearance_mm: 0.0
+  notes: >-
+    压缩率设计 15–30%（契约口径）：1.0 mm 压到 0.70–0.85 mm；
+    螺钉压紧力矩对角分级上紧，避免单边翘起；严禁两片叠用（界面热阻翻倍）；
+    平整刚性贴合面优先薄层硅脂（R_cs 更低），垫子用于有间隙/需绝缘的工况。
+electrical:
+  voltage_v: "电绝缘：击穿场强 7.6 kV/mm（零售规格页）；体积电阻 2.69×10^12 Ω·cm"
+  peak_current_ma: 0
+  interface: "热界面材料（TIM）：tim_type = silicone_pad（THM-TEMP-03 合法值）"
+  notes: >-
+    导热系数口径：通用导热垫行业区间 1.5–6 W/m·K（契约口径）；Arctic 官方拒绝标注
+    W/mK（认为行业虚标），以热阻表征。设计核算（E2_calc，THM-TEMP-01/02 输入）：
+    R_tim = t/(k·A)；1.0 mm 压缩到 0.7 mm、k=3 W/m·K、20×20 mm 接触面：
+    R_cs ≈ 0.0007/(3×0.0004) ≈ 0.58 C/W → Track C 取 R_cs 0.5–0.6 保守核算；
+    同面薄层硅脂（k≈3、BLT 0.05 mm）R_cs ≈ 0.04 C/W 量级——平整压紧面硅脂更优。
+    耐温 -40~150 C、UL94 V-0（零售规格页）；硬度 55 Shore 00 极软，
+    压缩率 42%@50psi（零售页）>契约 15–30% 设计带，轻压即可贴合。
+    硅脂替代工艺：涂薄压匀 BLT<0.1 mm，严禁厚涂（THM-TEMP-03）。
+kicad_footprint:
+  name: "COTS_External_Module"
+  standard_fallback: "N/A（耗材，无封装；CAD 按压缩后厚度 0.7–0.85 mm 建夹层）"
+conflicts:
+  - field: "导热系数标注口径"
+    values:
+      - "契约：通用导热垫 1.5–6 W/m·K（行业区间，设计取中值 3 核算）"
+      - "Arctic 官方：明确不公布 W/mK 数值，以热阻/压缩特性表征（零售页流传 6 W/mK 未经官方确认）"
+  - field: "压缩率口径"
+    values:
+      - "契约设计带 15–30%（结构压紧力可控范围）"
+      - "TP-3 零售规格：42%@50psi（材料能力上限，非设计目标）"
+  - field: "待到货复核项"
+    values:
+      - "实测厚度公差/硬度、压缩后回弹、装机 R_cs（热电偶法，未实测不得标 E3）"

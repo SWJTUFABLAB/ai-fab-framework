@@ -1,0 +1,62 @@
+# COTS 器件卡 · RY85 一次性温度保险丝（85 °C 热熔断兜底）
+# 渠道：RY/RYB 系列规格书（source_url，IEC60691 公差口径）+ 富宽源/远达/TP 等多厂参数表
+# （RY85：Tf 85 C / Th 58 C / Tm 125 C / 250VAC 5A·10A；轴向金属壳 Ø4×11.2 mm）。
+# 关键坑：保持温度 Th=58 C——安装点正常长期温度必须 <58 C，否则正常使用时误熔断；
+# DC 分断能力商页普遍未标（AC 250V 口径），20V DC 应用须按到货规格书核验。
+# 证据：E1_wiki_only（规格书 + 厂商参数表）。本卡不含任何 E3 实测数据。
+id: fuse-thermal-85c-cutoff
+name: "RY85 一次性温度保险丝（Tf 85 °C / 250V·10A / 轴向金属壳）"
+sku: "RY85（RY 系列金属壳温度保险丝，5A/10A 版按回路选型）"
+source_url: "https://m.korean.fuse-china.com/photo/fuse-china/document/25668/RY%20RYB%20series%20thermal%20fuse%20datasheet.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: null      # 约 1 g 级，待称重
+envelope_mm:
+  length: 11.2        # 本体轴向长 11.2（商页）；引脚长另计（典型 25~30 mm 可剪）
+  width: 4.0          # 本体 Ø4.0
+  thickness_pcb: null
+  max_height_with_components: 4.0
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 0.0
+  recommended_screw: "none（轴向引脚件）；压接/点焊优先，焊接须散热夹钳+快速焊"
+  notes: >-
+    焊接热会直接熔断感温体：引脚留 >=10 mm 散热长度、夹散热钳、<=3 s 快速焊（工艺口径）；
+    本体贴装于被保护热点（COB 基板边缘/散热片根部），Kapton+导热环氧固定，
+    严禁悬空（测不到热点=兜底失效）。
+connector_keepout:
+  type: "轴向双引脚（Ø1.0 mm 级镀铜/镀锡）"
+  orientation: "串入被保护回路（COB 供电正端或主输入）；本体轴向贴热点"
+  clearance_mm: 2.0
+  notes: >-
+    引脚折弯距本体 >=3 mm 防应力裂壳；与 NTC 闭环（sensor-ntc-10k-b3950-probe）
+    完全解耦：NTC 75 C 软件停机在前，85 C 硬件熔断兜底在后（THM-TEMP-05）。
+electrical:
+  voltage_v: "额定 250 VAC（规格书）；20V DC 低压应用须核验 DC 分断口径（见 conflicts）"
+  peak_current_ma: 10000   # 10A 版；另有 5A 版。分断电流 15A/22.5A（TP 规格书口径）
+  interface: "串联一次性热熔断（IEC60691：Tf 公差 +0/-10 C）"
+  notes: >-
+    温度三参数（E1 规格书/厂商表）：额定动作温度 Tf=85 C（IEC60691 +0/-10 C 公差）、
+    保持温度 Th=58 C（长期通电不得超此温度）、极限温度 Tm=125 C（熔断后耐受）。
+    安装点选择（E2_calc）：Track C 散热片稳态 ~60–70 C 区域不可贴（>Th 误熔断），
+    应贴 COB 基板边缘热点——正常 <58 C、风扇失效时最先冲 85 C 的位置；
+    装机后须热像/热电偶确认正常工况 <58 C（未实测，到货验证项）。
+    一次性器件：熔断后必须更换并排查根因，严禁短接复用。
+    与电流保险丝分工：本件防热失控，过流/短路兜底另配 PTC/熔断器（THM-MAT-05）。
+kicad_footprint:
+  name: "COTS_External_Module"
+  standard_fallback: "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal（引脚件近似，按实物改孔距）"
+conflicts:
+  - field: "额定电流版本"
+    values:
+      - "RY85 有 5A 与 10A 两版（TP 规格书）；20V/1.5A 回路两版均够用，按所购核验"
+  - field: "DC 分断能力口径"
+    values:
+      - "规格书/商页普遍标 250VAC；DC 额定未明示，20V DC 应用须向厂商确认或到货验证"
+  - field: "保持温度口径"
+    values:
+      - "TP/富宽源参数表：RY85 Th=58 C"
+      - "部分商页只标 85 C 不标 Th——按 58 C 保守设计"
+  - field: "待到货复核项"
+    values:
+      - "本体尺寸（Ø4×11.2 为商页口径）、引脚材质/直径、实际动作温度抽检"

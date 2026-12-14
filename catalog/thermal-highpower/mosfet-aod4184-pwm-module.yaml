@@ -1,0 +1,62 @@
+# COTS 器件卡 · AOD4184 / LR7843 逻辑电平大电流 N-MOSFET PWM 驱动模块（XY-MOS / D4184）
+# 渠道：IC 级参数来自 AOS AOD4184/AOI4184 官方数据手册（source_url）；模块级尺寸
+# 34×17×12 mm 与 5–36V/15A/触发 3.3–20V/PWM 0–20kHz 来自 ElectroPeak/UNIT 等多商页
+# （https://electropeak.com/aod4184a-power-mosfet-pwm-switch，见 conflicts）。
+# 双 AOD4184 并联版通行；LR7843（IRLR7843 兼容）版本参数须按所购板核验。需到货卡尺复核。
+# 证据：E1_wiki_only（官方数据手册 + 商页）。本卡不含任何 E3 实测数据。
+id: mosfet-aod4184-pwm-module
+name: "D4184 双 MOSFET PWM 驱动模块（AOD4184 / 5–36V·15A / 3.3V 逻辑可驱）"
+sku: "XY-MOS / D4184 模块（2×AOD4184）；兼容 LR7843 版按实物核验"
+source_url: "https://www.aosmd.com/res/datasheets/AOI4184.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: 5.0       # 商页标约 5 g，待称重
+envelope_mm:
+  length: 34.0        # ElectroPeak 34×17×12；另见 34.3×17×11.5 口径（conflicts）
+  width: 17.0
+  thickness_pcb: 1.6
+  max_height_with_components: 12.0   # 含接线端子顶高
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 3.0    # 板端 2×Ø3 级安装孔（待卡尺确认孔位坐标）
+  recommended_screw: "M2.5/M3（按实测孔径）；或尼龙柱架空"
+  notes: "端子侧留螺丝刀操作空间；模块远离热源 >=20 mm 或置于进风上游（THM-MAT-03 精神）。"
+connector_keepout:
+  type: "螺钉端子×2 组（VIN±/OUT±，5.08 mm 蓝色端子）+ 信号排针（TRIG/PWM、GND）"
+  orientation: "功率端子在长轴一端，信号排针另一端；低边开关拓扑（切负载负极）"
+  clearance_mm: 10.0
+  notes: >-
+    端子进出线留 >=10 mm 折弯空间；大电流回路用 >=105 C 硅胶线（THM-MAT-04）；
+    负载正极接电源+，负极接 OUT−；电源−与 MCU GND 必须共地；
+    感性负载（电机/电磁阀）必须外加续流二极管，本模块无内置吸收。
+electrical:
+  voltage_v: "功率回路 5–36 VDC（模块商页）；触发信号 3.3–20 VDC（3.3V 逻辑直驱 OK）"
+  peak_current_ma: 30000   # 商页：持续 15 A（无附加散热）、30 A/10 s 峰值；IC 级 50 A@Vgs10V
+  interface: "低边 N-MOS 开关；PWM 0–20 kHz（商页）；TRIG 高电平导通"
+  notes: >-
+    IC 级（E1 数据手册）：AOD4184/AOI4184 VDS 40 V、VGS ±20 V、ID 50 A@Vgs=10V、
+    RDS(on) <8 mΩ@10V / <11 mΩ@4.5V、Tj -55~175 C、DPAK、100% UIS 测试。
+    3.3V 驱动注意（E2_calc）：Vgs=3.3V 时 RDS(on) 高于 4.5V 标定值，建议 <=5 A 无附加散热；
+    20V/1A COB 工况导通损耗 <0.05 W 量级，无需散热片。
+    模块级（E1 商页）：15 A 持续为「无附加散热」宣称值，端子/覆铜温升未实测，
+    大电流长时间工况须按 THM-TEMP-01/02 复核并留降额；光耦隔离版触发极性可能相反，按实物核验。
+    XIAO 引脚映射：COB 调光 D1/GPIO2、风扇调速 D3/GPIO4（THM-TEMP-05 附表 A-1）。
+kicad_footprint:
+  name: "COTS_External_Module"
+  standard_fallback: "N/A（模块级，自建 34×17 mm 板框+端子/排针坐标，待卡尺）"
+conflicts:
+  - field: "模块尺寸口径"
+    values:
+      - "34×17×12 mm（ElectroPeak/UNIT/多商页）"
+      - "34.3×17×11.5 mm（myproject 商页）；3.4×1.7×1.7 cm（个人评测页，高度存疑）"
+  - field: "电流能力口径"
+    values:
+      - "商页：15 A 持续（无散热）/ 30 A 10 s 峰值"
+      - "IC 数据手册：单管 50 A@Vgs10V 为硅极限（封装/PCB 实际远达不到，严禁按 50A 设计）"
+  - field: "MOSFET 型号版本"
+    values:
+      - "AOD4184/AOD4184A 双管版（本卡锚点）"
+      - "LR7843（IRLR7843 兼容）单/双管版：VDS 30 V 级，参数须按所购板另核"
+  - field: "待卡尺复核项"
+    values:
+      - "安装孔径/坐标、端子间距与顶高、信号排针针序（TRIG/GND 排列各版不同）"

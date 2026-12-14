@@ -1,0 +1,60 @@
+# COTS 器件卡 · NTC 10kΩ B3950 测温探头（玻封 MF58 / 不锈钢壳探头两版）
+# 渠道：不锈钢 M8 螺纹探头版参数来自 AMWEI 官方产品页（source_url：10K B3950、
+# Φ5×30 mm、-30~105 C、±1.5 C、绝缘 500VDC/100MΩ、耐压 1200VAC）；
+# 玻封 MF58 与 B 常数公差锚点另见 Ametherm PANW 页（B3950±2%、耗散常数 7.2 mW/C）。
+# R-T 速查为 B 方程 E2_calc 核算值。需到货冰水/沸水两点标定后才可升级证据。
+# 证据：E1_wiki_only（厂商页 + B 方程核算）。本卡不含任何 E3 实测数据。
+id: sensor-ntc-10k-b3950-probe
+name: "NTC 10kΩ B3950 测温探头（玻封/不锈钢壳 / 贴散热片过温闭环）"
+sku: "通用 MF58 10K B3950 玻封 / AMWEI M8 螺纹不锈钢探头（Φ5×30）"
+source_url: "https://amwei.com/m8-threaded-steel-ntc-10k-ohm-beta-3950k-probe/"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: null      # 探头+引线约 5~15 g（视线长），待称重
+envelope_mm:
+  length: 30.0        # M8 螺纹探头 Φ5×30（AMWEI）；玻封 MF58 约 Φ2×4
+  width: 5.0
+  thickness_pcb: null
+  max_height_with_components: 5.0
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 0.0
+  recommended_screw: "M8×1 螺纹旋入（螺纹版）；玻封版用导热环氧/导热垫+Kapton 贴装"
+  notes: >-
+    必须紧贴主热源/散热片（THM-TEMP-05：temp_sensor_on_heatsink）；
+    推荐贴 COB 基板边缘或散热片根部热点区；悬空测空气=测不准+分钟级滞后，硬 FAIL。
+connector_keepout:
+  type: "2 线引出（PVC/硅胶线，0.5–1 m 常见；玻封版径向引脚）"
+  orientation: "探头轴向贴装，引线沿散热片鳍槽走线并固定"
+  clearance_mm: 2.0
+  notes: >-
+    引线远离 COB 焊盘高温区；探头金属壳与带电体之间确认绝缘
+    （AMWEI 标绝缘 500VDC/100MΩ、耐压 1200VAC）；采样线远离 PWM 功率线防串扰。
+electrical:
+  voltage_v: "分压供电 3.3 V（10 kΩ 1% 上拉）；采样点并 100 nF 滤波"
+  peak_current_ma: 1     # 分压回路 <0.2 mA 量级；自热须 <耗散常数容许（7.2 mW/C 级）
+  interface: "模拟电阻输出 → XIAO D0/GPIO1（ADC1_CH0，WiFi 共存；ADC2 不可用）"
+  notes: >-
+    R25=10 kΩ，B25/85=3950 K（AMWEI/Ametherm，B 公差 ±2% 级）；
+    测温精度 ±1.5 C（-30~105 C，AMWEI 页）；工作范围受引线皮限制：PVC 版 -20~105 C、
+    硅胶/PTFE 版 -40~150 C（商页口径，贴 85 C 热点选硅胶线版）。
+    B 方程核算（E2_calc）：T[K]=1/(1/298.15+ln(R/10000)/3950)；
+    速查：25 C≈10.0k、65 C≈2.09k、75 C≈1.49k、85 C≈1.09k。
+    Track C 三级闭环：65 C 降亮 50%+风扇满速 → 75 C 关断 COB → 85 C 热保险丝兜底
+    （THM-TEMP-05）。自热控制：分压电流小、可间歇采样；两点标定（冰水 0 C/沸水 100 C）
+    后误差可收敛到 ±1 C 级（工艺目标，未实测）。
+kicad_footprint:
+  name: "COTS_External_Module"
+  standard_fallback: "N/A（探头件；板上留 2P 端子 + 10k 上拉电阻 + 100nF）"
+conflicts:
+  - field: "封装版本口径"
+    values:
+      - "玻封 MF58（Φ2×4 级，响应快，适合点温）"
+      - "不锈钢壳探头（Φ5×25/30/50 多规格，防水耐磨，热时间常数秒级）"
+  - field: "B 常数与精度口径"
+    values:
+      - "AMWEI：B3950、±1.5 C（-30~105 C）"
+      - "Ametherm PANW：10k±5%、B3950±2%、-50~150 C（不同厂商公差带不同）"
+  - field: "待到货复核项"
+    values:
+      - "探头直径/长度/线长/线皮耐温、R25 实测值与 B 值（两点标定）"

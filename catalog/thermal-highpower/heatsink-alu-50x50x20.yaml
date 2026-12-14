@@ -1,0 +1,62 @@
+# COTS 器件卡 · 50×50×20 mm 挤压铝散热片
+# 渠道：同尺寸厂商实测锚点——Luxeon Star LPD50-20B（50×50×20 针鳍，自然对流 5.9 C/W，
+# source_url）与 ATS 50×50×20 挤型（4.14 C/W @100 LFM 弱风，DigiKey 4666522）。
+# 契约口径：密鳍挤型被动 ~6–8 C/W、4010 强冷 ~1.8–2.5 C/W 为工程经验值（见 conflicts）。
+# 热阻强依赖鳍型/风速/TIM/压紧，严禁把强冷数值用于被动设计。需到货实测升级证据。
+# 证据：E1_wiki_only（厂商页 + 工程经验）。本卡不含任何 E3 实测数据。
+id: heatsink-alu-50x50x20
+name: "挤压铝散热片（50×50×20 mm / 密鳍直通道 / 被动+4010 强冷两用）"
+sku: "通用 50*50*20 铝挤散热片 / 锚点 Luxeon Star LPD50-20B、ATS-01D-123-C1-R0"
+source_url: "https://www.luxeonstar.com/50mm-square-5.9-degree-cw-alpha-heat-sink"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: null      # Luxeon 针鳍版 86.2 g；通用挤型约 60~90 g，待称重
+envelope_mm:
+  length: 50.0
+  width: 50.0
+  thickness_pcb: null
+  max_height_with_components: 20.0   # 含鳍高；基板厚典型 3~5 mm 待卡尺
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 0.0
+  recommended_screw: "none（通用挤型无厂孔）；M3 自攻攻入鳍间槽，或压板/弹簧推钉刚性压紧"
+  notes: >-
+    Track C 用 M3 螺钉+压板把 COB 铝基板刚性压紧在底面（THM-TEMP-03：>5 W 禁纯双面胶）。
+    鳍间槽宽典型 2.0~2.5 mm 可容 M3 自攻；底面平面度与粗糙度影响 R_cs，贴前脱脂。
+connector_keepout:
+  type: "无电气接口（纯热机械件）"
+  orientation: "鳍片通道方向必须与风扇出风平行（THM-FLOW-04）；被动工况鳍片竖直"
+  clearance_mm: 3.0
+  notes: >-
+    嵌入塑料壳体单边留热膨胀间隙 >=0.4 mm（THM-MAT-05，Track C 取 0.6）；
+    与塑料件空气间隙 >=3.0 mm + 金属隔热柱（THM-MAT-02）；
+    风扇出风面距鳍片净空 >=3.0 mm（THM-FLOW-03）。
+electrical:
+  voltage_v: "N/A（铝导体：与带电体之间须电气隔离，导热垫须绝缘型）"
+  peak_current_ma: 0
+  interface: "热接口：底面 TIM（硅脂/1.0 mm 导热垫）+ 刚性压紧"
+  notes: >-
+    热阻口径（THM-TEMP-02 选型输入）：密鳍挤型被动 ~6–8 C/W（工程经验）；
+    4010 直吹强冷 ~1.8–2.5 C/W（工程经验，Track C 核算取 2.2）；
+    厂商锚点：Luxeon 50×50×20 稀疏针鳍自然对流 5.9 C/W（E1 厂商页）、
+    ATS 同尺寸挤型 4.14 C/W @100 LFM（≈0.5 m/s 弱风，E1 分销页）。
+    15 W 热源 + 30 C 环境 + R_cs 0.5：强冷 2.2 时 T_case ≈ 30+15×2.7 = 70.5 C，
+    壳温预算 (85-30)/15-0.5 = 3.17 C/W，2.2 < 3.17 过线；被动 7.0 直接超标硬 FAIL。
+    铝为电导体：COB 铝基板焊盘与散热片之间用绝缘导热垫或确认基板绝缘层耐压。
+kicad_footprint:
+  name: "COTS_External_Module"
+  standard_fallback: "N/A（热机械件，无 PCB 封装；CAD 按 50×50×20 包络+鳍向建模）"
+conflicts:
+  - field: "被动热阻口径"
+    values:
+      - "契约：密鳍挤型 ~6–8 C/W（保守设计值）"
+      - "Luxeon 针鳍版厂商实测标称 5.9 C/W（稀疏椭圆鳍，自然对流更优）"
+      - "部分科普/商页宣称 2–3 C/W（乐观口径，未采信）"
+  - field: "强冷热阻口径"
+    values:
+      - "契约：4010 强冷 ~1.8–2.5 C/W（工程经验，Track C 取 2.2）"
+      - "ATS 4.14 C/W 仅 @100 LFM 弱风工况，不可与 4010 直吹混用"
+  - field: "待到货复核项"
+    values:
+      - "基板厚度/鳍数/鳍距/槽宽（M3 自攻可行性）、底面平面度、重量"
+      - "实际 R_sa 须按装机风道热电偶实测后才可升级 E3"

@@ -1,0 +1,60 @@
+# COTS 器件卡 · 20W 高显指 COB 摄影补光 LED 铝基板（5600K）
+# 渠道：高显指光谱锚点来自 Yuji BC 135L 官方页（source_url：Ra 典型 97/最低 95、
+# TLCI 98、TM-30 Rf/Rg 92/99、5600K 选项、摄影/广播照明定位）；注意 Yuji 原厂标定为
+# 9W/32–39V/300mA，与创客渠道 20W 集成版（约 18–20V/1A）串并结构不同（见 conflicts）。
+# 契约口径：20W 电功、热损耗按 14–16 W 保守核算（E2_calc：电功 70–80% 转热）、
+# 最大壳温 85 C。严禁混用两种版本的驱动参数。需按到货规格书核验。
+# 证据：E1_wiki_only（原厂页 + 商页/契约口径）。本卡不含任何 E3 实测数据。
+id: led-cob-20w-5600k-mcpcb
+name: "20W 高显指 COB 摄影补光 LED 铝基板（5600K / Ra>=95 / 约 18–20V·1A）"
+sku: "通用 20W 集成 COB 5600K 高显版 / 光谱锚点 Yuji YJ-BC-135L（P3150003.56）"
+source_url: "https://www.yujiintl.com/bc-135l/"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: null      # 20×20 铝基板版约 3~6 g，待称重
+envelope_mm:
+  length: 20.0        # 通用 20W 集成 COB 铝基板典型 20×20（待卡尺；Yuji 135L 为 13.5×13.5）
+  width: 20.0
+  thickness_pcb: 1.6  # 铝基板典型 1.0~1.6，待卡尺
+  max_height_with_components: 3.5   # 含围坝荧光胶面，待卡尺
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 0.0
+  recommended_screw: "none（基板无安装孔）；M3 压板压基板两缘，或导热环氧粘接+机械辅助"
+  notes: >-
+    >5 W 热源严禁纯双面胶粘挂散热片（THM-TEMP-03 硬 FAIL，Track C THM-PIT-003）；
+    压板不得遮压发光面与围坝；基板与散热片间 1.0 mm 绝缘导热垫或薄层硅脂。
+connector_keepout:
+  type: "+/− 焊盘（基板对角或同侧），硅胶线直焊"
+  orientation: "发光面朝上（+Z）；焊盘侧留 >=10 mm 走线折弯空间"
+  clearance_mm: 10.0
+  notes: >-
+    焊点远离发光面高温区；导线用 >=105 C 耐温硅胶线（THM-MAT-04，Track C 18AWG/200 C）；
+    供电回路串 85 C 温度保险丝（fuse-thermal-85c-cutoff）作硬件兜底；
+    NTC 探头贴基板边缘/散热片根部（THM-TEMP-05）。
+electrical:
+  voltage_v: "约 18–20 V（创客 20W 集成版商页口径）；Yuji BC 135L 原厂为 32–39 V，严禁混用"
+  peak_current_ma: 1000   # 契约口径约 1 A；恒流驱动或 PD 20V + PWM 限占空比
+  interface: "直流恒流负载；PWM 调光经 AOD4184 模块低边开关（mosfet-aod4184-pwm-module）"
+  notes: >-
+    热核算（E2_calc，THM-TEMP-01/02 输入）：电功 20 W，热损耗按 15.0 W 保守取值
+    （区间 14–16 W = 电功 70–80% 转热）；最大壳温 Tc_max 85 C（契约口径，按到货规格书核验）；
+    T_j_max 125 C、R_jc 1.0 C/W、R_cs 0.5 C/W 为 Track C 核算默认值。
+    光谱（E1 原厂页锚点）：高显指 COB Ra 典型 97/最低 95、TLCI 98、TM-30 92/99，
+    5600K 摄影/广播定位。摄影用途 PWM >=20 kHz 防卷帘条纹（THM-TEMP-05 附表 A-1）。
+    恒压 PD 20V 直驱 + PWM 时限流：占空比上限须按实测 Vf 核算，防过流（THM-MAT-05）。
+kicad_footprint:
+  name: "COTS_External_Module"
+  standard_fallback: "N/A（铝基板整机件；板上仅留 2P 大电流端子）"
+conflicts:
+  - field: "Vf/If 串并结构口径（本卡最大坑）"
+    values:
+      - "创客渠道 20W 集成版：约 18–20 V / 1 A（契约口径，商页待核）"
+      - "Yuji BC 135L 原厂：9 W 标定 / 32–39 V / 300 mA（同 LES 不同串并，严禁混用驱动）"
+  - field: "最大壳温口径"
+    values:
+      - "契约 Tc_max 85 C（工程核算值）；各厂规格书 75–85 C 不等，以到货规格书为准"
+  - field: "待到货复核项"
+    values:
+      - "基板尺寸/厚度/焊盘位置（20×20 为典型值）、实测 Vf@1A、发光面 LES 直径"
+      - "热损耗 14–16 W 为核算区间，装机热电偶实测后才可升级证据等级"

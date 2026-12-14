@@ -1,0 +1,171 @@
+# Domain Seed Pitfalls Ledger · thermal-highpower（高功率散热与风道）
+# 目标入库路径：knowledge/domains/thermal-highpower/seed-pitfalls.yaml
+# 本稿产出于 tmp/thermal-c-benchmark/（Track C），由总控三路交叉裁决后合并入库。
+#
+# 与 templates/pitfalls.yaml（fab-pitfalls/v1）同构，语义为「领域种子账本」：
+# 1. 种子条目（THM-PIT-XXX）是该领域公开社区最高频真实失效的预防性沉淀，非本仓实测记录；
+#    证据等级只允许 E1_datasheet（器件数据手册 / 厂商 Wiki）/ E2_calc，严禁标 E3_measured。
+# 2. 盲测/复刻项目一旦真实触发对应失效，按 Write-on-Fail 在项目 log/pitfalls.yaml 追加
+#    项目级 PIT-XXX，并用 seed_ref 引用本账本条目；修复前先补可执行回归检查。
+# 3. 改版必读（Read-before-Build）：打印/装配/上电前通读 entries[].invariant_rule.statement，
+#    并运行 python3 tools/fab_gates/thermal_gate.py <thermal-spec.json> 确认 0 FAIL。
+# 4. check_rule_id 严格对齐公共契约：THM-TEMP-01..05 / THM-FLOW-01..05 / THM-MAT-01..05
+#    （定义见 knowledge/domains/thermal-highpower/rules.md，Track A）。
+# 5. 规则语义映射（待交叉裁决）：本稿按派发提示词的列举顺序推定——
+#    TEMP-01 结温降额 / TEMP-02 散热片热阻 / TEMP-03 TIM 与刚性压紧 / TEMP-04 外壳防烫 / TEMP-05 过温保护闭环；
+#    FLOW-01 风口净面积 / FLOW-02 排风温升 / FLOW-03 叶轮净空与防回流 / FLOW-04 鳍片方向 / FLOW-05 格栅与风扇供电；
+#    MAT-01 壳体 HDT / MAT-02 热隔离 / MAT-03 热敏感避让 / MAT-04 导线耐温 / MAT-05 热膨胀与过流兜底。
+#    若 Track A 的最终切分不同，只需改写 check_rule_id / related_rule_ids，编号前缀不变。
+
+schema: fab-pitfalls/v1
+project: "thermal-highpower"          # 领域种子账本（domain seed），非单一项目日志
+updated: "2026-12-14"
+
+usage:
+  before_every_revision: "打印/装配/上电前先通读 entries[].invariant_rule.statement，并运行 python3 tools/fab_gates/thermal_gate.py <thermal-spec.json> 确认 0 FAIL。"
+  at_project_close: "运行 python3 scripts/harvest_lessons.py <project_dir> --bundle 汇总 repo_candidate，经用户确认后回流主仓库。"
+  seed_semantics: "本账本为领域种子：项目真实踩坑时按 Write-on-Fail 追加项目级 PIT-XXX 并以 seed_ref 引用本条目。"
+  status_values: [open, fixed, watching, template]
+  scope_values: [project_only, repo_candidate]
+  target_asset_values: [lesson, catalog, gate, cockpit, template]
+  detected_by_values: [agent_gate, user_review, physical_test]
+  evidence_level_values: [E1_datasheet, E2_calc, E3_measured]   # 种子条目禁用 E3_measured
+
+entries:
+  - id: "THM-PIT-001"
+    stage: "S3-CAD / S4-长亮"
+    title: "用 PLA 打印大功率灯/加热台外壳并直接贴合 70 °C 散热片，开机 10 分钟外壳软化变形卡死风扇"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "满功率长亮约 10 分钟后，贴近散热片的 PLA 壳壁开始发软、局部下凹，散热片定位松脱后与风扇叶轮干涉，风扇发出刮擦/卡死声，风量骤降；随后腔内温度加速上升，形成“越热越变形、越变形越堵风”的正反馈。"
+    root_cause: "PLA 玻璃化转变温度低（约 Tg 55–60 °C，HDT 红线 55 °C），而 20W COB/散热片稳态壳温约 70 °C 远超 PLA 软化点；散热片直接贴合塑料件且无隔热架空与空气间隙，热量直接传导进 PLA 结构，导致局部超过 Tg 后软化变形。"
+    fix: "已变形件：先断电降温，把发热源与壳体拆开，改用 PETG/ABS/ASA/PC 打印耐温件；临时缓解可用隔热垫片/铜柱把散热片与壳体隔开并加大风量。"
+    prevention: "按 THM-MAT-01 锁定壳体材料：`local_max_temp_c <= T_hdt_c - 15.0`（petg=70→55、abs/asa=95→80、pc=120→105、pla=55→40）；热源工作 >60 °C 且固定在塑料件上时按 THM-MAT-02 声明隔热铜柱并留 `air_gap_to_plastic_mm >= 3.0`。本标杆用 PETG + 5 mm 铜柱架空，local_max 52 °C ≤ 55 °C。"
+    check_rule_id: "THM-MAT-01"
+    related_rule_ids: ["THM-MAT-02", "THM-TEMP-04"]
+    invariant_rule:
+      statement: "enclosure_and_safety 中 local_max_temp_c 必须 <= T_hdt_c - 15.0（材料 HDT 表：pla=55/petg=70/abs=95/asa=95/pc=120/aluminum=200）；pla 且 local_max_temp_c > 40.0 即 THM-MAT-01 硬 FAIL；热源固定在塑料件上时 thermal_standoff_declared 必须为 true 且 air_gap_to_plastic_mm >= 3.0（<1.5 硬 FAIL）。"
+      kind: "spec_assert"
+      check: "enclosure_hdt_margin"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/thermal_gate.py"
+    evidence_level: "E1_datasheet"
+    evidence: "PLA/PETG/ABS/ASA/PC 玻璃化转变温度与 HDT 的通用材料数据（E1 级，具体以耗材厂商数据表为准）；热源壳温与壳体软化变形的社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "THM-PIT-002"
+    stage: "S3-CAD / S4-长亮"
+    title: "风扇紧贴密孔装饰格栅（开孔率 < 35%）且无排风口，风扇空转尖啸、风道憋死导致内部热累积"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "风扇高速空转并发出尖啸，但手放出风口几乎感觉不到风；开孔处仅微弱漏风，机内温度持续升高，散热片摸起来明显发烫却吹不出去。"
+    root_cause: "进/出风口开孔率过低（<35%）时格栅压阻过大，等效风量骤降；只有进风、无有效排风时腔内形成高压憋死风道，风扇在高压头工况下失速空转，几乎没有净气流带走热量。"
+    fix: "扩大格栅开孔、提高开孔率（推荐蜂窝 ≥55%），并在气流下游补开独立排风口，保证进/出风净面积都 >= 1 倍风扇扫风面积。"
+    prevention: "按 THM-FLOW-01 核算进/出风口净面积均 >= 1.0×fan_swept_area_mm2（目标 1.2×）；按 THM-FLOW-05 保证 grille_hole_max_mm <= 6.0 且 grille_open_area_ratio >= 0.55（<0.45 憋风硬 FAIL）。本标杆进/出风口均蜂窝 Ø4.5、开孔率 58.6%、净面积 1350 mm²（1.35×）。"
+    check_rule_id: "THM-FLOW-05"
+    related_rule_ids: ["THM-FLOW-01", "THM-FLOW-02"]
+    invariant_rule:
+      statement: "cooling_mode == active_fan 时 grille_open_area_ratio 必须 >= 0.55（<0.45 硬 FAIL，0.45–0.55 WARN），且 intake_net_area_mm2 与 exhaust_net_area_mm2 均 >= 1.0 * fan_swept_area_mm2（<0.80× 硬 FAIL，0.80–1.0× WARN）；任一不满足即 THM-FLOW-01/05 FAIL。"
+      kind: "spec_assert"
+      check: "vent_grille_open_area"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/thermal_gate.py"
+    evidence_level: "E2_calc"
+    evidence: "开孔率-风阻-有效风量的压损推导（E2）；防手指格栅开孔率经验红线（E1 级通识）；密孔格栅憋死风道的社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "THM-PIT-003"
+    stage: "S4-装配 / S4-上电"
+    title: "20W COB LED 只靠 3M 导热双面胶粘在铝散热片上，升温后背胶脱粘悬空数秒烧毁灯珠"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "刚开始灯珠正常点亮，几分钟后亮度突然下降或闪灭，拆开发现 COB 铝基板已从散热片脱落、悬空，灯珠表面烧黑/金线断裂；脱粘瞬间因失去散热路径，结温数秒内飙升过载烧毁。"
+    root_cause: "3M 导热双面胶只能提供很弱且不可靠的机械附着力，受热（>60 °C）与反复热胀冷缩后背胶软化、粘性下降；一旦热源与散热片之间出现微间隙（空气层，热阻极高），结温瞬间飙升，形成“越热越脱、越脱越热”的失效链。"
+    fix: "更换为刚性机械压紧方案：1.0 mm 导热硅胶垫 + 4×M3 螺钉把 COB 铝基板压紧在散热片基板上；对已烧毁灯珠整体更换。"
+    prevention: "按 THM-TEMP-03：热源与散热片间严禁空气干贴或纯双面胶，tim_type ∈ {thermal_paste, silicone_pad, thermal_epoxy, soldered_mcpcb}；P_diss > 5.0 W 时 mechanical_clamp_declared 必须为 true（禁纯双面胶挂重散热片）。本标杆 1.0 mm 硅胶垫 + 4×M3 螺钉刚性压紧。"
+    check_rule_id: "THM-TEMP-03"
+    related_rule_ids: ["THM-TEMP-02"]
+    invariant_rule:
+      statement: "heat_sources[] 每项 tim_type 必须为 {thermal_paste, silicone_pad, thermal_epoxy, soldered_mcpcb} 之一（'none' 硬 FAIL）；当 power_diss_w > 5.0 时 mechanical_clamp_declared 必须为 true，否则 THM-TEMP-03 FAIL。"
+      kind: "spec_assert"
+      check: "tim_clamp_requirement"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/thermal_gate.py"
+    evidence_level: "E1_datasheet"
+    evidence: "导热双面胶耐温与附着力局限、空气间隙高热阻的通识（E1 级）；COB 脱粘烧毁为社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "THM-PIT-004"
+    stage: "S3-CAD / S4-装配"
+    title: "挤压铝散热片鳍片横着拦在风道里（或被动散热横置鳍片），气流完全受阻热阻暴增 3 倍"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "风扇在吹但热阻明显偏高，满功率下散热片温度远超设计值；拆开发现散热片鳍片方向与气流方向垂直，鳍片像一堵墙横在风道里，气流只能绕过散热片两侧，几乎不经过鳍片通道。"
+    root_cause: "挤压铝散热片鳍片是沿挤出方向连续排列的，散热主要靠气流沿鳍片通道流动；鳍片横置时通道方向与气流垂直，有效换热面积基本失效，等效热阻可上升约 3 倍。被动对流时鳍片横置还会阻断自然对流烟囱效应。"
+    fix: "把散热片旋转 90° 让鳍片通道与气流方向平行（主动风冷）或竖直放置（被动对流），使气流能沿鳍片全长流过。"
+    prevention: "按 THM-FLOW-04：主动风冷时 fin_aligned_with_airflow == true；被动对流时 fin_vertical_for_passive == true（横置阻断烟囱效应硬 FAIL）。本标杆鳍片顺前后气流方向直通贯穿。"
+    check_rule_id: "THM-FLOW-04"
+    related_rule_ids: ["THM-FLOW-02"]
+    invariant_rule:
+      statement: "cooling_mode == active_fan 时 fin_aligned_with_airflow 必须为 true；cooling_mode == passive 时 fin_vertical_for_passive 必须为 true；否则 THM-FLOW-04 FAIL。"
+      kind: "spec_assert"
+      check: "fin_airflow_alignment"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/thermal_gate.py"
+    evidence_level: "E2_calc"
+    evidence: "鳍片方向与换热面积/热阻的解析关系（E2）；横置鳍片阻断气流的社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "user_review"
+
+  - id: "THM-PIT-005"
+    stage: "S2-接线 / S4-上电"
+    title: "高功率 20V/1.5A 回路用普通 80 °C 细杜邦线飞线，端子接触发热熔化绝缘皮引发短路"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "满载几分钟后杜邦线绝缘皮开始发软、冒异味，端子附近胶壳熔化；进一步升温后绝缘皮破穿，20V 正负线碰线打火短路，触发电源保护或烧断，甚至烧毁板件。"
+    root_cause: "普通 80 °C 细杜邦线线径细、耐温低，且杜邦端子接触电阻较大；20V/1.5A 主回路在贴近热源的高温环境下，线材与端子接触点发热使局部温度超过绝缘皮耐受，熔化后失去绝缘保护。"
+    fix: "主回路改用 18 AWG 硅胶线（耐温 200 °C），焊线或压接可靠端子，避免杜邦线飞线；端子处套热缩管并做应力释放。"
+    prevention: "按 THM-MAT-04：持续电流 >2.0 A 或局部环境 >50 °C 的导线须 wire_temp_rating_c >= 105 °C（如硅胶线），严禁普通 80 °C 杜邦线（dupont_in_high_power == true 硬 FAIL）。本标杆主回路 18 AWG 硅胶线（200 °C）。"
+    check_rule_id: "THM-MAT-04"
+    related_rule_ids: ["THM-MAT-05"]
+    invariant_rule:
+      statement: "当 max_continuous_current_a > 2.0 或热区环境 >50 °C 时，wire_temp_rating_c 必须 >= 105 且 dupont_in_high_power 必须为 false；dupont_in_high_power == true 即 THM-MAT-04 硬 FAIL。"
+      kind: "spec_assert"
+      check: "high_power_wire_rating"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/thermal_gate.py"
+    evidence_level: "E1_datasheet"
+    evidence: "杜邦线 80 °C 耐温与细线径载流局限、硅胶线 200 °C 耐温（E1 级）；高功率回路杜邦线熔化短路为社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "THM-PIT-006"
+    stage: "S4-上电 / S4-长亮"
+    title: "无 NTC 温度闭环与热保险丝兜底，一旦风扇堵转停转，COB 与壳体几分钟内热失控冒烟"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "风扇因异物卡死、接线脱落或驱动失效而停转后，系统仍满功率工作：COB 与散热片温度持续上升，几分钟内壳温超限、塑料软化、器件过热冒烟；无任何自动降功或断电动作，直到人工发现断电或烧毁。"
+    root_cause: "缺少温度传感闭环（无 NTC 贴散热片）与硬件级过温保护（无热保险丝），系统对风扇失效没有感知；高功率热源在失去强制散热后，热积累无法被主动遏制，形成热失控。"
+    fix: "补上 NTC 10k 贴散热片的闭环（≥65 °C 降功、≥75 °C 关断）并在 COB 回路串联 85 °C 一次性热保险丝硬件兜底；同时加风扇转速/堵转检测。"
+    prevention: "按 THM-TEMP-05：total_heat_w > 10.0 W 时 overtemp_protection ∈ {ntc_mcu_cutoff, thermal_fuse, bimetallic_klixon, driver_otp}（'none' 硬 FAIL）且 temp_sensor_on_heatsink == true。本标杆 NTC 10k 闭环（65/75 °C）+ 85 °C 热保险丝双保险。"
+    check_rule_id: "THM-TEMP-05"
+    related_rule_ids: ["THM-FLOW-03"]
+    invariant_rule:
+      statement: "当 total_heat_w > 10.0 时 overtemp_protection 必须为 {ntc_mcu_cutoff, thermal_fuse, bimetallic_klixon, driver_otp} 之一（'none' 硬 FAIL）且 temp_sensor_on_heatsink == true；任一不满足即 THM-TEMP-05 FAIL。"
+      kind: "spec_assert"
+      check: "overtemp_protection_closed_loop"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/thermal_gate.py"
+    evidence_level: "E2_calc"
+    evidence: "强制风冷失效后热积累与过温的解析推导（E2）；高功率灯/加热台堵转热失控为社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"

@@ -1,0 +1,55 @@
+# COTS 器件卡 · 3010 微型轴流散热风扇（30×30×10 mm，5V）
+# 渠道：机械/电气锚点来自 Sunon MF30100V1-1000U-G99 官方规格书（source_url）；
+# 注意 Sunon 该系列为 3 孔 Ø3.2，通用创客 3010 多为 4 孔 24×24 mm（见 conflicts）。
+# 契约典型 2.5–3.5 CFM 对应静音版（Sunon 30×30×10 系列区间 2.5–5.5 CFM，官方选型册）。
+# 扫风面积 ~594 mm2 为保守算法 E2_calc：pi/4*(30^2-12^2)。需到货卡尺复核。
+# 证据：E1_wiki_only（官方规格书 + 商页）。本卡不含任何 E3 实测数据。
+id: fan-3010-axial-5v
+name: "3010 微型轴流散热风扇（30×30×10 mm / 5V / 2 线）"
+sku: "通用 3010 5V DC 风扇 / 参考 Sunon MF30100V1-1000U-G99（高速版）、HA30101V3-1000U-A99（静音版）"
+source_url: "https://www.sunonusa.com/wp-content/uploads/2026/01/MF30100V1-1000U-G99-D03055270G-00-0_REF.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: 7.8       # Sunon G99 规格书标 7.8 g；通用版 6~10 g 待称重
+envelope_mm:
+  length: 30.0
+  width: 30.0
+  thickness_pcb: null
+  max_height_with_components: 10.0
+mounting_holes:
+  pitch_mm: 24.0                     # 通用创客 4 孔 24×24 mm（契约口径，待卡尺）
+  diameter_mm: 3.2                   # Sunon 规格书 Ø3.2（3 孔版）；通用 4 孔版 3.0~3.5
+  recommended_screw: "M2.5/M3 自攻（按实测孔径）；Sunon 3 孔版按 3 孔位布局"
+  notes: "孔位版式不统一是本卡最大坑：Sunon 3 孔 vs 通用 4 孔，支架必须做长圆孔兼容。"
+connector_keepout:
+  type: "2 线引出（红 +5V / 黑 GND），#28AWG 出线约 145±10 mm（Sunon 选型册）"
+  orientation: "框角单侧出线；进/出风面按实物箭头"
+  clearance_mm: 3.0
+  notes: >-
+    净空 >=3.0 mm（THM-FLOW-03）；格栅单孔 <=6.0 mm、开孔率 >=0.55（THM-FLOW-05）；
+    进/出风口净面积 >=1.0x 扫风面积 594 mm2（THM-FLOW-01，推荐 >=713）。
+electrical:
+  voltage_v: "额定 5 VDC"
+  peak_current_ma: 138   # Sunon G99 额定 120 mA / 最大 138 mA；静音版约 25~60 mA 按型号
+  interface: "2 线直流无刷；调速需低边 MOSFET 低频 PWM（~30 Hz）或调压"
+  notes: >-
+    Sunon G99 高速版（E1 规格书）：11000 RPM ±15%、5.5 CFM、静压 0.20 inH2O（≈50 Pa）、
+    噪音 23.0 dB(A)、0.60 W、UL94V-0 框料。静音版 HA30101V3：7000 RPM、3.5 CFM（官方选型册）。
+    契约典型 2.5–3.5 CFM（静音/低速版口径），有效风量 derating 0.6 后 1.5–2.1 CFM，
+    ΔT_air<=20 C 时可带走 ~17–24 W（THM-FLOW-02）——适合 <15 W 热耗的紧凑设备；
+    20 W 级 COB 灯请上 4010/4020。严禁挂 MCU 3.3V LDO（THM-FLOW-05 硬 FAIL）。
+kicad_footprint:
+  name: "COTS_External_Module"
+  standard_fallback: "N/A（整机件；板上仅留 2P 供电端子）"
+conflicts:
+  - field: "安装孔位版式"
+    values:
+      - "通用创客 3010：4 孔 24×24 mm（契约口径）"
+      - "Sunon MF30100V1-1000U-G99 规格书：3 孔 Ø3.2 mm（非 4 孔阵列）"
+  - field: "风量口径"
+    values:
+      - "契约典型 2.5–3.5 CFM（静音版）"
+      - "Sunon 30×30×10 系列官方区间 2.5–5.5 CFM；G99 高速版 5.5 CFM"
+  - field: "待卡尺复核项"
+    values:
+      - "孔数/孔距/孔径（版本离散大）、轮毂直径、出线长度与方位"

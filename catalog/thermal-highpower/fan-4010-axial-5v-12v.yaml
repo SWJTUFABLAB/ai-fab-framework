@@ -1,0 +1,57 @@
+# COTS 器件卡 · 4010 轴流散热风扇（40×40×10 mm，5V/12V 两版）
+# 渠道：机械/电气锚点来自 Sunon MF40100V1-1000U-A99 官方规格书（source_url，Conrad 镜像）；
+# 通用创客 4010 商页典型 5–7 CFM 为契约口径（见 conflicts）。扫风面积 ~1050 mm2 为
+# 保守算法 E2_calc：pi/4*(40^2-16^2)=1055.6（外圆取框内切圆、扣典型轮毂 16）。需到货卡尺复核。
+# 证据：E1_wiki_only（官方规格书 + 商页）。本卡不含任何 E3 实测数据。
+id: fan-4010-axial-5v-12v
+name: "4010 轴流散热风扇（40×40×10 mm / 5V 或 12V / 2 线）"
+sku: "通用 4010 DC 风扇 / 参考 Sunon MF40100V1-1000U-A99（5V 版）"
+source_url: "https://asset.conrad.com/media10/add/160267/c1/-/en/002147540DS01/datenblatt-2147540-sunon-mf40100v1-1000u-a99-axialluefter-5-vdc-136-mh-l-x-b-x-h-40-x-40-x-10-mm.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: 15.6      # Sunon A99 规格书标 15.6 g；通用版 12~20 g 待称重
+envelope_mm:
+  length: 40.0
+  width: 40.0
+  thickness_pcb: null
+  max_height_with_components: 10.0   # 框厚 10.0（规格书）；引线出口凸起另计
+mounting_holes:
+  pitch_mm: 32.0                     # 4 孔 32×32 mm 正方形阵列（4010 通行孔距）
+  diameter_mm: 4.3                   # Sunon 规格书标 4.3；通用版 4.0~4.5 待卡尺
+  recommended_screw: "M3 自攻（直接攻入框孔）或 M3 贯穿螺栓+螺母"
+  notes: "4 角孔，孔中心距边 4.0 mm；螺钉长度不得超过框厚+螺母，防止顶到叶轮。"
+connector_keepout:
+  type: "2 线引出（红 +V / 黑 GND），Sunon #26AWG 出线 300±10 mm"
+  orientation: "框角单侧出线；进风面（贴标面反侧）与出风面（贴标面）朝向按实物箭头"
+  clearance_mm: 3.0
+  notes: >-
+    进/出风面距障碍物/鳍片净空 >=3.0 mm（THM-FLOW-03，Track C 取 4.0）；
+    外露侧须加防手指格栅：单孔 <=6.0 mm、开孔率 >=0.55（THM-FLOW-05）；
+    进/出风口净开孔面积 >=1.0x 扫风面积 1050 mm2（THM-FLOW-01，推荐 >=1260）。
+electrical:
+  voltage_v: "5V 版额定 5 VDC（Sunon）；12V 版额定 12 VDC（按所购型号规格书）"
+  peak_current_ma: 157   # Sunon 5V 版额定 136 mA / 最大 157 mA；启动浪涌按 2~3x 预留
+  interface: "2 线直流无刷（无 PWM/测速线；调速需低边 MOSFET 低频 PWM 或调压）"
+  notes: >-
+    Sunon A99（E1 规格书）：7000 RPM ±15%、风量标称 8.0 CFM、静压 0.19 inH2O（≈47 Pa）、
+    噪音 27.3 dB(A)、功率 0.68 W、工作温度 -10~70 C、UL94V-0 框料。
+    通用创客 4010 商页典型 5–7 CFM（契约口径），有效风量按 derating 0.6 取 3.0–4.2 CFM；
+    扫风面积 ~1050 mm2（E2_calc 保守算法）。排风温升校核见 THM-FLOW-02：
+    6.0 CFM x 0.6 = 3.6 CFM 有效时 16 W 热量 ΔT_air ≈ 7.9 C。
+    严禁挂 MCU 3.3V LDO 下游（THM-FLOW-05 硬 FAIL）；接 MP1584 独立 5V 轨（复用
+    catalog/power-battery/dcdc-mp1584-buck.yaml）或 12V 主轨。2 线风扇低边 PWM 建议 ~30 Hz。
+kicad_footprint:
+  name: "COTS_External_Module"
+  standard_fallback: "N/A（整机件；板上仅留 2P 供电端子，JST-XH 或焊盘）"
+conflicts:
+  - field: "额定风量口径"
+    values:
+      - "通用创客 4010 商页典型 5–7 CFM（契约/Track C 核算取 6.0）"
+      - "Sunon MF40100V1-1000U-A99 规格书标称 8.0 CFM（品牌高速版）"
+  - field: "12V 版电气参数"
+    values:
+      - "本 source_url 仅覆盖 5V 版；12V 版电流/转速/风量须按所购型号规格书另核"
+  - field: "待卡尺复核项"
+    values:
+      - "孔距 32×32 与孔径（通用版 4.0~4.5 离散）、框厚公差、轮毂直径（扫风面积算法输入）"
+      - "出线长度与出口方位（各厂不同）"
