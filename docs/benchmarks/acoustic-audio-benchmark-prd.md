@@ -47,13 +47,13 @@
 
 - **密闭后腔净容积**：内腔 **54 × 54 × 20 mm = 58.3 cm³**（未扣除扬声器背部磁钢凸起体积，净容积按 ≥ 50 cm³ 设计裕量）。红线 `cavity_volume_cm3 ≥ 0.025 × speaker_dia_mm² = 0.025 × 40² = 40.0 cm³`，本设计 `58.3 ≥ 40` ✓ 且达 PROMPT 目标 ≥ 50 cm³ ✓。
 - **声学短路隔离**：扬声器前后声波严格隔离——`acoustic_short_circuit_sealed = true`，扬声器座 Ø40.4 mm 沉台 + 2 mm 闭孔 EVA 压紧垫圈 `gasket_present = true`，压缩率 20–35%，杜绝后腔漏气。
-- **箱体壁厚**：`wall_thickness_mm = 2.8 ≥ 2.4` ✓（红线 `< 2.0` FAIL、`2.0–2.4` WARN）；后腔最大无支撑内跨度 `54.4 mm < 60 mm`，不强制加强筋，但本设计仍声明 `internal_ribs = true`（后腔内一条十字筋）提升 3 W 大音量下箱体刚度。
+- **箱体壁厚**：`wall_thickness_mm = 2.8 ≥ 2.4` ✓（红线 `< 2.0` FAIL、`2.0–2.4` WARN）；后腔最大无支撑内跨度 `54.0 mm ≤ 60 mm`，`audio_primitives` 判 `ribs_required = false`（`internal_ribs = false` 合规；可选加十字筋 `true` 进一步提升 3 W 大音量刚度）。
 - **振膜前净空（AUDIO-CAV-05）**：`cone_clearance_mm = 3.5 ≥ max(2.5, 2 × xmax) = max(2.5, 2.4) = 2.5` ✓（若 Track A 实测 `xmax > 1.75 mm`，需同步加大净空，本稿按 1.2 mm 保守核算）。
 
 ### 4.2 出音网罩（AUDIO-CAV-03，E2_calc）
 
 - **六角蜂窝圆孔阵列**：有效辐射孔径 `aperture_dia = 38 mm`、`hole_dia = 2.4 mm`、`pitch = 3.2 mm`、`thickness = 2.0 mm`。
-- **实际开孔率**：六方密排单元面积 `A_cell = (√3/2)·p² = 0.866 × 3.2² ≈ 8.87 mm²`，单孔面积 `A_hole = π·(2.4/2)² ≈ 4.52 mm²`，`open_area_ratio = 4.52 / 8.87 ≈ 0.51`（**51%**）≥ 0.45 ✓（PROMPT 目标 ≥ 50% ✓）；`hole_dia 2.4 ≥ 1.8` ✓、`thickness 2.0 ≤ 2.5` ✓。
+- **实际开孔率**：无限六方密排单元估算 `A_hole / A_cell ≈ 51%`，而 `audio_primitives.speaker_grille_pattern_spec` 计入 Ø38 mm 边界裁切后的精确开孔率为 **`0.4826`（48.26%）** ≥ 0.45 ✓（门禁请以原语精确输出 `0.4826` 为准）；`hole_dia 2.4 ≥ 1.8` ✓、`thickness 2.0 ≤ 2.5` ✓。
 
 ### 4.3 拾音通道（AUDIO-MIC-01/02/05，E2_calc）
 
@@ -64,7 +64,7 @@
 ### 4.4 双麦阵列与麦-喇叭隔离（AUDIO-MIC-03/04，E2_calc）
 
 - **阵列间距与锥角**：2× INMP441 顶面间距 `mic_spacing = 36 mm ≥ 20` ✓，拾音孔正前方 ±60° 锥角无凸起遮挡 `acoustic_fov_clear = true`。
-- **麦-喇叭距离**：扬声器中心位于正面（x=30, y=0, z=30），双麦位于顶面（x=12/48, y=45, z=60），麦距 `√(18² + 45² + 30²) = √3249 ≈ 57.0 mm ≥ 48 mm`（PROMPT 目标）且 `≥ 40 mm`（红线）✓。因 `mic_to_speaker_dist ≥ 40 mm` 且半双工分时，`aec_enabled = false` 合规；双麦与喇叭分处顶面/正面、各自密封，`shared_rigid_baffle_without_isolation = false` ✓。
+- **麦-喇叭距离**：扬声器中心位于正面（x=30, y=0, z=30），双麦位于顶面（x=12/48, y=45, z=60），3D 欧氏距离 `√(18² + 45² + 30²) ≈ 57.0 mm`，XY 平面 2D 保守投影距离 `√(18² + 45²) ≈ 48.47 mm`（均 ≥ 40 mm 红线 ✓；`dual_mic_array_spec` 支持传入 `mic_z_mm`/`speaker_z_mm` 同时核算 2D 与 3D 值）。因 `mic_to_speaker_dist ≥ 40 mm` 且半双工分时，`aec_enabled = false` 合规；双麦与喇叭分处顶面/正面、各自密封，`shared_rigid_baffle_without_isolation = false` ✓。
 
 ### 4.5 功放供电与阻抗匹配（AUDIO-PWR-01/02/03/05，E2_calc）
 
@@ -160,12 +160,12 @@ python3 tools/fab_gates/package_gate.py projects/08-offline-voice-assistant-box/
 |---|---|---|
 | AUDIO-CAV-01 声学短路隔离 | `acoustic_short_circuit_sealed=true` + `gasket_present=true`（2 mm EVA） | PASS（反例：`acoustic_short_circuit_sealed=false` → FAIL） |
 | AUDIO-CAV-02 有效后腔容积 | `cavity_volume_cm3=58.3 ≥ 0.025×40²=40` | PASS（反例：30 cm³ → FAIL） |
-| AUDIO-CAV-03 网罩开孔率与孔径 | `grille_open_area_ratio=0.51 ≥ 0.45`、`hole 2.4 ≥ 1.8`、`thickness 2.0 ≤ 2.5` | PASS（反例：0.30 → FAIL） |
-| AUDIO-CAV-04 壁厚与防共振 | `wall 2.8 ≥ 2.4`、span 54.4 < 60、`internal_ribs=true` | PASS（反例：wall 1.8 → FAIL） |
+| AUDIO-CAV-03 网罩开孔率与孔径 | `grille_open_area_ratio=0.4826 ≥ 0.45`（原语精确值）、`hole 2.4 ≥ 1.8`、`thickness 2.0 ≤ 2.5` | PASS（反例：0.30 → FAIL） |
+| AUDIO-CAV-04 壁厚与防共振 | `wall 2.8 ≥ 2.4`、span 54.0 ≤ 60（`internal_ribs` 可选 `false`/`true` 均合规） | PASS（反例：wall 1.8 → FAIL） |
 | AUDIO-CAV-05 振膜前净空 | `cone_clearance 3.5 ≥ max(2.5, 2×1.2=2.4)=2.5` | PASS（反例：1.5 → FAIL） |
 | AUDIO-MIC-01 拾音孔同轴对齐与密封 | `port_offset 0.3 ≤ 0.5`、`port_gasket_sealed=true` | PASS（反例：offset 1.0 → FAIL） |
 | AUDIO-MIC-02 拾音通道长径比 | `duct 3.8 / port 2.0 = 1.9 ≤ 3.0`、`port 2.0 ≥ 1.5` | PASS（反例：duct 10 → L/D 5 → FAIL） |
-| AUDIO-MIC-03 麦-喇叭隔离与减振 | `mic_to_speaker_dist 57.0 ≥ 40`、`shared_rigid_baffle=false` | PASS（反例：dist 25 且 `aec_enabled=false` → FAIL） |
+| AUDIO-MIC-03 麦-喇叭隔离与减振 | `mic_to_speaker_dist` 3D `57.0 mm` / 2D `48.47 mm` ≥ 40、`shared_rigid_baffle=false` | PASS（反例：dist 25 且 `aec_enabled=false` → FAIL） |
 | AUDIO-MIC-04 阵列间距与锥角无遮挡 | `mic_spacing 36 ≥ 20`、`acoustic_fov_clear=true` | PASS（反例：spacing 15 → FAIL） |
 | AUDIO-MIC-05 防尘防风噪与底进音核验 | `mesh_or_foam_declared=true`、`bottom_port_pcb_hole_verified=true` | PASS（反例：`bottom_port_pcb_hole_verified=false` → FAIL） |
 | AUDIO-PWR-01 阻抗与功率匹配 | `4 ≥ 4`、`3 ≥ 0.8×3=2.4`、`software_gain_limit_db=0` | PASS（反例：2Ω 喇叭 → FAIL） |

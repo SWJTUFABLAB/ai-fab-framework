@@ -528,6 +528,18 @@ class AudioPrimitivesTests(unittest.TestCase):
         self.assertEqual(report["metrics"]["rules_evaluated"], sorted(RULE_IDS))
         self.assertGreaterEqual(report["metrics"]["speakers"][0]["grille"]["open_area_ratio"], 0.45)
 
+    def test_dual_mic_array_3d_z_offset(self) -> None:
+        spec = audio_primitives.dual_mic_array_spec(
+            spacing_mm=36.0,
+            center_xy=(30.0, 45.0),
+            speaker_xy=(30.0, 0.0),
+            mic_z_mm=60.0,
+            speaker_z_mm=30.0,
+        )
+        self.assertAlmostEqual(spec["min_dist_to_speaker_2d_mm"], math.hypot(18.0, 45.0), places=3)
+        self.assertAlmostEqual(spec["min_dist_to_speaker_mm"], math.sqrt(18.0 ** 2 + 45.0 ** 2 + 30.0 ** 2), places=3)
+        self.assertEqual(spec["rule_checks"]["AUDIO-MIC-03"]["status"], "PASS")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

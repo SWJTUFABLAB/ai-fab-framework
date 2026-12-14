@@ -152,8 +152,20 @@ def check_zip_bundle(zip_path: Path) -> dict[str, Any]:
         }
 
 
-def build_6folder_zip(zip_path: Path, project_dir: Path, file_map: list[tuple[str, str]], readme_text: str) -> dict[str, Any]:
-    """Package project deliverables into a clean 6-folder manufacturing ZIP."""
+def build_6folder_zip(
+    zip_path: Path,
+    project_dir: Path,
+    file_map: list[tuple[str, str]],
+    readme_text: str,
+    preserve_relative_paths: bool = False,
+) -> dict[str, Any]:
+    """Package project deliverables into a manufacturing ZIP.
+
+    When ``preserve_relative_paths`` is True, files are stored under their
+    ``src_rel`` path (ignoring ``dst_folder``) so relative links from
+    ``guide/index.html`` (e.g. ``../design/exports/*.stl``) remain intact
+    for ``check_zip_bundle``.
+    """
     zip_path.parent.mkdir(parents=True, exist_ok=True)
     seen: set[str] = set()
     count = 0
@@ -164,7 +176,10 @@ def build_6folder_zip(zip_path: Path, project_dir: Path, file_map: list[tuple[st
             src = project_dir / src_rel
             if not src.exists():
                 raise FileNotFoundError(f"Missing delivery file: {src}")
-            arcname = f"{dst_folder}/{src.name}"
+            if preserve_relative_paths:
+                arcname = Path(src_rel).as_posix().lstrip("/")
+            else:
+                arcname = f"{dst_folder}/{src.name}"
             if arcname in seen:
                 continue
             seen.add(arcname)
@@ -176,6 +191,22 @@ def build_6folder_zip(zip_path: Path, project_dir: Path, file_map: list[tuple[st
         "file_count": count,
         "size_kb": round(zip_path.stat().st_size / 1024.0, 1),
     }
+
+
+def build_project_zip(
+    zip_path: Path,
+    project_dir: Path,
+    file_rels: list[str],
+    readme_text: str,
+) -> dict[str, Any]:
+    """Package project deliverables preserving project-relative paths so guide/ links stay valid."""
+    return build_6folder_zip(
+        zip_path=zip_path,
+        project_dir=project_dir,
+        file_map=[(rel, "") for rel in file_rels],
+        readme_text=readme_text,
+        preserve_relative_paths=True,
+    )
 
 
 def main() -> int:

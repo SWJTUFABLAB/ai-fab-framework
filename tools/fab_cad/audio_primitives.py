@@ -425,15 +425,27 @@ def dual_mic_array_spec(
     spacing_mm: float = 36.0,
     center_xy: Sequence[float] = (0.0, 0.0),
     speaker_xy: Sequence[float] = (0.0, -50.0),
+    mic_z_mm: float = 0.0,
+    speaker_z_mm: float = 0.0,
 ) -> dict[str, Any]:
     """Return a symmetric two-mic array on the X axis and re-check AUDIO-MIC-03/04.
 
     ``f_alias_hz`` is the worst-case (end-fire) spatial Nyquist limit
     ``c / (2 * spacing)``; above it the array cannot resolve direction.
+    Optional ``mic_z_mm`` and ``speaker_z_mm`` compute true 3D Euclidean
+    separation alongside the conservative 2D XY projection.
     """
     spacing = _positive(spacing_mm, "spacing_mm")
     cx, cy = _xy(center_xy, "center_xy")
     sx, sy = _xy(speaker_xy, "speaker_xy")
+    try:
+        mz = float(mic_z_mm)
+        sz = float(speaker_z_mm)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("mic_z_mm and speaker_z_mm must be finite numbers") from exc
+    if isinstance(mic_z_mm, bool) or isinstance(speaker_z_mm, bool) or not (math.isfinite(mz) and math.isfinite(sz)):
+        raise ValueError("mic_z_mm and speaker_z_mm must be finite numbers")
+    dz = mz - sz
     half = spacing / 2.0
     mics = [
         {"name": "MIC_L", "pos_xy_mm": [_round(cx - half), _round(cy)]},
@@ -441,11 +453,16 @@ def dual_mic_array_spec(
     ]
     for mic in mics:
         mx, my = mic["pos_xy_mm"]
-        if math.hypot(mx - sx, my - sy) < EPS:
-            raise ValueError("speaker_xy coincides with a microphone position; mic_to_speaker_dist_mm would be 0")
-        mic["dist_to_speaker_mm"] = _round(math.hypot(mx - sx, my - sy), 3)
+        d2 = math.hypot(mx - sx, my - sy)
+        d3 = math.sqrt(d2 * d2 + dz * dz)
+        if d3 < EPS:
+            raise ValueError("speaker position coincides with a microphone position; mic_to_speaker_dist_mm would be 0")
+        mic["dist_to_speaker_2d_mm"] = _round(d2, 3)
+        mic["dist_to_speaker_3d_mm"] = _round(d3, 3)
+        mic["dist_to_speaker_mm"] = _round(d3, 3)
     distances = [mic["dist_to_speaker_mm"] for mic in mics]
     min_distance = min(distances)
+    min_distance_2d = min(mic["dist_to_speaker_2d_mm"] for mic in mics)
     f_alias = SPEED_OF_SOUND_MM_S / (2.0 * spacing)
 
     dist_status = "PASS" if min_distance >= MIN_MIC_SPEAKER_DIST_MM - EPS else "WARN"
@@ -456,15 +473,19 @@ def dual_mic_array_spec(
         "axis": "x",
         "center_xy_mm": [_round(cx), _round(cy)],
         "speaker_xy_mm": [_round(sx), _round(sy)],
+        "mic_z_mm": _round(mz),
+        "speaker_z_mm": _round(sz),
         "spacing_mm": _round(spacing),
         "microphones": mics,
         "min_dist_to_speaker_mm": min_distance,
+        "min_dist_to_speaker_2d_mm": min_distance_2d,
         "f_alias_hz": _round(f_alias, 1),
         "aliasing_model": "worst-case end-fire spatial Nyquist f = c / (2 * d), c = 343 m/s",
         "rule_checks": {
             "AUDIO-MIC-03": {
                 "status": dist_status,
                 "min_dist_to_speaker_mm": min_distance,
+                "min_dist_to_speaker_2d_mm": min_distance_2d,
                 "min_required_mm": MIN_MIC_SPEAKER_DIST_MM,
                 "notes": [] if dist_status == "PASS" else ["below 40 mm: requires aec_enabled and an isolated mount in audio_gate.py"],
             },
