@@ -1,0 +1,39 @@
+id: vent-eptfe-m12-breather
+name: "M12×1.5 ePTFE 防水透气压力平衡阀（IP68 防液态水 + 平衡昼夜压差）"
+sku: "M12x1.5 ePTFE breather vent (generic; ref Amphenol LTW VENT-PQ1 / PUW PAM12x1.5-10)"
+source_url: "https://www.mouser.com/pdfDocs/AmphenolLTW_PressureReliefVentGroup052924English.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+envelope_mm:
+  thread_od_mm: 12.0
+  thread_spec: "M12x1.5"
+  panel_thickness_ref_mm: "3.85 - 4.15 (Amphenol LTW 螺纹式参考值 ★)"
+  cap_diameter_mm: "未核实，待卡尺复核"
+  total_height_mm: "未核实，待卡尺复核"
+  notes: "Amphenol LTW 数据表 ★：M12×1.5 螺纹式，IP68（2 m/1 h）+ IP69K，透气量 >1000 ml/min @7 kPa（001 档），工作温度 −40~+125 °C，盐雾 1000 h。3D 打印壁 2–3 mm 时选 O 型圈 + 锁紧螺母款（如 PUW PAM12×1.5-10 铝壳配氟胶密封环 ★，http://www.puw-china.com/product/120.html），勿按 Amphenol 3.85–4.15 mm 面板厚度硬套。帽径/总高未核实，E1 开放式安装，待卡尺复核。"
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 12.2
+  recommended_screw: "none (M12x1.5 螺纹 + O 型圈/锁紧螺母)"
+  notes: "M12 通孔取 Ø12.2 mm（◆），FDM 首件试打 12.2/12.5 阶梯孔；安装面须平整（打印面打磨），O 型圈款按厂商扭矩拧紧，扭矩值待实物核实。孔位避开积水路径，膜面朝外。"
+connector_keepout:
+  type: "membrane vent (air permeable, liquid blocking)"
+  orientation: "side_or_bottom_outward"
+  clearance_mm: 5.0
+  notes: "膜面外侧不得正对积水面/雨淋直射点，内侧 ≥5 mm 净空防电池/PCB 贴堵膜面；严禁三防漆、灌封胶、贴纸覆盖膜面（ENV-DRIP-05 涂覆禁区）。"
+electrical:
+  voltage_v: "n/a (passive mechanical part)"
+  peak_current_ma: 0
+  interface: "n/a"
+  recommended_trace_width_mm: 0.0
+  notes: "功能：气体双向扩散平衡昼夜压差（≈7 kPa/20 K，见 rules ENV-SEAL-05），防负压吸潮凝露；ePTFE 膜阻液态水。腔体 ≥100 cm³ 必配（ENV-SEAL-05）。"
+kicad_footprint:
+  name: "n/a (mechanical part, not a PCB part)"
+  standard_fallback: "n/a"
+  pitch_mm: 0.0
+  drill_mm: 0.0
+  pad_mm: 0.0
+related_rules:
+  - ENV-SEAL-05
+  - ENV-DRIP-02
+  - ENV-DRIP-05

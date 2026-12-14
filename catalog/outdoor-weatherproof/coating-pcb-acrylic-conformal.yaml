@@ -1,0 +1,35 @@
+id: coating-pcb-acrylic-conformal
+name: "PCB 丙烯酸三防漆防潮工艺参考卡（MG 419D 级，防凝露爬电，避开感测孔）"
+sku: "MG Chemicals 419D Premium Acrylic Conformal Coating (340 g aerosol / brush)"
+source_url: "https://www.mouser.com/datasheet/3/293/1/tds-419d-a.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+envelope_mm:
+  dry_film_thickness_um: 25.0
+  can_mass_g: 340.0
+  notes: "干膜 25 µm 为厂商覆盖率估算基准 ★（340 g 罐理论覆盖 ≤5700 cm² @25 µm、50% 转移效率）。表干 10–15 min、可复涂 2–3 min、全固化 24 h @22 °C / 1 h @65 °C / 20 min @80 °C ★。单组分丙烯酸，可返修（专用剥离剂或焊穿）★。含 UV 荧光指示剂便于涂覆检查 ★（MG 品类手册）。"
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 0.0
+  recommended_screw: "n/a (工艺耗材)"
+  notes: "涂覆前 PCB 须清洁干燥（异丙醇清洗 + 烘干），否则水汽封在漆下继续腐蚀。"
+connector_keepout:
+  type: "masking keepout (禁涂区)"
+  orientation: "n/a"
+  clearance_mm: 3.0
+  notes: "禁涂区（ masking 胶带/治具遮蔽，边缘留 ≥3 mm 过渡 ◆）：SHT40 感测窗、气压/温湿度传感器感测孔、麦克风出音孔、连接器触点与插配面、测试点、天线区、ePTFE 透气阀膜面。感测窗被漆膜封住读数失真（ENV-DRIP-05）。三防漆防凝露爬电，不是防水灌封——浸水防护仍靠壳体密封（ENV-SEAL 系列）。"
+electrical:
+  voltage_v: "n/a (coating)"
+  peak_current_ma: 0
+  interface: "n/a"
+  recommended_trace_width_mm: 0.0
+  notes: "固化后电气性能 ★：介电强度 1000 V/mil、介电耐压 >1500 V、耐湿绝缘电阻 1×10¹² Ω、体积电阻率 4.6×10¹⁴ Ω·cm；认证 IPC-CC-830B + UL94 V-0 ★。作用机理：隔绝板面凝露水膜与离子污染，防电化学迁移/爬电短路（rules ENV-DRIP-05）。"
+kicad_footprint:
+  name: "n/a (process material, not a PCB part)"
+  standard_fallback: "n/a"
+  pitch_mm: 0.0
+  drill_mm: 0.0
+  pad_mm: 0.0
+related_rules:
+  - ENV-DRIP-05
+  - ENV-SEAL-05

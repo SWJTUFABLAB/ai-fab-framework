@@ -1,0 +1,42 @@
+id: seal-oring-silicone-2mm-cord
+name: "2.0 mm 线径耐候硅胶 O 型圈工艺参考卡（槽深 1.50 / 槽宽 2.60 mm）"
+sku: "Silicone O-ring cord Ø2.0 mm (cut & bonded) / molded ring per groove ID (generic)"
+source_url: "https://dichtomatik.fst.com/-/media/files/brochures/en/dichtomatik_o-ringe_brochure_en.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+envelope_mm:
+  cord_dia_mm: 2.0
+  groove_depth_mm: 1.50
+  groove_width_mm: 2.60
+  compression_pct: 25.0
+  fill_pct: 80.6
+  groove_bottom_radius_mm: "0.2 - 0.4"
+  groove_edge_chamfer_mm: "0.1 - 0.2"
+  notes: "端面静密封矩形槽。Dichtomatik 手册 2 mm 线径静密封槽深 1.5 mm 直证 ★；Angst+Pfister 指南「沟槽体积 ≈ 截面积 ×1.25」★ 对应填充率 ≈80%。本卡压缩率 25%（ENV-SEAL-01 区间 15–30 中部）、填充率 80.6%（ENV-SEAL-02 区间 60–85 内）。硅胶硬度常见 50–60 Shore A、耐温约 −50~200 °C（◆，按所购牌号核实）。FDM 槽深公差 ±0.1–0.2 mm，首件试压/槽深阶梯块；密封面层纹打磨或薄涂硅脂。"
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 0.0
+  recommended_screw: "M3 SS304（法兰锁紧，见 fastener-ss304-m3-gasket-kit）"
+  notes: "槽中心线到法兰边缘 ≥2 mm 实体壁（◆）；螺钉跨距 ≤45 mm、法兰壁厚 ≥3.0 mm（ENV-SEAL-03）。圈接口 45° 斜切 + 硅胶专用胶粘接，接口避开螺钉孔与拐角。"
+connector_keepout:
+  type: "face seal groove"
+  orientation: "horizontal_face"
+  clearance_mm: 2.0
+  notes: "槽两侧各留 ≥2 mm 实体壁；槽内不得有打印支撑残留/毛刺；装配时圈不得扭曲滚动（扭曲会局部卸载渗漏）。"
+electrical:
+  voltage_v: "n/a (passive mechanical part)"
+  peak_current_ma: 0
+  interface: "n/a"
+  recommended_trace_width_mm: 0.0
+  notes: "硅胶主链无双键，耐 UV/臭氧/宽温（ENV-MAT-04 白名单）；天然橡胶/NBR 户外龟裂禁用。硅胶溶胀于油脂类化学品，避免接触防晒霜/机油。"
+kicad_footprint:
+  name: "n/a (mechanical part, not a PCB part)"
+  standard_fallback: "n/a"
+  pitch_mm: 0.0
+  drill_mm: 0.0
+  pad_mm: 0.0
+related_rules:
+  - ENV-SEAL-01
+  - ENV-SEAL-02
+  - ENV-SEAL-03
+  - ENV-MAT-04

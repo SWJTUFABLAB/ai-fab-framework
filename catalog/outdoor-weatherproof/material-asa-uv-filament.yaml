@@ -1,0 +1,53 @@
+id: material-asa-uv-filament
+name: "ASA 抗紫外线耐候 3D 打印耗材工艺卡（HDT ~95 °C，建模密度 1.07 g/cm³，户外首选）"
+sku: "ASA 1.75 mm filament (ref Polymaker PolyLite ASA / Polymaker ASA)"
+source_url: "http://www.polymaker.com.cn/uploadfile/2021/0223/20210223040732337.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+envelope_mm:
+  filament_diameter_mm: 1.75
+  density_modeling_g_cm3: 1.07
+  notes: "本域质量预算统一按密度 1.07 g/cm³ 建模（budget_gate.py --density 1.07）。品牌差异如实登记：PolyLite ASA TDS v4.1 密度 1.10 g/cm³ @21.5 °C ★、Polymaker 美国官网 1.13 g/cm³ ★（见 conflicts）。实物到货按称重法复核。线材直径公差 ±0.03 mm（品牌标称）。"
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 0.0
+  recommended_screw: "n/a (原材料工艺卡)"
+  notes: "打印件结构红线见 rules：法兰壁厚 ≥3.0 mm、螺钉跨距 ≤45 mm（ENV-SEAL-03）；层间（Z）拉伸强度 32.0 MPa 仅为 XY 向 43.8 MPa 的 73% ★，螺钉预紧受拉方向尽量避开纯 Z 向。"
+connector_keepout:
+  type: "n/a (material process card)"
+  orientation: "n/a"
+  clearance_mm: 0.0
+  notes: "密封槽/格兰头孔等配合面按 E1 开放式公差设计，首件试打阶梯块；密封面层纹打磨或薄涂硅脂（rules 附表 A）。"
+electrical:
+  voltage_v: "n/a (material)"
+  peak_current_ma: 0
+  interface: "n/a"
+  recommended_trace_width_mm: 0.0
+  notes: "工艺参数（PolyLite ASA TDS ★）：喷嘴 240–260 °C、热床 75–95 °C、风扇 OFF、腔温 50–70 °C（封闭机箱）、速度 30–50 mm/s（新版官网放宽至 200 mm/s）、吸湿后 70 °C 烘 6 h。热性能：Tg 97.8 °C ★、维卡 105.3 °C ★；TDS 未列 HDT，门禁取保守惯例值 95 °C ◆（ENV-MAT-02）。耐候：2 年自然老化 ΔE<2.5、8000 kJ/m² 加速老化拉伸强度损失极小 ★（Polymaker 官网 https://us.polymaker.com/products/polylite-asa）。户外暴晒首选浅色（白/浅灰），深色须防吸热声明（ENV-MAT-02）。严禁 PLA 替代（ENV-MAT-01）。"
+kicad_footprint:
+  name: "n/a (material, not a PCB part)"
+  standard_fallback: "n/a"
+  pitch_mm: 0.0
+  drill_mm: 0.0
+  pad_mm: 0.0
+related_rules:
+  - ENV-MAT-01
+  - ENV-MAT-02
+  - ENV-SEAL-03
+conflicts:
+  - field: "密度 (g/cm³)"
+    values:
+      - "本域建模值 1.07（契约固定，budget_gate --density 1.07）"
+      - "PolyLite ASA TDS v4.1：1.10 @21.5 °C ★"
+      - "Polymaker 美国官网：1.13 ★"
+    urls:
+      - "http://www.polymaker.com.cn/uploadfile/2021/0223/20210223040732337.pdf"
+      - "https://us.polymaker.com/products/polylite-asa"
+    resolution: "建模统一 1.07；质量预算对 1.10–1.13 偏差约 +3–6%，预算门禁留裕量；实物称重后回写。"
+  - field: "HDT 取值依据"
+    values:
+      - "门禁 T_hdt_c = 95 °C（契约固定，行业保守惯例 ◆）"
+      - "TDS 直证为 Tg 97.8 °C / 维卡 105.3 °C ★，未列 HDT"
+    urls:
+      - "http://www.polymaker.com.cn/uploadfile/2021/0223/20210223040732337.pdf"
+    resolution: "95 °C 低于 Tg/维卡，作保守结构许用温度合理；严禁据此推断为实测 E3。"

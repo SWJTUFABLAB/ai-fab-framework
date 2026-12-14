@@ -1,0 +1,49 @@
+id: solar-panel-6v-2w-pet-130x110
+name: "6V 2W 小型户外太阳能电池板（PET 层压，设计包络 130×110 mm，配防反灌肖特基）"
+sku: "6V 2W PET laminated poly-Si panel (generic; 市场常见 110x136x3 mm)"
+source_url: "https://detail.1688.com/offer/38752330897.html"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: 56.0
+envelope_mm:
+  length: 130.0
+  width: 110.0
+  thickness: 3.0
+  notes: "130×110×3 mm 为本域契约设计包络（支架按此预留）。市场主流同规格板为 110×136×3 mm、约 56 g ★（1688 益良光 2W6V），下单后必须卡尺实测再定支架——E1 只做开放式/可调压块支架，严禁紧配腔体。PET 层压/滴胶工艺，多晶硅。"
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 0.0
+  recommended_screw: "none (四角压块/边框槽开放式支架)"
+  notes: "板体无安装孔；四角压块或边框槽固定，压块不得遮挡受光面。倾角 ≥15°（ENV-DRIP-04），北半球朝南；背面引线出口朝下并留滴水弯（ENV-DRIP-03）。"
+connector_keepout:
+  type: "solder pads / pigtail (red + / black -)"
+  orientation: "rear_downward"
+  clearance_mm: 10.0
+  notes: "背面焊盘引线须防拉拽（硅胶固定/strain relief）；受光面全净空无遮挡；板边缘长期泡水会分层，边框不得积水。"
+electrical:
+  voltage_v: "Vmp 6 V / Voc 7.5 V (STC)"
+  peak_current_ma: 400
+  interface: "Isc 400 mA / Imp 0–330 mA / Pmax 2 W @STC(1000 W/m², 25 °C, AM1.5) / 效率 18.5% ★"
+  recommended_trace_width_mm: 0.5
+  notes: "防夜间反灌（ENV-MAT-05）：板正极串肖特基 SS34/1N5819（Vf ≈0.3–0.45 V @0.3 A ◆），或经 CN3065 充电（内置防反灌，睡眠 <3 µA ★）。严禁裸板直连电池。弱光/阴天输出远低于 STC 标称，充电须用太阳能专用管理 IC（CN3065），勿用 TP4056。"
+kicad_footprint:
+  name: "n/a (panel with solder pads, not a PCB part)"
+  standard_fallback: "n/a"
+  pitch_mm: 0.0
+  drill_mm: 0.0
+  pad_mm: 0.0
+related_rules:
+  - ENV-DRIP-04
+  - ENV-DRIP-03
+  - ENV-MAT-05
+reuse_cards:
+  - "catalog/power-battery/cell-18650-flat-top.yaml"
+  - "catalog/power-battery/conn-jst-ph-2p-2mm.yaml"
+conflicts:
+  - field: "板体外形尺寸"
+    values:
+      - "契约设计包络 130×110×3 mm（本域支架预留值）"
+      - "市场主流实物 110×136×3 mm ★（1688 益良光 2W6V-110*136）"
+    urls:
+      - "https://detail.1688.com/offer/38752330897.html"
+    resolution: "E1_wiki_only：按契约包络做开放式支架，实物到货卡尺复核后回写；严禁按未核实尺寸出紧配腔体。"

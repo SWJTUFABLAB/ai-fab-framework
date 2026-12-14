@@ -1,0 +1,42 @@
+id: gland-pg7-nylon-ip68
+name: "PG7 尼龙 IP68 防水电缆格兰头（夹紧 Ø3.5–6.5 mm）"
+sku: "PG7 (generic nylon IP68 gland; ref EASCO A0107.002.0001)"
+source_url: "https://www.wiringduct.com/uploads/file/20241114/pg-type-waterproof-nylon-cable-gland.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+envelope_mm:
+  thread_od_mm: 12.5
+  thread_length_mm: 8.0
+  clamp_od_min_mm: 3.5
+  clamp_od_max_mm: 6.5
+  wrench_mm: "19/15"
+  total_height_mm: "未核实，待卡尺复核"
+  notes: "PG7 螺纹外径 12.5 mm、尾长 8 mm、扳手 19/15 mm 为 EASCO 厂商表直证 ★。厂商常见夹紧窗口 3–6.5 mm ★，本域设计窗口取 3.5–6.5 mm（下限留 0.5 mm 裕量，配套 Ø4.8 mm 圆形护套线）。本体 PA66 尼龙，密封爪 NBR/EPDM；户外长期暴晒优先选 EPDM 密封爪版本（ENV-MAT-04）。总高与帽径未核实，E1 只做开放式/可调公差安装孔，待卡尺复核。"
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 12.5
+  recommended_screw: "none (PG7 螺纹 + 内侧锁紧螺母)"
+  notes: "厂商安装孔 12.5–12.8 mm ★；FDM 首件试打 12.5/12.8 阶梯孔。安装壁厚 + 锁紧螺母厚度须 ≤ 螺纹长 8 mm，壁厚建议 ≤5 mm；内侧留 ≥19 mm 扳手空间。孔位打在底面或侧向下位置（ENV-DRIP-03）。"
+connector_keepout:
+  type: "cable pass-through (round jacket)"
+  orientation: "bottom_or_side_downward"
+  clearance_mm: 10.0
+  notes: "格兰头内侧线缆弯曲半径净空 ≥10 mm；进线前留 ≥20 mm 垂度滴水弯（ENV-DRIP-03）。严禁扁平排线/杜邦散线穿格兰头（ENV-SEAL-04）。"
+electrical:
+  voltage_v: "n/a (passive mechanical part)"
+  peak_current_ma: 0
+  interface: "n/a"
+  recommended_trace_width_mm: 0.0
+  notes: "穿线电缆须 UV 耐候圆形护套（ENV-MAT-04）；格兰头同时提供抗拉拔 strain relief。"
+kicad_footprint:
+  name: "n/a (mechanical part, not a PCB part)"
+  standard_fallback: "n/a"
+  pitch_mm: 0.0
+  drill_mm: 0.0
+  pad_mm: 0.0
+related_rules:
+  - ENV-SEAL-04
+  - ENV-DRIP-03
+  - ENV-MAT-04
+reuse_cards:
+  - "catalog/desktop-iot/connector-usb-c-cable-overmold.yaml（如需 USB 引线，选圆护套户外级线）"

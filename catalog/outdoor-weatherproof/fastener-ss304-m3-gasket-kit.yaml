@@ -1,0 +1,44 @@
+id: fastener-ss304-m3-gasket-kit
+name: "304 不锈钢 M3 内六角螺钉 + 黄铜热熔螺母 + 尼龙平垫户外紧固套件"
+sku: "M3 DIN912 A2-70 (SS304) socket screws 6/8/10/12 mm + M3 brass heat-set inserts + M3 nylon flat washers"
+source_url: "https://witrus.com/wp-content/uploads/2025/01/Allen-Cap-SS-304-3.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+envelope_mm:
+  screw_head_dia_mm: 5.5
+  screw_head_height_mm: 3.0
+  hex_socket_mm: 2.5
+  thread_pitch_mm: 0.5
+  screw_lengths_mm: "6 / 8 / 10 / 12"
+  insert_length_mm: 4.0
+  washer_id_mm: 3.2
+  washer_od_mm: 7.0
+  washer_thickness_mm: "0.5 - 1.0 (品牌相关，待卡尺复核)"
+  notes: "DIN912 M3：头径 dk max 5.5、头高 k max 3.0、内六角 2.5、螺距 0.5 为 SS304 厂商表直证 ★。材质 A2-70（304）★；沿海盐雾选 A4/316。黄铜热熔螺母 M3×4.0 孔径按所购品牌表（常见 4.0–4.2 mm ◆，参照 desktop-iot/fastener-m2p5-heatset-insert 的品牌差异教训），首件试打孔径阶梯块。尼龙平垫 ID3.2/OD7 为常见规格 ◆，厚度待卡尺。"
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 3.3
+  recommended_screw: "M3 DIN912 A2-70 + 尼龙平垫"
+  notes: "螺钉通孔 Ø3.2–3.4 mm；沉头孔 Ø6.0 × 深 3.2 mm（头径 5.5 + 0.5 间隙 ◆）。法兰壁厚 ≥3.0 mm、相邻螺钉跨距 ≤45 mm（ENV-SEAL-03）。热熔螺母盲孔深 = 螺母长 + ≥1.0 mm，孔周实体壁 ≥1.6 mm（沿用 desktop-iot 惯例 ◆）。"
+connector_keepout:
+  type: "galvanic isolation (尼龙垫圈/绝缘套)"
+  orientation: "n/a"
+  clearance_mm: 1.0
+  notes: "电偶防腐（ENV-MAT-03）：不锈钢螺钉锁铝件必须尼龙垫圈/绝缘套隔断（含螺纹段绝缘套，仅隔头部不够）；黄铜螺母 + SS304 电位差小、风险低 ◆。拧紧扭矩 M3 A2-70 约 0.6–1.0 N·m ◆，打印件热熔螺母上限更低，首件试拧防滑丝/顶裂。"
+electrical:
+  voltage_v: "n/a (mechanical fastener)"
+  peak_current_ma: 0
+  interface: "n/a"
+  recommended_trace_width_mm: 0.0
+  notes: "户外暴露紧固件严禁碳钢/镀锌（ENV-MAT-03 硬 FAIL）；白名单 ss304/ss316/nylon。"
+kicad_footprint:
+  name: "n/a (mechanical fastener, not a PCB part)"
+  standard_fallback: "n/a"
+  pitch_mm: 0.0
+  drill_mm: 0.0
+  pad_mm: 0.0
+related_rules:
+  - ENV-MAT-03
+  - ENV-SEAL-03
+reuse_cards:
+  - "catalog/desktop-iot/fastener-m2p5-heatset-insert.yaml（M2.5 规格，本卡为 M3 户外套件，不重复）"

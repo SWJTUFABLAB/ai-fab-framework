@@ -1,0 +1,171 @@
+# Domain Seed Pitfalls Ledger · outdoor-weatherproof（户外防雨与耐候壳体）
+# 目标入库路径：knowledge/domains/outdoor-weatherproof/seed-pitfalls.yaml
+# 本稿产出于 tmp/outdoor-c-benchmark/（Track C），由总控三路交叉裁决后合并入库。
+#
+# 与 templates/pitfalls.yaml（fab-pitfalls/v1）同构，语义为「领域种子账本」：
+# 1. 种子条目（ENV-PIT-XXX）是该领域公开社区最高频真实失效的预防性沉淀，非本仓实测记录；
+#    证据等级只允许 E1_datasheet（器件数据手册 / 厂商 Wiki）/ E2_calc，严禁标 E3_measured。
+# 2. 盲测/复刻项目一旦真实触发对应失效，按 Write-on-Fail 在项目 log/pitfalls.yaml 追加
+#    项目级 PIT-XXX，并用 seed_ref 引用本账本条目；修复前先补可执行回归检查。
+# 3. 改版必读（Read-before-Build）：打印/装配/上电前通读 entries[].invariant_rule.statement，
+#    并运行 python3 tools/fab_gates/outdoor_gate.py <outdoor-spec.json> 确认 0 FAIL。
+# 4. check_rule_id 严格对齐公共契约：ENV-SEAL-01..05 / ENV-DRIP-01..05 / ENV-MAT-01..05
+#    （定义见 knowledge/domains/outdoor-weatherproof/rules.md，Track A）。
+# 5. 规则语义映射（待交叉裁决）：本稿按派发提示词的列举顺序推定——
+#    SEAL-01 压缩率 / SEAL-02 填充率 / SEAL-03 螺钉跨距与法兰壁厚 / SEAL-04 格兰头匹配 / SEAL-05 ePTFE 透气阀；
+#    DRIP-01 百叶倾角与重叠 / DRIP-02 排水孔与防虫网 / DRIP-03 下出线与滴水弯 / DRIP-04 离地与太阳能倾角 / DRIP-05 辐射屏蔽与三防；
+#    MAT-01 耐候材料禁 PLA / MAT-02 暴晒 HDT 与浅色 / MAT-03 不锈钢紧固件与防电偶 / MAT-04 线缆 UV 与密封圈材质 / MAT-05 太阳能防反灌与温保。
+#    若 Track A 的最终切分不同，只需改写 check_rule_id / related_rule_ids，编号前缀不变。
+
+schema: fab-pitfalls/v1
+project: "outdoor-weatherproof"     # 领域种子账本（domain seed），非单一项目日志
+updated: "2026-12-14"
+
+usage:
+  before_every_revision: "打印/装配/上电前先通读 entries[].invariant_rule.statement，并运行 python3 tools/fab_gates/outdoor_gate.py <outdoor-spec.json> 确认 0 FAIL。"
+  at_project_close: "运行 python3 scripts/harvest_lessons.py <project_dir> --bundle 汇总 repo_candidate，经用户确认后回流主仓库。"
+  seed_semantics: "本账本为领域种子：项目真实踩坑时按 Write-on-Fail 追加项目级 PIT-XXX 并以 seed_ref 引用本条目。"
+  status_values: [open, fixed, watching, template]
+  scope_values: [project_only, repo_candidate]
+  target_asset_values: [lesson, catalog, gate, cockpit, template]
+  detected_by_values: [agent_gate, user_review, physical_test]
+  evidence_level_values: [E1_datasheet, E2_calc, E3_measured]   # 种子条目禁用 E3_measured
+
+entries:
+  - id: "ENV-PIT-001"
+    stage: "S3-CAD / S4-户外挂机"
+    title: "用普通 PLA 打印户外外壳，暴晒一周后受热变形软化、UV 脆化开裂"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "节点挂出约一周（尤其夏天直晒面朝西/朝南）后，壳体受热面开始发软下凹、边缘翘曲，密封法兰面不再贴合；继续暴晒数周后壳壁出现细小裂纹，边缘一掰就碎，水汽从裂缝进入导致内部凝露。"
+    root_cause: "PLA 玻璃化转变温度低（约 Tg 55–60 °C，HDT 红线 55 °C），户外暴晒黑色/深色面可轻易超 60 °C 软化；PLA 对紫外线老化敏感，长期暴晒后分子链降解变脆，机械强度与韧性大幅下降，在螺钉应力集中处率先开裂。"
+    fix: "已变形/开裂件整体更换为耐候材料重打：ASA/PETG/PC/ABS(UV) 或铝壳；无法换料时先加遮阳、把壳体改喷浅色耐候漆作为临时缓解，但这只是延缓而非根治。"
+    prevention: "按 ENV-MAT-01 锁定材料：`enclosure_material` 必须 ∈ {asa, petg, pc, abs_uv, aluminum}（'pla' 硬 FAIL）；按 ENV-MAT-02 核算 `solar_exposed_max_c <= T_hdt_c - 15.0`（asa=95→80、petg=70→55、pc=120→105），且深色壳体须声明防暴晒温升措施。本标杆用浅白/浅灰 ASA（HDT 95 °C，solar_exposed_max 70 °C ≤ 80 °C）。"
+    check_rule_id: "ENV-MAT-01"
+    related_rule_ids: ["ENV-MAT-02"]
+    invariant_rule:
+      statement: "enclosure 中 enclosure_material == 'pla' 即 ENV-MAT-01 硬 FAIL；solar_exposed_max_c 必须 <= T_hdt_c - 15.0（材料 HDT 表：asa=95/petg=70/pc=120/abs_uv=95/aluminum=200），超过 T_hdt_c - 10.0 硬 FAIL。"
+      kind: "spec_assert"
+      check: "outdoor_material_hdt_margin"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/outdoor_gate.py"
+    evidence_level: "E1_datasheet"
+    evidence: "PLA/ASA/PETG/PC 的 Tg 与 HDT、UV 老化特性的通用材料数据（E1 级，具体以耗材厂商数据表为准）；户外 PLA 壳暴晒软脆开裂为社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "ENV-PIT-002"
+    stage: "S3-CAD / S4-装配"
+    title: "密封圈沟槽画得太窄太浅（填充率 > 95%），拧紧螺钉时橡胶无处让位直接撑裂打印壳体"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "合盖拧紧 6 颗螺钉时手感越拧越硬，突然“啪”一声，法兰耳或密封槽外侧壁沿打印层纹方向开裂；拆开发现 O 型圈被硬挤成扁平、几乎填满沟槽，壳体密封槽被橡胶顶裂。"
+    root_cause: "O 型圈受压缩后体积不变，若沟槽截面积设计过小（填充率 >90%），压缩后的橡胶没有足够体积让位，把膨胀压力直接作用在打印壳体槽壁上；FDM 层间结合力弱，沿层纹方向率先被撑裂。"
+    fix: "已开裂件报废重打；把沟槽加深/加宽，按 25% 压缩率 + 70–80% 填充率重算槽深槽宽（本标杆 2.0 mm 线径：槽深 1.50 mm、槽宽 2.60 mm）；或换更细线径 O 型圈。"
+    prevention: "按 ENV-SEAL-02 锁定填充率 `fill_pct = pi*(cord/2)^2 / (groove_width*groove_depth)` ∈ [60,85]%（>90% 硬 FAIL），同时按 ENV-SEAL-01 锁定压缩率 ∈ [15,30]%；打印后先空壳试装 O 型圈，确认合盖无撑裂、无翘边再锁螺钉。本标杆 fill = π·1²/(2.60×1.50) = 80.6%。"
+    check_rule_id: "ENV-SEAL-02"
+    related_rule_ids: ["ENV-SEAL-01"]
+    invariant_rule:
+      statement: "seals[] 每项 fill_pct = pi*(cord_dia_mm/2)^2 / (groove_width_mm*groove_depth_mm) * 100 必须 ∈ [60.0, 85.0]（>90.0 硬 FAIL）；compression_pct = (cord_dia_mm-groove_depth_mm)/cord_dia_mm*100 必须 ∈ [15.0, 30.0]（<10.0 或 >35.0 硬 FAIL）。"
+      kind: "spec_assert"
+      check: "oring_groove_fill_and_compression"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/outdoor_gate.py"
+    evidence_level: "E2_calc"
+    evidence: "O 型圈恒体积压缩与沟槽体积填充的几何推导（E2）；过窄过浅沟槽撑裂打印壳为社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "ENV-PIT-003"
+    stage: "S4-装配 / S4-户外挂机"
+    title: "全密闭防水盒不装 ePTFE 透气阀，昼夜温差产生负压把接缝水汽吸入盒内凝露烧板"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "白天暴晒盒内空气受热膨胀排出、夜间骤冷收缩，盒内形成负压；几天后打开发现盒壁内侧结露、PCB 上有水膜，接口处出现爬电/腐蚀，极端时上电打火烧板；密封圈外观完好但水汽是从密封最薄弱处被“吸”进去的。"
+    root_cause: "体积 ≥100 cm³ 的密闭腔体若无透气阀，昼夜温差会在腔体内外产生明显压差（呼吸效应）；负压阶段把接缝处的湿空气/冷凝水汽沿密封微隙吸入，凝露后长期积聚，最终在 PCB 上形成爬电与电化学腐蚀。"
+    fix: "在壳体侧壁高处（非最低积水面）加装 M12 ePTFE 防水透气阀，只透空气不透液态水，平衡内外压差；已进水的板子先断电、用无水酒精清洗并烘干，修复被腐蚀的走线。"
+    prevention: "按 ENV-SEAL-05：`enclosure_volume_cm3 >= 100.0` 时 `breather_vent_present` 必须为 true（防昼夜温差负压吸潮）；透气阀安装位选非最低点，避免被积水覆盖。本标杆腔体 ≈250 cm³，配 M12 ePTFE 透气阀。"
+    check_rule_id: "ENV-SEAL-05"
+    related_rule_ids: ["ENV-DRIP-02"]
+    invariant_rule:
+      statement: "enclosure 中 enclosure_volume_cm3 >= 100.0 且 breather_vent_present != true 即 ENV-SEAL-05 硬 FAIL；breather_vent_present == true 时透气阀须为 ePTFE 防水透气膜（防液态水 + 平衡压差）。"
+      kind: "spec_assert"
+      check: "breather_vent_pressure_balance"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/outdoor_gate.py"
+    evidence_level: "E2_calc"
+    evidence: "理想气体 PV/T 随昼夜温差变化产生呼吸压差的推导（E2）；密闭盒负压吸潮凝露烧板为社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "ENV-PIT-004"
+    stage: "S2-接线 / S3-CAD"
+    title: "传感器线从顶盖穿孔且无滴水弯，雨水顺着线缆毛细倒灌进主板仓"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "下雨后主板仓内出现积水，尤其传感器线穿入顶盖的孔周有明显水迹；雨停后沿缆皮仍不断有细流渗入，几天后板面腐蚀、接口爬电；即便打了胶，时间一长胶老化开裂后依旧进水。"
+    root_cause: "顶面进线把进线孔直接暴露在雨水冲刷路径上，水沿线缆外皮毛细/重力作用下渗；无向下滴水弯时，附着在线缆上的水会一路顺着缆皮流向最低点的进线孔；打胶只能临时堵住表面，热胀冷缩与 UV 老化后密封失效。"
+    fix: "把进线改到盒体底面（或侧面朝下），并在线缆进入格兰头前保留一段向下垂的滴水弯（≥20–25 mm），让水在最低点提前滴落；顶面孔彻底封死或改为非进线结构。"
+    prevention: "按 ENV-DRIP-03：`cable_entry_orientation` 必须为 'bottom' 或 'side_downward'（'top' 硬 FAIL）且 `drip_loop_declared == true`、`drip_loop_drop_mm >= 20.0`；按 ENV-SEAL-04 用匹配线径的防水格兰头（禁扁平排线/散线穿格兰头）。本标杆底面 PG7 格兰头下出线 + ≥25 mm 滴水弯。"
+    check_rule_id: "ENV-DRIP-03"
+    related_rule_ids: ["ENV-SEAL-04"]
+    invariant_rule:
+      statement: "enclosure 中 cable_entry_orientation == 'top' 即 ENV-DRIP-03 硬 FAIL；进线须为 'bottom' 或 'side_downward'，且 drip_loop_declared == true、drip_loop_drop_mm >= 20.0；cable_od_mm 必须在 [gland_min_od_mm, gland_max_od_mm] 内且 round_jacket_cable == true，否则 ENV-SEAL-04 FAIL。"
+      kind: "spec_assert"
+      check: "cable_entry_drip_loop"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/outdoor_gate.py"
+    evidence_level: "E2_calc"
+    evidence: "线缆表面水膜毛细与重力下渗的物理机制（E2）；顶面穿线无滴水弯倒灌为社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "ENV-PIT-005"
+    stage: "S3-CAD / S4-户外挂机"
+    title: "百叶窗叶片倾角过平且无投影重叠，横风斜雨直接打湿内部 SHT40 传感器"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "小雨或横风斜雨时，传感器读数突然异常（湿度长时间 100%、温度偏低），拆开发现百叶罩内壁和 SHT40 板上有水珠，叶片间有可直射进内部的透光缝隙；雨停后结露持续干扰测量。"
+    root_cause: "叶片倾角过平（<30°）时横向斜雨几乎不受阻挡地直灌；相邻叶片无垂直投影重叠（重叠量 <2 mm 甚至见天直漏）时，从斜上方看存在直接贯穿的缝隙，雨水从缝隙进入并打湿传感器。"
+    fix: "重打百叶罩，把叶片倾角加大到 35–55°、并保证相邻叶片垂直投影重叠 ≥2 mm；底部补最低点排水孔 + 防虫网；传感器板涂三防漆（避开感测窗）并抬高离开罩内最低积水点。"
+    prevention: "按 ENV-DRIP-01：`louver_angle_deg ∈ [35,55]`（<30 硬 FAIL）且 `louver_overlap_mm >= 2.0`（<0 见天直漏硬 FAIL）；按 ENV-DRIP-02 底部设 `drain_hole_dia_mm ∈ [3,6]` 排水孔 + 防虫网。本标杆 45° 叶片、重叠 ≥2.5 mm、底部 Ø4 mm 排水孔。"
+    check_rule_id: "ENV-DRIP-01"
+    related_rule_ids: ["ENV-DRIP-02", "ENV-DRIP-05"]
+    invariant_rule:
+      statement: "weather_shield 中 louver_angle_deg 必须 ∈ [35.0, 55.0]（<30.0 硬 FAIL）且 louver_overlap_mm >= 2.0（<0.0 硬 FAIL）；drain_hole_present == true 且 drain_hole_dia_mm ∈ [3.0, 6.0] 且 insect_mesh_declared == true，否则 ENV-DRIP-02 FAIL。"
+      kind: "spec_assert"
+      check: "louver_angle_and_overlap"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/outdoor_gate.py"
+    evidence_level: "E2_calc"
+    evidence: "百叶叶片倾角与垂直投影重叠对横风斜雨遮挡的几何推导（E2）；倾角过平打湿传感器为社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "ENV-PIT-006"
+    stage: "S2-接线 / S4-户外挂机"
+    title: "户外用普通镀锌铁螺钉或室内杜邦线，雨季一个月锈死断头、线皮粉化短路"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "雨季约一个月后，紧固螺钉表面生锈、螺纹锈死拧不开，部分螺钉在法兰耳处锈断；室内杜邦线外皮在日晒下脆化粉裂、露出铜丝，受潮后相邻信号线爬电短路，节点随机重启或停摆。"
+    root_cause: "普通镀锌/碳钢螺钉在户外潮湿环境下发生电化学腐蚀（尤其与异种金属接触时加速），锈蚀膨胀顶裂打印孔并断头；室内 PVC 杜邦线不抗 UV，长期日晒后绝缘皮降解粉化，裸露铜线在凝露/雨水下短路。"
+    fix: "锈死螺钉可喷松动剂缓慢拆下，已断头件报废重打并换 304/316 不锈钢或尼龙螺钉；杜邦线全部换为户外 UV 耐候圆护套线（或硅胶线），接头套热缩管并做应力释放。"
+    prevention: "按 ENV-MAT-03：`fastener_material ∈ {ss304, ss316, nylon}`（'carbon_steel' 硬 FAIL）且异种金属接触声明绝缘隔断（`galvanic_isolation_declared == true`）；按 ENV-MAT-04：暴露线缆 `cable_uv_rated == true`，密封圈 `seal_material ∈ {silicone, epdm, viton}`（'natural_rubber' 硬 FAIL）。本标杆 M3 304 不锈钢 + UV 耐候圆护套线。"
+    check_rule_id: "ENV-MAT-03"
+    related_rule_ids: ["ENV-MAT-04"]
+    invariant_rule:
+      statement: "enclosure 中 fastener_material 必须 ∈ {ss304, ss316, nylon}（'carbon_steel' 硬 FAIL）且 galvanic_isolation_declared == true；cable_uv_rated == true 且 seal_material ∈ {silicone, epdm, viton}（'natural_rubber' 硬 FAIL），否则 ENV-MAT-04 FAIL。"
+      kind: "spec_assert"
+      check: "fastener_and_cable_corrosion"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/outdoor_gate.py"
+    evidence_level: "E1_datasheet"
+    evidence: "碳钢/不锈钢耐蚀等级与电偶腐蚀特性、PVC 与 UV 耐候线材的老化差异（E1 级）；户外铁螺钉锈死与杜邦线粉化短路为社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"

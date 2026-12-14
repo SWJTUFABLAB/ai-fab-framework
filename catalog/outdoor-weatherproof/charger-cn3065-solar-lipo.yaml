@@ -1,0 +1,49 @@
+id: charger-cn3065-solar-lipo
+name: "CN3065 太阳能单节锂电充电管理板（4.4–6V 输入，MPPT 级恒压折返，带 NTC 温控；参考 DFRobot DFR0559）"
+sku: "CN3065 solar LiPo charger (generic module; ref DFRobot DFR0559 Solar Power Manager 5V)"
+source_url: "https://files.cdn.easygerber.com/library/datasheets/sha256/95/953fbf9ff584c53623e22d108323f94b5df99afce57ff7b2c43d0381f8385b94.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+envelope_mm:
+  length: 63.0
+  width: 33.0
+  thickness: "未核实，待卡尺复核"
+  notes: "63×33 mm 为 DFR0559（Solar Power Manager 5V）Wiki 板幅 ★（镜像页 http://www.shturl.cc/dadb79de6888581027d82dd1ba7333d8）；通用 CN3065 迷你板尺寸随板型差异大，下单后卡尺实测。E1 只做开放式/可调公差支架。CN3065 为 DFN-8 散热增强封装，PCB 铜层散热面积决定持续充电电流 ★。"
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 0.0
+  recommended_screw: "M3 SS304 + 尼龙垫（孔位待卡尺复核）"
+  notes: "DFR0559 安装孔位/孔径未核实，待卡尺；通用迷你板多为双面胶/热熔固定。支架远离电池仓热源，NTC 须贴电池本体（见 connector_keepout）。"
+connector_keepout:
+  type: "SOLAR IN / BAT / USB 焊盘或端子（板型相关）"
+  orientation: "edge_wiring"
+  clearance_mm: 6.0
+  notes: "BAT/IN 出线 ≥6 mm 净空并做 strain relief；电池 NTC 必须远离 CN3065 芯片热源（数据手册 PCB 注意事项直证 ★），否则测的是芯片温度不是电池温度。充电 IC 与 SHT40 传感器仓隔热隔离（ENV-DRIP-05）。"
+electrical:
+  voltage_v: "SOLAR IN 4.4–6 V ★ / BAT 单节 3.7 V 锂电，恒压 4.2 V ±1% ★"
+  peak_current_ma: 1000
+  interface: "ICH = 1800 / RISET (A, Ω)，最大持续 1.0 A ★；DFR0559 上限 900 mA ★；FB<3 V 涓流预充 ★；C/10 终止（VIN>4.45 V）★；CHRG/DONE 开漏状态输出 ★"
+  recommended_trace_width_mm: 0.5
+  notes: "太阳能适配：内部 8-bit ADC 按输入源电流能力自动折返充电电流（MPPT 级恒压利用，DFR0559 固定 5V 设定点 ★），弱光不打嗝。防夜间反灌：输入掉电/低于电池电压自动睡眠，BAT 端 <3 µA，无需外部阻流二极管 ★（ENV-MAT-05）。温度保护：TEMP 脚接电池 NTC 分压，超出 46%×VIN 窗口暂停充电、恢复自动继续 ★；TEMP 接地则禁用温控（户外严禁接地禁用）。结温 115 °C 热折返 ★。DFR0559 另带 5V/1A 升压输出、静态 <1 mA、−40~85 °C ★。MCU 接口：CHRG→XIAO D3（仅内部上拉），DONE 可选 D10（见 rules 附表 C）。严禁用 TP4056 替代（无输入折返、无 NTC，ENV-MAT-05）。"
+kicad_footprint:
+  name: "COTS_External_Module（模块级外挂，不自绘充电板）"
+  standard_fallback: "n/a（模块级；焊盘/孔位按实物卡尺）"
+  pitch_mm: 0.0
+  drill_mm: 0.0
+  pad_mm: 0.0
+related_rules:
+  - ENV-MAT-05
+  - ENV-DRIP-05
+reuse_cards:
+  - "catalog/power-battery/cell-18650-flat-top.yaml"
+  - "catalog/power-battery/conn-jst-ph-2p-2mm.yaml"
+  - "catalog/seeed-cots/xiao-esp32c3.yaml"
+conflicts:
+  - field: "最大充电电流"
+    values:
+      - "CN3065 IC：最大持续 1000 mA（RISET 编程，受热折返限制）★"
+      - "DFR0559 模块：900 mA Max（Solar/USB）★"
+    urls:
+      - "https://files.cdn.easygerber.com/library/datasheets/sha256/95/953fbf9ff584c53623e22d108323f94b5df99afce57ff7b2c43d0381f8385b94.pdf"
+      - "http://www.shturl.cc/dadb79de6888581027d82dd1ba7333d8"
+    resolution: "按所购模块标称取值；2W 太阳能板 Imp≈330 mA，实际充电电流由板能力决定，RISET 设 ≥400 mA 档即可。"
