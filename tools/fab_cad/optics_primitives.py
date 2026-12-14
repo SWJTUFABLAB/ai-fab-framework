@@ -104,19 +104,25 @@ def diffuser_cavity_spec(
     diffuser_material: str = "translucent_pla",
     wall_mm: float = 1.2,
     ring_dia_mm: float = 66.0,
+    geometry_mode: str = "axial",
 ) -> dict[str, Any]:
     """Cylindrical diffuser column around an LED ring (OPT-DIFF-01/02).
 
-    Returns the minimum mixing height (>= 0.8 * effective pitch, plus a 0.1 mm
-    rounding margin), the material-clamped wall thickness and the inner/outer
-    diameter envelope.  ``target_mix_ratio`` below 0.8 is clamped up to the
-    red line; ``wall_mm`` outside the material band is clamped into it and the
-    adjustment is recorded in ``adjustments``.
+    ``geometry_mode="axial"`` (default) treats ``mix_distance_mm`` as the
+    vertical mixing height above the LED ring (``inner_dia = ring_dia + 2 mm``).
+    ``geometry_mode="radial"`` treats ``mix_distance_mm`` as the radial mixing
+    gap from the LED pitch circle to the diffuser inner wall
+    (``inner_dia = ring_dia + 2 * mix_distance``).
+    ``target_mix_ratio`` below 0.8 is clamped up to the red line; ``wall_mm``
+    outside the material band is clamped into it and recorded in ``adjustments``.
     """
     pitch = _positive(led_pitch_mm, "led_pitch_mm")
     ratio = _positive(target_mix_ratio, "target_mix_ratio")
     wall = _positive(wall_mm, "wall_mm")
     ring = _positive(ring_dia_mm, "ring_dia_mm")
+    mode = str(geometry_mode).strip().lower()
+    if mode not in ("axial", "radial"):
+        raise ValueError(f"geometry_mode must be 'axial' or 'radial'; got {geometry_mode!r}")
     material = str(diffuser_material).strip().lower()
     if material not in DIFFUSER_WALL_BANDS:
         raise ValueError(
@@ -141,7 +147,10 @@ def diffuser_cavity_spec(
     if abs(wall_used - wall) > EPS:
         adjustments.append(f"wall_mm {wall} clamped into {material} band [{lo}, {hi}] mm (OPT-DIFF-02)")
 
-    inner_dia = ring + 2.0 * RADIAL_FIT_CLEARANCE_MM
+    if mode == "radial":
+        inner_dia = ring + 2.0 * mix_distance
+    else:
+        inner_dia = ring + 2.0 * RADIAL_FIT_CLEARANCE_MM
     outer_dia = inner_dia + 2.0 * wall_used
     cavity_height_min = mix_distance + LED_PACKAGE_HEIGHT_MM
 
@@ -160,6 +169,7 @@ def diffuser_cavity_spec(
     wall_ok = lo - EPS <= gate_fields["diffuser_wall_mm"] <= hi + EPS
     return {
         "kind": "diffuser_cavity",
+        "geometry_mode": mode,
         "units": "mm",
         "led_count_on_ring": led_count,
         "ring_circumference_mm": _round(circumference),

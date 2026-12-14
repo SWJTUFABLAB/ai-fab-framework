@@ -761,6 +761,22 @@ class TestPrimitiveEndToEnd(unittest.TestCase):
         self.assertEqual(report["status"], "PASS", report["failures"] + report["warnings"])
         self.assertEqual(report["metrics"]["rules_evaluated"], sorted(RULE_IDS))
 
+    def test_radial_diffuser_mode(self):
+        cavity = optics_primitives.diffuser_cavity_spec(
+            led_pitch_mm=7.53,
+            target_mix_ratio=10.0 / 7.53,
+            diffuser_material="translucent_pla",
+            wall_mm=1.2,
+            ring_dia_mm=57.5,
+            geometry_mode="radial",
+        )
+        self.assertEqual(cavity["geometry_mode"], "radial")
+        self.assertAlmostEqual(cavity["inner_dia_mm"], 57.5 + 2.0 * cavity["mix_distance_mm"], places=1)
+        self.assertAlmostEqual(cavity["outer_dia_mm"], cavity["inner_dia_mm"] + 2.4, places=3)
+        self.assertEqual(cavity["rule_checks"]["OPT-DIFF-01"]["status"], "PASS")
+        with self.assertRaises(ValueError):
+            optics_primitives.diffuser_cavity_spec(geometry_mode="diagonal")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
