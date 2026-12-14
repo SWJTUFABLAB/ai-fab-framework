@@ -125,6 +125,11 @@ def run_budget_gate(
             fails.append(f"CATALOG_DIR_EMPTY: --catalog-dir '{catalog_dir}' has no *.yaml files.")
         skipped_yaml_refs: set[str] = set()
 
+        catalog_ref_cols = [
+            k
+            for k in (rows[0].keys() if rows else [])
+            if k and k.strip().lower() in {"catalog_ref", "catalog_card", "catalog", "cots_ref", "cots_card"}
+        ]
         for idx, r in enumerate(rows, start=2):
             qty = _parse_num(r.get("qty") or r.get("Qty") or r.get("quantity"))
             unit = _parse_num(r.get("unit_price_cny") or r.get("unit_price_usd") or r.get("unit_price"))
@@ -136,7 +141,10 @@ def run_budget_gate(
                     fails.append(
                         f"BOM_ROW_MATH ({bom_path.name}:{idx}): qty({qty}) * unit({unit}) != subtotal({sub})"
                     )
-            blob = " ".join(str(v or "") for v in r.values())
+            if catalog_ref_cols:
+                blob = " ".join(str(r.get(c) or "") for c in catalog_ref_cols)
+            else:
+                blob = " ".join(str(v or "") for v in r.values())
             yaml_refs = [tok for tok in re.findall(r"([a-z0-9][a-z0-9\-_]+\.yaml)", blob) if tok != "constraints.yaml"]
             if all_cat_names:
                 for tok in yaml_refs:

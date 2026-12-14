@@ -1,6 +1,6 @@
 id: module-usbc-pd-trigger-ch224k
-name: USB-C PD 诱骗模块（CH224K，固定 12 V，带 PG）
-sku: CH224K-12V-MODULE
+name: USB-C PD 诱骗模块（CH224K，5/9/12/15/20 V 可配，带 PG）
+sku: CH224K-PD-MODULE
 source_url: https://www.wch-ic.com/products/CH224.html
 verified_date: '2026-12-13'
 evidence_level: E1_wiki_only
@@ -9,24 +9,23 @@ envelope_mm:
   length: 31.0
   width: 20.0
   height: 5.0
-  notes: Typical CH224K module 31 × 20 × 5 mm; mounts behind front lower-left USB-C, X 10–40, Y 2–7, Z 36–56.
+  notes: Typical CH224K module 31 × 20 × 5 mm; verify actual USB-C protrusion with calipers.
 mounting_holes:
   pattern: 无安装孔；双面胶 + 扎带
   recommended_screw: none
-  notes: Board is light; strain-relieve USB-C tail and output wires. Keep 8 mm from battery drawer top (Z 33).
+  notes: Board is light; strain-relieve USB-C tail and output wires.
 connector_keepout:
   type: USB-C 母座 + 输出焊盘 + PG
-  orientation: USB-C 朝前面板；输出焊盘朝内
+  orientation: USB-C 朝外壳面板；输出焊盘朝内
   clearance_mm: 8.0
-  notes: Panel USB-C 3 A/60 W; 20 AWG tail; 4 A fuse + TVS on 12 V output; PG open-drain to D12 via divider.
+  notes: Panel USB-C 3 A/60 W; 18–20 AWG tail; add input fuse + TVS matching target voltage rail; PG open-drain to MCU GPIO via pull-up/divider.
 electrical:
-  input_v: USB-C PD 5–20 V; project requests 12 V only
-  output_v: 12 V fixed (CH224K resistor config)
+  input_v: USB-C PD 5–20 V (resistor-configured fixed request 5/9/12/15/20 V)
+  output_v: 5 / 9 / 12 / 15 / 20 V fixed (set via CH224K CFG resistor per project load rating)
   max_current_a: 3.0 A (adapter-limited); module traces/fuse 4 A
-  pg: Open-drain power-good; pull-up 10 kΩ to 3.3 V, divider to D12
-  interface: USB-C input; solder pads 12 V/GND/PG
-  notes: Never request 20 V. If adapter lacks 12 V, CH224K may fall back; firmware must check PG and refuse charge.
-    12 V feeds CN3722 IN+ only, never SYS/battery directly.
+  pg: Open-drain power-good; pull-up 10 kΩ to 3.3 V
+  interface: USB-C input; solder pads VBUS/GND/PG
+  notes: Match requested PD voltage strictly to downstream load rating (e.g., 12 V max for 2S CN3722 battery chargers — never request 20 V on 12 V-rated loads; 20 V is valid for 20V COB/buck designs with >=25 V rated front-end). If adapter lacks the requested voltage, CH224K may fall back; firmware should check PG before enabling high-power load.
 kicad_footprint:
   name: COTS_External_Module
   standard_fallback: N/A（模块级；USB-C 开孔按实物卡尺）

@@ -1,10 +1,8 @@
 # 标杆项目一页纸 PRD｜10-compact-20w-cob-video-light（便携 20W COB 摄影补光灯）
 
-> **领域包**：`thermal-highpower`（高功率散热与风道）· Wave 3-1 Track C 最小闭环标杆
-> **目标入库路径**：`docs/benchmarks/thermal-highpower-benchmark-prd.md`（本稿产出于 `tmp/thermal-c-benchmark/`，由总控三路交叉裁决后合并）
+> **领域包**：`thermal-highpower`（高功率散热与风道）· Wave 3-1 最小闭环标杆（已完成 `test16` 盲测验收）
 > **复刻门槛**：普通创客空间（FDM 3D 打印机 + 电烙铁/热风枪 + 万用表 + 卡尺 + 一台可跑 Python 3.9 的电脑），1 天；一次性触发 `thermal_gate.py` ≥80% 检查项（本设计 **15/15 硬 PASS**，见 §7 覆盖矩阵）。
-> **证据诚实**：本 PRD 所有数值为 `E1_datasheet`（器件规格/官方 Wiki）或 `E2_calc`（解析推导）；`E3_measured` 一律留待复刻实测后回写，**严禁预填**。COB 壳温/结温、NTC 分压、散热片热阻等来料相关参数在本稿中给出保守设计值并标注待实测复核，不是实测值。
-> **规则语义约定（供交叉裁决）**：Track B `thermal_gate.py` 与 Track A `rules.md` 尚未入库，本稿按派发提示词的公共契约 15 条规则语义推定（见 §7 表首列），**编号前缀不变**；若 Track A/B 的最终字段切分不同，由总控同步改写本稿 §4/§7 与 `seed-pitfalls.yaml` 的 `check_rule_id`。
+> **证据诚实**：本 PRD 所有数值为 `E1_wiki_only`（器件规格/官方 Wiki）或 `E2_cad_verified`（解析/CAD 核算）；`E3_physical_verified` 一律留待复刻实测后回写，**严禁预填**。COB 壳温/结温、NTC 分压、散热片热阻等来料相关参数在本稿中给出保守设计值并标注待实测复核，不是实测值。
 
 ## 1. 产品一句话与使用场景
 
@@ -52,9 +50,9 @@
 - **外壳防烫伤（THM-TEMP-04，E2_calc）**：外壳 `enclosure_material = petg`、`surface_is_metal = false`（手常触的机体为 PETG）；`surface_temp_c = 50.0 °C ≤ 60.0 °C` ✓。散热片与 COB 出光面为高温区：散热片置于 ≤ Ø6 mm 手指格栅之后（测试指不可触及），COB 出光面前置耐温透明护窗并 recess ≥ 10 mm，`burn_guard_declared = true` 双保险；高温面标注「高温勿触」，具体温度以 E3 热电偶实测回写为准。
 - **过温保护闭环（THM-TEMP-05）**：`total_heat_w ≈ 16.0 W > 10.0 W`（COB 15.0 + 风扇/降压/驱动约 1.0）→ `overtemp_protection = "ntc_mcu_cutoff"`（NTC 10k 贴散热片基板，≥65 °C 降功、≥75 °C 关断）；`temp_sensor_on_heatsink = true`。85 °C 一次性热保险丝作为第二道硬件兜底（belt-and-suspenders）。
 - **风道（THM-FLOW-01/02/03/04/05，E2_calc）**：
-  - 4010 扫风面积 `π/4 × (40² − 18²) = 1002 mm²`（hub Ø18；Track A 卡口径约 1050 mm²，两口径结论一致）。
-  - 进/出风口蜂窝格栅：孔 `Ø4.5 mm ≤ 6.0 mm` ✓；正六边形排布孔距 5.6 mm → 无限单元估算 `(π/(2√3)) × (4.5/5.6)² = 58.6%`，计入边界裁切后 `thermal_primitives.fan_duct_vent_spec()` 精确值为 **`56.97%`（0.5697）** ≥ 55% ✓；进风口 `48×48 mm` 格栅、出风口前圈环形格栅，净面积 `intake_net = exhaust_net = 1350 mm² ≥ 1.2 × 1002 = 1202 mm²` ✓（约 1.35×）。
-  - 排风温升：`effective_cfm = 6.0 × 0.6 = 3.6`；`delta_t_air_c = 16.0 / (0.566 × 3.6) = 7.85 °C ≤ 20.0 °C` ✓（4010 典型 5–7 CFM，取 6.0）。
+  - 4010 扫风面积 `π/4 × (40² − 18²) = 1002.17 mm²`（hub Ø18；`fan_duct_vent_spec()` 权威口径）。
+  - 进/出风口蜂窝格栅：孔 `Ø4.5 mm ≤ 6.0 mm` ✓；正六边形排布孔距 5.6 mm，由 `thermal_primitives.fan_duct_vent_spec(40, 18, 4.5, 5.6, target_area_ratio=1.2)` 精确计算得窗口 **`49.0 × 49.0 mm`、`93` 孔、净面积 `1367.94 mm²`（1.365× 扫风面积 ≥ 1.2×）、开孔率 `56.97%`（0.5697 ≥ 0.55）** ✓。
+  - 排风温升：`effective_cfm = 6.0 × 0.6 = 3.6`；`thermal_gate.py` 按 `heat_sources` 求和（单 COB 热源 15.0 W）得 `delta_t_air_c = 7.36 °C ≤ 20.0 °C` ✓（若计入辅电子 ~1 W 按 16.0 W 估算为 `7.85 °C`，均远低于 20 °C 红线）。
   - 叶轮净空 `fan_clearance_mm = 4.0 ≥ 3.0` ✓；`airflow_path_direct = true`（后进/前出直通贯穿）、`recirculation_short_circuit = false`（进/出风隔板物理隔断，无热风回流短路）；`fin_aligned_with_airflow = true`（鳍片顺前后气流方向）、`fan_on_mcu_3v3_ldo = false`（风扇取自 5V 降压轨）。
 - **材料 HDT 裕量（THM-MAT-01，E2_calc）**：PETG `T_hdt = 70 °C`；散热片经 5 mm 铜柱架空 + 强制风冷后，壳体局部最高温 `local_max_temp_c = 52.0 °C ≤ 70 − 15 = 55.0 °C` ✓（严禁 PLA：PLA 红线 `55 − 15 = 40 °C`，52 °C 必 FAIL）。
 - **热隔离与热膨胀（THM-MAT-02/05）**：热源（散热片/COB，工作约 70 °C > 60 °C）经 M3 金属铜柱固定于 PETG 中框 → `thermal_standoff_declared = true`、`air_gap_to_plastic_mm = 5.0 ≥ 3.0` ✓；`heatsink_length_mm = 50 ≥ 50` → `thermal_expansion_clearance_mm = 0.6 ≥ 0.4` ✓；`input_fuse_or_current_limit = true`（输入 1.5 A 自恢复保险丝 + PD 适配器限流）。
@@ -87,7 +85,7 @@
 | 种子坑 | 对策 |
 |---|---|
 | THM-PIT-001 PLA 外壳贴 70 °C 散热片软化卡死风扇 | PETG 壳体 + 5 mm 铜柱架空，`local_max_temp ≤ 55 °C` |
-| THM-PIT-002 密孔格栅（<35%）无排风口憋死风道 | 进/出风口蜂窝 Ø4.5、开孔率 58.6%、净面积 1.35× |
+| THM-PIT-002 密孔格栅（<35%）无排风口憋死风道 | 进/出风口蜂窝 Ø4.5、开孔率 56.97%、净面积 1367.94 mm²（1.365×） |
 | THM-PIT-003 COB 只靠 3M 双面胶粘散热片脱粘烧灯珠 | 1.0 mm 硅胶垫 + 4×M3 螺钉刚性压紧 |
 | THM-PIT-004 鳍片横置拦在风道里热阻暴增 | 鳍片顺前后气流方向直通贯穿 |
 | THM-PIT-005 20V/1.5A 用细杜邦线飞线熔绝缘短路 | 18 AWG 硅胶线（200 °C）+ 输入自恢复保险丝 |
@@ -114,7 +112,7 @@
 
 ## 6. Stage 1｜概念草图与结构分解（盲测时必出图，此处为文字基准）
 
-- **自前向后的分件（光出口 → 进风口）**：前框（PETG，中央 Ø40 mm COB 光窗 + 前圈环形出风格栅）— 耐温透明护窗（PC/玻璃，recess ≥10 mm）— 20W COB 铝基板（约 30×30）— 1.0 mm 导热硅胶垫 — 50×50×20 散热片（基板朝前、鳍片朝后延伸，鳍片顺前后气流方向）— 中框（PETG，M3 铜柱座 + 热熔螺母，承托散热片并形成 5 mm 空气隔热间隙）— 4010 风扇（后部，叶轮距鳍片净空 4.0 mm）— 后壳（PETG，后进风口 48×48 蜂窝格栅）。
+- **自前向后的分件（光出口 → 进风口）**：前框（PETG，中央 Ø40 mm COB 光窗 + 前圈环形出风格栅）— 耐温透明护窗（PC/玻璃，recess ≥10 mm）— 20W COB 铝基板（约 30×30）— 1.0 mm 导热硅胶垫 — 50×50×20 散热片（基板朝前、鳍片朝后延伸，鳍片顺前后气流方向）— 中框（PETG，M3 铜柱座 + 热熔螺母，承托散热片并形成 5 mm 空气隔热间隙）— 4010 风扇（后部，叶轮距鳍片净空 4.0 mm）— 后壳（PETG，后进风口 49×49 蜂窝格栅）。
 - **俯视/侧视布局**：
 
 ```
@@ -124,7 +122,7 @@
    │  COB铝基板 ─ 1.0mm导热垫 ─ 散热片基板      │
    │  散热片鳍片（朝后，顺气流）· 叶轮净空 4.0   │  ← 直通风道（后进→前出）
    │  4010 风扇（后部，5V 独立供电）            │
-   │ 后壳：48×48 蜂窝进风格栅（Ø4.5/开孔率58.6%）│  ← 后进风
+   │ 后壳：49×49 蜂窝进风格栅（Ø4.5/开孔率56.97%）│  ← 后进风
    └──────────────────────────────────────────┘
    中框 M3 铜柱把散热片架空 5 mm（空气隔热）；输入电解电容/XIAO 置于后部冷侧
 ```
@@ -165,8 +163,8 @@ python3 tools/fab_gates/package_gate.py projects/10-compact-20w-cob-video-light/
 | THM-TEMP-03 TIM + 刚性压紧 | `tim_type=silicone_pad`，`P_diss>5` → `mechanical_clamp_declared=true` | PASS（反例：`tim_type=none` 或纯双面胶 FAIL） |
 | THM-TEMP-04 外壳防烫伤 | PETG `surface_is_metal=false`，`surface_temp_c=50.0 ≤ 60`，`burn_guard_declared=true` | PASS（反例：`surface_temp_c=70` FAIL） |
 | THM-TEMP-05 过温保护闭环 | `total_heat_w=16>10`，`overtemp_protection=ntc_mcu_cutoff`，`temp_sensor_on_heatsink=true` | PASS（反例：`overtemp_protection=none` FAIL） |
-| THM-FLOW-01 风口净面积 | `intake_net=1350 ≥ 1.0×1002`，`exhaust_net=1350 ≥ 1.0×1002`（1.35×） | PASS（反例：净面积 780 < 0.8× FAIL） |
-| THM-FLOW-02 排风温升 | `effective_cfm=6.0×0.6=3.6`，`delta_t_air=16/(0.566×3.6)=7.85 ≤ 20` | PASS（反例：`fan_airflow=2.0` → 23.6 WARN/FAIL） |
+| THM-FLOW-01 风口净面积 | `intake_net=1367.94 ≥ 1.0×1002.17`，`exhaust_net=1367.94 ≥ 1.0×1002.17`（1.365×） | PASS（反例：净面积 780 < 0.8× FAIL） |
+| THM-FLOW-02 排风温升 | `effective_cfm=6.0×0.6=3.6`，单热源 15 W `delta_t_air=7.36 °C ≤ 20`（含辅电子 16 W 为 `7.85 °C`） | PASS（反例：`fan_airflow=2.0` → 23.6 WARN/FAIL） |
 | THM-FLOW-03 叶轮净空 + 防回流 | `fan_clearance_mm=4.0 ≥ 3.0`，`airflow_path_direct=true`，`recirculation_short_circuit=false` | PASS（反例：净空 1.0 或回流短路 FAIL） |
 | THM-FLOW-04 鳍片方向 | active → `fin_aligned_with_airflow=true`（`fin_vertical_for_passive=true` 兜底） | PASS（反例：横置拦风道 FAIL） |
 | THM-FLOW-05 格栅 + 风扇供电 | `grille_hole_max_mm=4.5 ≤ 6.0`，`grille_open_area_ratio=0.5697 ≥ 0.55`（原语精确值），`fan_on_mcu_3v3_ldo=false` | PASS（反例：孔径 9 或开孔率 0.4 或挂 LDO FAIL） |
