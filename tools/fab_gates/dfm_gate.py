@@ -20,7 +20,7 @@ import math
 import struct
 import sys
 import zlib
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -69,6 +69,7 @@ def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
     max_x = max_y = max_z = float("-inf")
     max_r_xy = 0.0
     tri_records: list[tuple[float, float, float]] = []  # (area, nz, tri_min_z)
+    flat_down_tris: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float], float, float]] = []
 
     off = 84
     for _ in range(n_tris):
@@ -103,7 +104,10 @@ def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
             degen += 1
         else:
             nz = cz / clen
-            tri_records.append((area, nz, min(v0[2], v1[2], v2[2])))
+            tmin_z = min(v0[2], v1[2], v2[2])
+            tri_records.append((area, nz, tmin_z))
+            if nz < -0.95:
+                flat_down_tris.append((v0, v1, v2, area, tmin_z))
 
         q0, q1, q2 = _qpt(v0), _qpt(v1), _qpt(v2)
         i0, i1, i2 = _vid(q0), _vid(q1), _vid(q2)
@@ -135,6 +139,64 @@ def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
     bbox_xy_area = max(1e-6, (max_x - min_x) * (max_y - min_y))
     bottom_contact_ratio = round(bottom_contact_area / bbox_xy_area, 3)
 
+    # Cluster elevated 90-deg flat downward faces (nz < -0.95, z > min_z + 0.5 mm) into islands
+    # to catch local unsupported floating shelves / mushroom-head brackets diluted by global %.
+    elev_flat = [t for t in flat_down_tris if t[4] > min_z + 0.5]
+    flat_overhang_islands: list[dict[str, Any]] = []
+    if elev_flat:
+        fp = list(range(len(elev_flat)))
+
+        def _ffind(i: int) -> int:
+            while fp[i] != i:
+                fp[i] = fp[fp[i]]
+                i = fp[i]
+            return i
+
+        def _funion(a: int, b: int) -> None:
+            ra, rb = _ffind(a), _ffind(b)
+            if ra != rb:
+                fp[rb] = ra
+
+        fvmap: dict[tuple[int, int, int], int] = {}
+        for idx, (v0, v1, v2, _area, _tz) in enumerate(elev_flat):
+            for v in (v0, v1, v2):
+                q = (round(v[0] * 100), round(v[1] * 100), round(v[2] * 100))
+                prev = fvmap.get(q)
+                if prev is not None:
+                    _funion(idx, prev)
+                else:
+                    fvmap[q] = idx
+
+        fgroups: dict[int, list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float], float, float]]] = defaultdict(list)
+        for idx in range(len(elev_flat)):
+            fgroups[_ffind(idx)].append(elev_flat[idx])
+
+        for grp in fgroups.values():
+            i_area = sum(t[3] for t in grp)
+            if i_area < 5.0:
+                continue
+            xs = [v[0] for t in grp for v in t[:3]]
+            ys = [v[1] for t in grp for v in t[:3]]
+            dx = max(xs) - min(xs)
+            dy = max(ys) - min(ys)
+            cx = sum(((t[0][0] + t[1][0] + t[2][0]) / 3.0) * t[3] for t in grp) / i_area
+            cy = sum(((t[0][1] + t[1][1] + t[2][1]) / 3.0) * t[3] for t in grp) / i_area
+            cz = sum(((t[0][2] + t[1][2] + t[2][2]) / 3.0) * t[3] for t in grp) / i_area
+            flat_overhang_islands.append({
+                "area_mm2": round(i_area, 2),
+                "size_xy_mm": [round(dx, 2), round(dy, 2)],
+                "min_span_mm": round(min(dx, dy), 2),
+                "z_above_bed_mm": round(cz - min_z, 2),
+                "centroid_mm": [round(cx, 2), round(cy, 2), round(cz, 2)],
+            })
+        flat_overhang_islands.sort(key=lambda item: -item["area_mm2"])
+
+    unsupported_flat_overhangs = [
+        isl
+        for isl in flat_overhang_islands
+        if (isl["area_mm2"] >= 25.0 and isl["min_span_mm"] >= 2.5) or isl["area_mm2"] >= 60.0
+    ]
+
     return {
         "file": stl_path.name,
         "triangles": n_tris,
@@ -148,6 +210,8 @@ def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
         "outward_normals": signed_vol > 0 and winding_mismatches == 0,
         "degenerate_tris": degen,
         "overhang_gt45_pct": overhang_pct,
+        "flat_overhang_islands": flat_overhang_islands,
+        "unsupported_flat_overhangs": unsupported_flat_overhangs,
         "bottom_contact_area_mm2": round(bottom_contact_area, 2),
         "bottom_contact_ratio": bottom_contact_ratio,
         "bbox_min_mm": [round(min_x, 2), round(min_y, 2), round(min_z, 2)],
@@ -337,8 +401,9 @@ def run_dfm_gate(
     render_png_path: Path | None = None,
     max_radius_mm: float | None = None,
     allow_multi_body: bool = False,
+    allow_supports: bool = False,
 ) -> dict[str, Any]:
-    """Run full v0.9.0 DFM topology/connected-shell/normal/overhang/envelope/micro-part audit."""
+    """Run full v0.9.1 DFM topology/connected-shell/normal/overhang/flat-island/envelope audit."""
     if not stl_paths:
         return {"status": "EMPTY", "stl_count": 0, "files": []}
 
@@ -348,6 +413,16 @@ def run_dfm_gate(
     total_wind = sum(f["winding_mismatches"] for f in files)
     bad_normals = [f["file"] for f in files if not f["outward_normals"]]
     high_overhang = [f["file"] for f in files if f["overhang_gt45_pct"] > 25.0]
+    unsupported_flat_overhang_parts = [
+        {
+            "file": f["file"],
+            "island_count": len(f["unsupported_flat_overhangs"]),
+            "max_island_area_mm2": f["unsupported_flat_overhangs"][0]["area_mm2"],
+            "islands": f["unsupported_flat_overhangs"],
+        }
+        for f in files
+        if f["unsupported_flat_overhangs"]
+    ]
     disconnected_parts = [
         {"file": f["file"], "connected_components": f["connected_components"]}
         for f in files
@@ -369,7 +444,13 @@ def run_dfm_gate(
                     "protrusion_mm": round(f["max_radius_xy_mm"] - max_radius_mm, 2),
                 })
 
-    if total_open > 0 or bad_normals or envelope_violations or (disconnected_parts and not allow_multi_body):
+    if (
+        total_open > 0
+        or bad_normals
+        or envelope_violations
+        or (disconnected_parts and not allow_multi_body)
+        or (unsupported_flat_overhang_parts and not allow_supports)
+    ):
         status = "FAIL"
     elif total_over2 > 0:
         status = "WARN_NON_MANIFOLD"
@@ -377,6 +458,26 @@ def run_dfm_gate(
         status = "PASS"
 
     hints: list[str] = []
+    if unsupported_flat_overhang_parts and not allow_supports:
+        fo_items = []
+        for p in unsupported_flat_overhang_parts:
+            top = p["islands"][0]
+            fo_items.append(
+                f"{p['file']} ({p['island_count']} island(s), max={top['area_mm2']} mm2 "
+                f"at z+{top['z_above_bed_mm']}mm, center={top['centroid_mm']})"
+            )
+        hints.append(
+            f"UNSUPPORTED_FLAT_OVERHANG [FAIL]: {'; '.join(fo_items)}. Elevated 90-deg horizontal "
+            "downward faces (>=25 mm2 & span>=2.5 mm, or >=60 mm2) will collapse in support-free FDM. "
+            "Root internal brackets/cradles directly to the floor (no mushroom-head floating shelves), "
+            "add 45-deg self-supporting chamfers under bayonet lugs/ledges, flip/split the part, or "
+            "pass `--allow-supports` only if slicer supports are explicitly planned."
+        )
+    if high_overhang:
+        hints.append(
+            f"HIGH_OVERHANG_RATIO [WARN]: {', '.join(high_overhang)} has >25% surface area with >45-deg "
+            "overhang; review print orientation or add self-supporting chamfers."
+        )
     if disconnected_parts and not allow_multi_body:
         dp_desc = ", ".join(
             f"{d['file']} ({d['connected_components']} shells)" for d in disconnected_parts
@@ -435,10 +536,12 @@ def run_dfm_gate(
         "all_outward_normals": len(bad_normals) == 0,
         "disconnected_parts": disconnected_parts,
         "allow_multi_body": allow_multi_body,
+        "allow_supports": allow_supports,
         "max_radius_limit_mm": max_radius_mm,
         "outer_envelope_violations": envelope_violations,
         "fdm_micro_parts_lt_1cm3": micro_parts,
         "high_overhang_parts": high_overhang,
+        "unsupported_flat_overhang_parts": unsupported_flat_overhang_parts,
         "low_bottom_contact_parts": low_contact_parts,
         "mechanical_checklist_hints": hints,
         "files": files,
@@ -450,7 +553,7 @@ def run_dfm_gate(
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Zero-dependency 3D DFM & Multi-View QA Gate (v0.9.0)")
+    ap = argparse.ArgumentParser(description="Zero-dependency 3D DFM & Multi-View QA Gate (v0.9.1)")
     ap.add_argument("targets", nargs="+", help="STL file(s) or directory containing *.stl")
     ap.add_argument("--render", default=None, help="Optional output PNG path for 2x2 multi-view contact sheet")
     ap.add_argument(
@@ -463,6 +566,11 @@ def main() -> int:
         "--allow-multi-body",
         action="store_true",
         help="Allow >1 disconnected mesh shells inside a single STL (default: FAIL on disconnected shells)",
+    )
+    ap.add_argument(
+        "--allow-supports",
+        action="store_true",
+        help="Allow elevated 90-deg flat downward overhangs that require slicer supports (default: FAIL)",
     )
     args = ap.parse_args()
 
@@ -478,6 +586,7 @@ def main() -> int:
         Path(args.render) if args.render else None,
         max_radius_mm=args.max_radius,
         allow_multi_body=args.allow_multi_body,
+        allow_supports=args.allow_supports,
     )
     summary = {k: v for k, v in res.items() if k != "files"}
     print(json.dumps(summary, ensure_ascii=False, indent=2))
