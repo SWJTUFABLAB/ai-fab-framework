@@ -1,0 +1,38 @@
+id: material-diffuser-translucent-pla
+name: "Translucent White / Natural PLA Diffuser Wall (FDM Process Card, 0.8-2.4 mm)"
+sku: "PLA-TRANSLUCENT-NATURAL (generic filament, e.g. Snapmaker/Anycubic PLA Translucent)"
+source_url: "https://au.snapmaker.com/products/pla-translucent-filament-1kg"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+envelope_mm:
+  length: 0.0
+  width: 0.0
+  thickness_pcb: 1.2
+  max_height_with_components: 1.2
+  wall_band_mm: "0.8 - 2.4 (hard FAIL < 0.6 or > 3.0, OPT-DIFF-02)"
+  recommended_wall_mm: 1.2
+  nozzle_mm: 0.4
+  layer_height_mm: "0.2 - 0.3"
+  notes: "工艺参考卡：半透白/自然色 PLA 漫射壁。推荐壁厚 1.2mm = 3 x 0.4mm 线宽（0.8 = 2 圈偏亮透轮廓，2.4 = 6 圈偏暗）；花瓶模式 0.4mm 单壁禁作唯一漫射层。乳白/自然色散射优于透明色（BioResources 灯罩论文：壁厚对透光/雾度影响显著，0.8mm 为光效优选）。100% 风扇 + 慢速外壁减少层间气泡亮点。混光距 >= 0.8 x pitch、单灯珠 >= 6mm（OPT-DIFF-01）——壁厚不能替代混光距离。"
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 0.0
+  recommended_screw: "n/a (printed part: press-fit lip / bayonet / printed screws)"
+  notes: "漫射罩与底座用止口 + 卡扣/ printed 螺纹连接；接缝按 OPT-DIFF-05 做阶梯遮光迷宫，多分区按 OPT-DIFF-03 立黑色隔墙（隔墙用不透明黑 PLA，与本卡材质分工明确）。"
+connector_keepout:
+  type: "none"
+  orientation: "diffuser_inner_face_toward_led"
+  clearance_mm: 0.3
+  notes: "内壁距 LED 发光面净距按 OPT-DIFF-01；隔墙顶缘距内壁间隙 <= 0.3mm。出线缺口避开透光主视区防暗影。"
+electrical:
+  voltage_v: "n/a"
+  peak_current_ma: 0
+  interface: "n/a (optical/thermal process material)"
+  recommended_trace_width_mm: 0.0
+  notes: "热红线：Tg 55-60 °C（厂商标称 60 °C）。灯珠持续电功率 > 2W 时必须声明散热对策（对流孔/导热基板/换 PETG Tg~80/PC/PMMA）或压持续功率（OPT-LED-05），否则密闭腔温升 30-50 °C 越过 Tg 软化塌陷。禁止车内仪表台等 >60 °C 环境。"
+kicad_footprint:
+  name: "n/a (printed optical part, not a PCB part)"
+  standard_fallback: "n/a"
+  pitch_mm: 0.0
+  drill_mm: 0.0
+  pad_mm: 0.0

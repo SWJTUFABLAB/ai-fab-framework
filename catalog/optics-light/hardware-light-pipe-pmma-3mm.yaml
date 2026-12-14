@@ -1,0 +1,37 @@
+id: hardware-light-pipe-pmma-3mm
+name: "Ø3 mm Solid PMMA Light Pipe (TIR Process Card, Bend R >= 2xD)"
+sku: "PMMA-ROD-3MM-CLEAR (generic clear cast acrylic rod)"
+source_url: "https://www.bivar.com/Files/Content/Illumination-Application-Guide.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+envelope_mm:
+  length: 0.0
+  width: 3.0
+  thickness_pcb: 3.0
+  max_height_with_components: 3.0
+  pipe_dia_mm: 3.0
+  min_bend_radius_mm: 6.0
+  recommended_bend_radius_mm: 8.0
+  notes: "工艺参考卡：Ø3mm 实心透明亚克力导光柱（cut-to-length）。TIR 传光：PMMA n≈1.49 → 临界角 ≈42°（Bivar/VCC 指南）。最小弯曲半径 2 x D = 6mm（Bivar 官方：lower than that optical loss becomes unacceptable），推荐 8mm（Track C 标杆值）；急转 90° 用 45° 切角端面做棱镜反射，勿硬弯。管径 >= 2mm（OPT-DIFF-04），端面锯切后砂纸 2000# 抛光或火焰抛光恢复透光。"
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 3.3
+  recommended_screw: "none (press-fit into Ø3.2-3.4mm shell hole, open tolerance)"
+  notes: "E1 待卡尺复核：壳体定位孔 Ø3.2-3.4mm 开放公差 + 台肩止口轴向定位；中段套黑色热缩管/遮光套防漏光串入邻区（OPT-DIFF-03 思路）。夹持勿刮伤管身——划痕即漏光点。"
+connector_keepout:
+  type: "LED end-face coupling gap"
+  orientation: "coaxial_with_led_emitter"
+  clearance_mm: 1.0
+  notes: "端面距 LED 发光面 <= 1.5mm，推荐 0.5-1.0mm（Bivar：~0.5mm 防机械碰撞的最小隙）；同轴偏移 <= 0.5mm（OPT-DIFF-04）。管径应 >= LED 发光面尺寸；宽视角 LED 越贴近耦合效率越高。出光端面可做微磨砂/小倒角扩大出光视角。"
+electrical:
+  voltage_v: "n/a"
+  peak_current_ma: 0
+  interface: "n/a (passive optical part)"
+  recommended_trace_width_mm: 0.0
+  notes: "用途：把板载电源/状态指示灯引到面板（Track C 标杆同款）。热源远离：PMMA 耐温 ~80 °C 但长期贴近大功率 LED 会黄化；直管声明 bend_radius 为大数（如 999）过 OPT-DIFF-04 门禁。"
+kicad_footprint:
+  name: "n/a (passive optical part, not a PCB part)"
+  standard_fallback: "n/a"
+  pitch_mm: 0.0
+  drill_mm: 0.0
+  pad_mm: 0.0

@@ -1,0 +1,35 @@
+id: ic-74ahct125-level-shifter
+name: "SN74AHCT125N Quad Bus Buffer, 3.3V-to-5V Level Shifter (TTL Input, DIP-14)"
+sku: "SN74AHCT125N"
+source_url: "https://www.ti.com/lit/ds/symlink/sn74ahct125.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+envelope_mm:
+  length: 19.3
+  width: 7.62
+  thickness_pcb: 0.0
+  max_height_with_components: 5.0
+  body_width_mm: 6.35
+  notes: "PDIP-14 直插：本体约 19.3 x 6.35mm，两排引脚跨距 7.62mm；含插座高度按 <= 5.0mm 预留（待卡尺复核）。贴片备选 SN74AHCT125PWR（TSSOP-14）。严禁用 74HC125 替代：HC 为 CMOS 阈值 0.7xVCC=3.5V，3.3V 输入不被识别（OPT-LED-02）。"
+mounting_holes:
+  pitch_mm: 2.54
+  diameter_mm: 0.8
+  recommended_screw: "none (THT into 2.54mm grid / DIP-14 socket)"
+  notes: "面包板/洞洞板直插 2.54mm 网格；量产载板用 DIP-14 插座或 TSSOP 封装。"
+connector_keepout:
+  type: "0.1uF ceramic decoupling at VCC(14)-GND(7)"
+  orientation: "adjacent_within_5mm"
+  clearance_mm: 5.0
+  notes: "VCC 就近 0.1uF 陶瓷退耦；输出 1Y(3) 到灯带首珠 DIN 之间串 220-470 Ohm（OPT-LED-03）。未用通道输入必须终止：2A/3A/4A(5/9/12) 接 GND，2OE/3OE/4OE(4/10/13) 接 VCC（TI 数据手册：悬空 CMOS 输入会自激）。"
+electrical:
+  voltage_v: "VCC 4.5-5.5V; input TTL VIH >= 2.0V / VIL <= 0.8V (3.3V logic has 1.3V margin)"
+  peak_current_ma: 2
+  interface: "4x non-inverting 3-state buffer, OE active-low; tPD <= 6.5ns @ 15pF (800kHz WS2812B NRZ trivially met)"
+  recommended_trace_width_mm: 0.25
+  notes: "WS2812B/SK6812 800kHz 数据线标准匹配方案（OPT-LED-02 首选 '74ahct125'）：XIAO ESP32S3 D10=GPIO9 -> 1A(2)，1OE(1) 接 GND 使能，1Y(3) -> 330 Ohm -> 首珠 DIN；输出摆幅到 VCC=5V。峰值电流为预算值（静态 uA 级 + 动态容性负载，◆），仅用于 3.3V->5V 单向数据线，禁止把 3.3V I2C 器件挂到其 5V 输出侧。"
+kicad_footprint:
+  name: "FabPCB:DIP-14_W7.62mm"
+  standard_fallback: "Package_DIP:DIP-14_W7.62mm (or Package_SO:TSSOP-14_4.4x5mm_P0.65mm for PWR)"
+  pitch_mm: 2.54
+  drill_mm: 0.8
+  pad_mm: 1.6

@@ -1,0 +1,40 @@
+id: sensor-vl53l1x-tof-4m
+name: "VL53L1X Time-of-Flight Distance Sensor Module (4 m, 27° FoV, 940 nm)"
+sku: "VL53L1X (breakout, e.g. GY-VL53L1XV2 / Pololu carrier)"
+source_url: "https://www.st.com/resource/en/datasheet/vl53l1x.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+envelope_mm:
+  length: 4.9
+  width: 2.5
+  thickness_pcb: 1.56
+  max_height_with_components: 1.56
+  breakout_note: "以上为芯片本体封装（4.9 x 2.5 x 1.56mm，datasheet）；常见 breakout 载板约 13-26mm 长、批次差异大，待卡尺复核。结构一律开放式支架/可调公差，禁止按猜测量产出紧配腔。"
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 2.0
+  recommended_screw: "M2 (breakout batch-dependent) or open bracket"
+  notes: "载板孔位无统一标准；优先止口定位芯片光轴，同轴偏差 <= 0.5mm（OPT-FOV-05）。TX/RX 并排同封装，安装朝向须与窗口隔断垫片对齐。"
+connector_keepout:
+  type: "1x4-1x6 2.54mm header (VIN / GND / SCL / SDA [/ GPIO1 / XSHUT])"
+  orientation: "rear_edge_horizontal"
+  clearance_mm: 12.0
+  notes: "排针 + 线材 >= 12mm 背面净空。XSHUT 建议引出：与 VL53L0X 共总线时两者 7-bit 默认地址同为 0x29（datasheet 8-bit 0x52），须 XSHUT 分时改址。"
+optical_notes:
+  fov_full_deg: 27.0
+  roi_fov_deg: "15-27 programmable (ROI shrinks FoV for multizone)"
+  window_formula: "W_min = 0.480 x (standoff + panel_thickness) + aperture + 1.0 (OPT-FOV-01)"
+  cover_glass_rules: "gap <= 1-2mm + opaque TX/RX divider + IR-transmissive smooth cover; frosted/opal diffuser forbidden (OPT-FOV-02)"
+  notes: "940nm Class 1 激光 + SPAD 阵列（datasheet）。加保护盖片后必须重做 RefSPAD 与 crosstalk 校准（ST 官方硬性要求）；磨砂/乳白亚克力会把 TX 散射成面光源导致恒 ~20mm 假距离。窗口周边遮蔽机内 LED 杂散光（OPT-FOV-03）。"
+electrical:
+  voltage_v: "chip 2.6-3.5V; breakout 3.3-5V (onboard LDO/level-shift batch-dependent)"
+  peak_current_ma: 40
+  interface: "I2C <= 400kHz, default 7-bit addr 0x29; long distance mode up to 4 m @ <= 50 Hz"
+  recommended_trace_width_mm: 0.25
+  notes: "峰值电流为预算值（对齐主仓 VL53L0X 卡 40mA，◆）。长距模式强光下最大距离显著缩水（datasheet：强光下 long 模式 ~73cm），桌面手势场景用 short/medium 模式更稳。与主仓 grove-vl53l0x（25°/2m）差异化：本卡 4m/27°/可编程 ROI，适合远距存在检测与多区手势。"
+kicad_footprint:
+  name: "FabPCB:PinHeader_1x06-2.54mm"
+  standard_fallback: "Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical"
+  pitch_mm: 2.54
+  drill_mm: 1.0
+  pad_mm: 1.7

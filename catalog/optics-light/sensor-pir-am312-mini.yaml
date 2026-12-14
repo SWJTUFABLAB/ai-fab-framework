@@ -1,0 +1,41 @@
+id: sensor-pir-am312-mini
+name: "AM312 Mini PIR Motion Sensor Module (Pyroelectric + Fresnel Lens, 100° Cone)"
+sku: "AM312-MINI-PIR"
+source_url: "https://www.tinytronics.nl/shop/en/sensors/motion/ir-pyroelectric-infrared-pir-motion-sensor-detector-module-mini"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+envelope_mm:
+  length: 10.0
+  width: 8.0
+  thickness_pcb: 1.0
+  max_height_with_components: 12.0
+  lens_dome_dia_mm: 10.0
+  notes: "PCB 10 x 8mm（模块页标称），菲涅尔透镜白色圆顶约 Ø10mm；含引脚总尺寸标称 12 x 27mm，透镜顶高约 9-12mm 各批次有差（待卡尺复核）。开放式支架/压板固定，透镜前方必须完全敞开。"
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 0.0
+  recommended_screw: "none (open bracket / press plate / hot-melt on PCB edge only)"
+  notes: "无安装孔；夹持只允许作用在 PCB 边缘，禁止压迫透镜圆顶（PE 菲涅尔透镜受压变形即改变探测分区）。"
+connector_keepout:
+  type: "1x3 2.54mm pins (VIN / OUT / GND)"
+  orientation: "rear_edge_vertical"
+  clearance_mm: 10.0
+  notes: "三针直插/杜邦 >= 10mm 背面净空；OUT 为 3.3V 推挽电平可直读 ESP32 GPIO，无需 ADC。"
+optical_notes:
+  fov_cone_deg: 100.0
+  detection_range_m: 3.0
+  lens_material: "PE (polyethylene) Fresnel, transmits 8-14 um LWIR only"
+  cover_forbidden: "acrylic / glass / PC / any visible-light window material blocks LWIR — lens must face an OPEN aperture"
+  notes: "热释电探测人体 8-14um 长波红外：普通亚克力/玻璃/PC 对 LWIR 完全不透明，『透明』窗口等于把传感器捂死——透镜前方只能开空窗（或专用 HDPE 膜）。开窗按 OPT-FOV-01 锥角外扩（100° 锥角 k=2.38），并遮蔽机内 LED 热源直射（OPT-FOV-03：灯珠热辐射漂移会误触发）。上电稳定需 ~1 分钟；触发延时 ~2s、封锁 ~2.3s（芯片手册）。"
+electrical:
+  voltage_v: "module 2.7-12V DC (onboard LDO); chip core 2.7-3.3V"
+  peak_current_ma: 1
+  interface: "digital OUT: high 3.3V / low 0V, delay ~2s, blockade ~2.3s; quiescent < 100 uA (module)"
+  recommended_trace_width_mm: 0.25
+  notes: "峰值电流为预算值（静态 <100uA 模块 / 芯片 12-20uA，输出瞬态 10mA 级，◆）。芯片绝对最大 VDD 3.6V——裸芯片严禁接 5V，模块版才允许 2.7-12V 输入。与 24GHz 雷达（主仓 mmwave-24ghz-xiao）差异化：PIR 只测『移动』且静止人体漏检，雷达可测静态存在；PIR 优势是 uA 级功耗与零射频。"
+kicad_footprint:
+  name: "FabPCB:PinHeader_1x03-2.54mm"
+  standard_fallback: "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical"
+  pitch_mm: 2.54
+  drill_mm: 1.0
+  pad_mm: 1.7

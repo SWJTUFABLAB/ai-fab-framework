@@ -1,0 +1,37 @@
+id: led-sk6812-rgbw-strip
+name: "SK6812 RGBW Addressable LED Strip (5V, 60 LEDs/m, 5050, Independent White Channel)"
+sku: "SK6812RGBW-STRIP-5V-60"
+source_url: "https://www.mouser.com/datasheet/2/737/p2757_SK6812RGBW_REV01-1369667.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+envelope_mm:
+  length: 1000.0
+  width: 10.0
+  thickness_pcb: 0.3
+  max_height_with_components: 2.0
+  led_pitch_mm: 16.7
+  led_count_per_m: 60
+  cut_interval_mm: 16.7
+  notes: "工艺参考卡：5V 60 珠/米 FPC 灯带，每珠 5050 封装（5.0x5.0mm）可逐珠剪裁。FPC 宽度/厚度与灯珠高度各批次有差异（宽 10-12mm 常见），待卡尺复核；结构一律用开放式灯槽 + 压条，禁止紧配封闭腔。混光距按 OPT-DIFF-01：pitch 16.7mm → >= 13.3mm。"
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 0.0
+  recommended_screw: "none (3M adhesive backing or open channel + press strip)"
+  notes: "背胶直贴金属/打印面均可，但漫射腔内建议留 >= 13.3mm 混光净距（OPT-DIFF-01）；弯折半径 >= 20mm，禁止在灯珠焊点处折死角。"
+connector_keepout:
+  type: "3-Pin solder pad / JST-SM-3P (5V / DIN / GND)"
+  orientation: "strip_end_axial"
+  clearance_mm: 8.0
+  notes: "端头焊盘出线需 >= 8mm 弯折净空；首端 DIN 前串 220-470 Ohm 阻尼电阻（OPT-LED-03），电源入口就近并 >= 470uF 电解（>8 珠档）。"
+electrical:
+  voltage_v: "5V DC (chip VDD 3.5-5.5V per datasheet)"
+  peak_current_ma: 80
+  interface: "Single-wire NRZ 800kbps, 32-bit GRBW (independent W channel); VIH = 3.4V @ VDD=5V"
+  recommended_trace_width_mm: 0.80
+  notes: "单珠全白峰值按 4x20mA = 80mA 核算（OPT-LED-01 公共契约值），60 珠/米全白 4.8A/m，必须软件限流 + 多点注入（OPT-LED-04）。白光通道分档：WS 暖白 2700-3000K / NW 自然白 4000-4500K / BW 冷白 6000-7000K（datasheet），下单指定 3000K 或 4000K 档。3.3V MCU 低于 0.7xVDD，必须经 74AHCT125 等电平转换（OPT-LED-02，配 ic-74ahct125-level-shifter 卡）。"
+kicad_footprint:
+  name: "n/a (FPC strip, cut-to-length; per-pixel footprint for carrier PCB)"
+  standard_fallback: "LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm + Connector_JST:JST_SM_B3B-PH-K_1x03 (or solder pads)"
+  pitch_mm: 3.2
+  drill_mm: 0.8
+  pad_mm: 1.4

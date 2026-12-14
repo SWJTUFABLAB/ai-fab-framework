@@ -1,0 +1,171 @@
+# Domain Seed Pitfalls Ledger · optics-light（漫射光柱、导光管与光学窗口）
+# 目标入库路径：knowledge/domains/optics-light/seed-pitfalls.yaml
+# 本稿产出于 tmp/optics-c-benchmark/（Track C），由总控三路交叉裁决后合并入库。
+#
+# 与 templates/pitfalls.yaml（fab-pitfalls/v1）同构，语义为「领域种子账本」：
+# 1. 种子条目（OPT-PIT-XXX）是该领域公开社区最高频真实失效的预防性沉淀，非本仓实测记录；
+#    证据等级只允许 E1_datasheet（器件数据手册 / 厂商 Wiki）/ E2_calc，严禁标 E3_measured。
+# 2. 盲测/复刻项目一旦真实触发对应失效，按 Write-on-Fail 在项目 log/pitfalls.yaml 追加
+#    项目级 PIT-XXX，并用 seed_ref 引用本账本条目；修复前先补可执行回归检查。
+# 3. 改版必读（Read-before-Build）：打印/装配前通读 entries[].invariant_rule.statement，
+#    并运行 python3 tools/fab_gates/optics_gate.py <optics-spec.json> 确认 0 FAIL。
+# 4. check_rule_id 严格对齐公共契约：OPT-DIFF-01..05 / OPT-FOV-01..05 / OPT-LED-01..05
+#    （定义见 knowledge/domains/optics-light/rules.md，Track A）。
+# 5. 规则语义映射（待交叉裁决）：本稿按派发提示词的列举顺序推定——
+#    DIFF-01 混光距离比 / DIFF-02 漫射壁厚 / DIFF-03 双区遮光隔墙 / DIFF-04 导光管几何 / DIFF-05 接缝遮光迷宫；
+#    FOV-01 FOV 锥角零遮挡 / FOV-02 ToF 抗串扰 / FOV-03 抗杂散光 / FOV-04 毫米波雷达天线罩 / FOV-05 同轴与防尘；
+#    LED-01 峰值电流钳位 / LED-02 电平匹配 / LED-03 阻尼电阻与电容 / LED-04 供电隔离 / LED-05 漫射腔热负荷。
+#    若 Track A 的最终切分不同，只需改写 check_rule_id / related_rule_ids，编号前缀不变。
+
+schema: fab-pitfalls/v1
+project: "optics-light"          # 领域种子账本（domain seed），非单一项目日志
+updated: "2026-12-14"
+
+usage:
+  before_every_revision: "打印/装配前先通读 entries[].invariant_rule.statement，并运行 python3 tools/fab_gates/optics_gate.py <optics-spec.json> 确认 0 FAIL。"
+  at_project_close: "运行 python3 scripts/harvest_lessons.py <project_dir> --bundle 汇总 repo_candidate，经用户确认后回流主仓库。"
+  seed_semantics: "本账本为领域种子：项目真实踩坑时按 Write-on-Fail 追加项目级 PIT-XXX 并以 seed_ref 引用本条目。"
+  status_values: [open, fixed, watching, template]
+  scope_values: [project_only, repo_candidate]
+  target_asset_values: [lesson, catalog, gate, cockpit, template]
+  detected_by_values: [agent_gate, user_review, physical_test]
+  evidence_level_values: [E1_datasheet, E2_calc, E3_measured]   # 种子条目禁用 E3_measured
+
+entries:
+  - id: "OPT-PIT-001"
+    stage: "S3-CAD / S4-装配"
+    title: "WS2812B 灯珠紧贴漫射罩，呈现刺眼亮点与斑马纹颗粒感"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "灯环点亮后不是均匀光柱，而是贴着罩壁的一排离散亮点，移动视线时出现明暗交替的斑马纹；尤其白色/浅色时最明显，红绿蓝单色稍轻，但每个灯珠位置仍清晰可辨。"
+    root_cause: "漫射罩距 LED 发光面净距（混光距离）不足。多灯珠阵列中混光距离过短（低于 0.5×灯珠间距）时，相邻灯珠的光束还没在空间里充分交叠就被罩壁截断，罩面上每个灯珠形成独立高亮光斑，排列成周期性的亮点/斑马纹。"
+    fix: "已装配件：加高漫射柱或外移漫射罩，增大混光距离；无法改结构时先降亮度、把状态色改为低饱和色作为临时缓解。"
+    prevention: "设计阶段按 OPT-DIFF-01 锁定混光距离：多灯珠阵列 `mix_distance_mm >= 0.8 * led_pitch_mm`（标杆取 1.0×以上余量，设计值 10.0 mm / pitch 7.53 mm = 1.33）；单灯珠点光源 `mix_distance_mm >= 6.0 mm`。先用一张白纸/半透试片在目标距离打样目视确认无颗粒感，再固化到 optics-spec。"
+    check_rule_id: "OPT-DIFF-01"
+    related_rule_ids: ["OPT-DIFF-02"]
+    invariant_rule:
+      statement: "diffusers[] 中每个多灯珠分区须满足 mix_distance_mm >= 0.8 * led_pitch_mm（led_pitch_mm 缺失报 FAIL/WARN，不得静默 PASS）；mix_distance_mm < 0.5 * led_pitch_mm 即 OPT-DIFF-01 硬 FAIL。"
+      kind: "spec_assert"
+      check: "mix_distance_ratio"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/optics_gate.py"
+    evidence_level: "E2_calc"
+    evidence: "点光源近场照度叠加与朗伯漫射的几何推导（E2）；漫射片混光距离与颗粒感呈正相关的通识（E1 级，具体阈值以公共契约红线为准）；公开社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "OPT-PIT-002"
+    stage: "S2-接线 / S4-上电"
+    title: "3.3V ESP32 GPIO 直接驱动 5V WS2812B 且无 330 Ω，灯珠随机乱闪、首珠变绿或死机"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "上电后灯珠随机乱闪、颜色错乱，第一颗灯常被锁成绿色；程序烧录正常但灯光输出不受控，偶发 MCU 复位或死机；示波器看 DIN 波形前沿振铃、逻辑高电平压到 5V 灯珠的 VIH 阈值边缘。"
+    root_cause: "两层叠加：① WS2812B 的 `VIH >= 0.7 * VDD`（5V 供电时约 3.5V），ESP32 GPIO 3.3V 高电平落在 3.5V 之下，处于不确定区，易误判 0/1；② 首端无 220–470 Ω 串联阻尼电阻时，快速 800 kbps 信号在长线/焊盘处发生反射振铃，进一步破坏时序。"
+    fix: "数据线加 74AHCT125（或 74HCT1G125）做 3.3V→5V 电平转换，并在输出端就近串联 330 Ω；已因振铃/误码锁死时，断开电源重新上电并重发数据。"
+    prevention: "3.3V MCU 驱动 5V WS2812B 必须显式声明有效电平转换（OPT-LED-02 枚举之一），严禁 `level_shifter = none`；数据首端串 330 Ω 阻尼电阻；DIN 走线尽量短、与 GND 平行，避免长杜邦线直连。"
+    check_rule_id: "OPT-LED-02"
+    related_rule_ids: ["OPT-LED-03"]
+    invariant_rule:
+      statement: "led_system 中 mcu_logic_v < 0.7 * led_vdd_v 时 level_shifter 必须为 {74ahct125, 74hct1g125, sacrificial_diode_pixel, led_vdd_4v5, mosfet_fast_shifter} 之一；为 none 或缺失即 OPT-LED-02 FAIL。"
+      kind: "spec_assert"
+      check: "ws2812_logic_level_match"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/optics_gate.py"
+    evidence_level: "E1_datasheet"
+    evidence: "WS2812B 数据手册 VIH=0.7×VDD 与信号时序要求（E1 级）；74AHCT125 3.3V→5V 电平转换特性（E1 级）；公开社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "OPT-PIT-003"
+    stage: "S2-供电 / S4-上电"
+    title: "24 珠以上 WS2812B 全白无软件限流且挂开发板引脚供电，瞬态峰值拉塌 5V 轨导致 MCU 反复重启"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "灯带全白点亮瞬间，5V 轨电压骤降到 4.0V 以下，XIAO 欠压复位、串口反复打印启动日志；把亮度拉低或只点几颗灯又恢复正常，表现为“一亮全白就重启”。"
+    root_cause: "24 珠全白峰值 24×60 mA=1.44 A，远超开发板 5V 引脚经板载走线/稳压器能稳定供给的电流；无软件亮度限流时，瞬态峰值叠加浪涌进一步拉低轨压；缺少电源入口大电容，MCU 与灯带共用同一脆弱 5V 轨。"
+    fix: "灯环 5V/GND 改为从 USB-C 5V/2A 入口直接取电（不经 XIAO 3.3V LDO、不经 XIAO 5V 引脚），入口就近并 470 µF 电解；固件加 50% 亮度钳位（720 mA）。"
+    prevention: "按 OPT-LED-01 核算全白峰值电流并显式声明软件限流 `software_current_limit_ma > 0`；灯珠 > 5 颗严禁挂 MCU 3.3V LDO 下游（OPT-LED-04）；电源入口就近并 470 µF 大电容（OPT-LED-03）；串珠 > 30 或峰值 > 1.5A 时必须声明多点供电注入。"
+    check_rule_id: "OPT-LED-01"
+    related_rule_ids: ["OPT-LED-03", "OPT-LED-04"]
+    invariant_rule:
+      statement: "led_system 须满足 per_led_max_ma * led_count * max_brightness_pct/100 + mcu_peak_a <= 0.80 * supply_max_a，且 software_current_limit_ma > 0；led_on_mcu_3v3_ldo == true 即 OPT-LED-04 FAIL。"
+      kind: "spec_assert"
+      check: "ws2812_peak_current_budget"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/optics_gate.py"
+    evidence_level: "E2_calc"
+    evidence: "全白峰值电流与 80% 供电裕量的算术推导（E2）；开发板 5V 引脚/板载 LDO 的限流特性（E1 级，具体值以开发板规格为准）；公开社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "OPT-PIT-004"
+    stage: "S3-CAD / S4-装配"
+    title: "VL53L0X ToF 前加普通磨砂亚克力且无发收隔断，红外光盖片内壁反射串扰导致永远测得 20 mm 假距离"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "手离传感器几百毫米甚至拿开，读数仍稳定卡在 ~20 mm 不变；对着不同距离的物体都返回接近 20 mm 的固定值，手势识别彻底失效。"
+    root_cause: "VL53L0X 是 940 nm 红外 ToF，发射与接收相邻。普通磨砂/乳白亚克力盖片对红外既散射又反射，且发射-接收腔之间无光学隔断时，发射的红外光在盖片内壁直接反射进入接收孔，形成一条固定的近距串扰路径，被芯片优先判为最短距离。"
+    fix: "去掉磨砂片，换成高红外透射的透明 IR 盖片（如透明聚碳酸酯/专用 IR 透射片）；发射与接收腔之间加不透明光学隔断垫片，并让盖片尽量贴近传感器（推荐 ≤1.0 mm）。"
+    prevention: "按 OPT-FOV-02：ToF 加保护盖片时 `cover_gap_mm <= 2.0`（推荐 ≤1.0）、`tx_rx_optical_divider = true`、`ir_transmissive_cover = true`；严禁普通磨砂/乳白漫射片罩在 ToF 前；装配后用不同距离物体实测读数随距离线性变化再封壳。"
+    check_rule_id: "OPT-FOV-02"
+    related_rule_ids: ["OPT-FOV-01", "OPT-FOV-05"]
+    invariant_rule:
+      statement: "optical_windows[] 中 ToF 窗口若 has_cover_glass == true，须满足 cover_gap_mm <= 2.0 且 tx_rx_optical_divider == true 且 ir_transmissive_cover == true；任一不满足即 OPT-FOV-02 FAIL。"
+      kind: "spec_assert"
+      check: "tof_crosstalk_isolation"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/optics_gate.py"
+    evidence_level: "E1_datasheet"
+    evidence: "VL53L0X 红外发射/接收与盖片串扰机理（datasheet/E1 级，固定假距离为社区典型表现，具体值待实测）；公开社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "OPT-PIT-005"
+    stage: "S3-CAD"
+    title: "摄像头/环境光/ToF 开窗按芯片尺寸直挖深孔未按 FOV 锥角外扩，视野四周严重暗角或测距失效"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "传感器中心区域读数正常，但偏离中心一定角度就迅速衰减：环境光传感器在斜射光下读数偏低、ToF 在偏离正对方向时测距距离骤降或直接失效，窗口四角在传感器视场里形成明显暗角/遮挡。"
+    root_cause: "开窗只按芯片/镜头名义尺寸直挖，未把传感器视场角（FOV）展开成锥角计算最外层光线在窗口平面的投影；窗口内侧到芯片距离 + 面板厚度构成一段“隧道”，隧道越长、FOV 越大，需要的开口越大，直挖小孔会遮住视场边缘。"
+    fix: "按 FOV 锥角公式重新计算最小开窗口径并扩孔/换更大窗口：`window >= 2*(window_standoff + panel_thickness)*tan(fov/2) + sensor_aperture + 2*align_margin`。"
+    prevention: "设计阶段对每个光学窗口按 OPT-FOV-01 逐项计算最小口径并留余量（本标杆 VL53L0X 25°→Ø6.0、BH1750 ±60°→Ø14.0）；窗口内壁做黑色哑光/消光阶梯，避免侧壁反光；装配后从边缘斜入射角做一次目视/读数验证。"
+    check_rule_id: "OPT-FOV-01"
+    related_rule_ids: ["OPT-FOV-03", "OPT-FOV-05"]
+    invariant_rule:
+      statement: "optical_windows[] 每项 window_w_mm / window_h_mm 必须 >= 2*(window_standoff_mm + panel_thickness_mm)*tan(min(fov_h_deg, fov_v_deg)/2) + sensor_aperture_mm + 2*align_margin_mm；任一窗口小于最小口径即 OPT-FOV-01 FAIL。"
+      kind: "spec_assert"
+      check: "fov_window_aperture"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/optics_gate.py"
+    evidence_level: "E2_calc"
+    evidence: "FOV 锥角在窗口平面投影的几何推导（E2）；公开社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "user_review"
+
+  - id: "OPT-PIT-006"
+    stage: "S3-CAD / S4-长亮"
+    title: "高密度灯带塞进密闭 PLA 漫射腔长亮满功率，腔内升温超 55 °C 导致 PLA 漫射罩软化塌陷"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "满功率长亮约 1–2 小时后，半透 PLA 漫射罩靠近灯珠的位置开始发软、表面轻微下凹或局部塌陷，罩体变形后混光均匀度变差；严重时结构件松动、灯珠被压偏。"
+    root_cause: "PLA 玻璃化转变温度低（约 Tg 55–60 °C，具体以耗材数据表为准），密闭腔内高密度灯带持续发热无法散出，局部超过 Tg 后 PLA 软化；满功率无软件限流使持续电功率更大，进一步加剧升温。"
+    fix: "在底座/罩体加散热对流孔建立自然对流；降低软件亮度上限；把长时间高亮的灯珠集中区改用 PETG/PC/PMMA 或与发热源做热隔离。"
+    prevention: "按 OPT-LED-05：灯珠持续电功率 > 2.0 W 且外壳为 PLA 时，必须声明散热通风或改用耐温材料（`thermal_mitigation_declared = true`）；本标杆底座开对流孔 + 50% 软件钳位 + 发热源（灯环/驱动）集中底座、与漫射腔顶部分离。"
+    check_rule_id: "OPT-LED-05"
+    related_rule_ids: ["OPT-LED-01"]
+    invariant_rule:
+      statement: "led_system 中 led_continuous_w > 2.0 且 enclosure_material == pla 时，thermal_mitigation_declared 必须为 true；否则 OPT-LED-05 FAIL。"
+      kind: "spec_assert"
+      check: "diffuser_pla_thermal_mitigation"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/optics_gate.py"
+    evidence_level: "E1_datasheet"
+    evidence: "PLA 玻璃化转变温度（约 Tg 55–60 °C，材料级 E1，具体以耗材厂商数据表为准）；持续电功率与腔内温升的正相关为 E2 推导；公开社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"

@@ -1,0 +1,36 @@
+id: material-diffuser-opal-pmma-3mm
+name: "3 mm Opal / Frosted PMMA Diffuser Panel (Laser-Cut Process Card)"
+sku: "PMMA-OPAL-3MM (e.g. Perspex Opal 069 / generic cast opal acrylic)"
+source_url: "https://lasersheets.eu/products/acrylaat-opaal-3mm"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+envelope_mm:
+  length: 0.0
+  width: 0.0
+  thickness_pcb: 3.0
+  max_height_with_components: 3.0
+  wall_band_mm: "1.5 - 5.0 (OPT-DIFF-02 frosted_pmma / opal_pmma)"
+  laser_kerf_mm: "0.15 - 0.2 (machine-dependent, test-cut coupon first)"
+  notes: "工艺参考卡：3mm 乳白/磨砂亚克力漫射板，激光切割任意轮廓（含安装孔/散热格栅）。3mm opal 透光率标称 ~48%（Lasersheets），opal 家族按牌号 30-74%（3A CRYLUX），本包工作带取 45-65% 兼顾遮蔽力与亮度。cast 板激光切边质量好；磨砂版把磨砂面朝内（朝向 LED）。混光距仍按 OPT-DIFF-01（>= 0.8 x pitch），高雾度不能替代距离。"
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 3.0
+  recommended_screw: "M3 with rubber washer, or slot + press ring (avoid rigid glue)"
+  notes: "激光可直接切 Ø3.2mm 孔 + 橡胶垫圈缓冲；PMMA 怕溶剂应力开裂——禁止 502/丙酮类胶粘接承重，优先卡槽/压环。孔边距 >= 2 x 板厚防崩裂。"
+connector_keepout:
+  type: "none"
+  orientation: "panel_normal_toward_led"
+  clearance_mm: 0.3
+  notes: "板内表面距 LED 净距按 OPT-DIFF-01；多分区隔墙顶缘贴板间隙 <= 0.3mm（OPT-DIFF-03）。严禁把本板用作 ToF/摄像头保护盖片：乳白散射对 940nm 同样成立，会钉死 ToF 假近距（OPT-FOV-02 禁止项）。"
+electrical:
+  voltage_v: "n/a"
+  peak_current_ma: 0
+  interface: "n/a (optical process material)"
+  recommended_trace_width_mm: 0.0
+  notes: "耐温 ~80 °C（PMMA 服务温度，3A CRYLUX 标称 >80 °C），优于 PLA 漫射罩；但嵌入 PLA 框时整体耐温短板仍是 PLA（OPT-LED-05）。激光切割 PMMA 排烟必须强排风（MMA 单体刺激性）。"
+kicad_footprint:
+  name: "n/a (laser-cut optical panel, not a PCB part)"
+  standard_fallback: "n/a"
+  pitch_mm: 0.0
+  drill_mm: 0.0
+  pad_mm: 0.0

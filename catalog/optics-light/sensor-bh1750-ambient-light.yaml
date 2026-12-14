@@ -1,0 +1,38 @@
+id: sensor-bh1750-ambient-light
+name: "BH1750FVI / GY-302 I2C Digital Ambient Light Sensor Module (1-65535 lx)"
+sku: "GY-302 (ROHM BH1750FVI)"
+source_url: "https://docs.rs-online.com/f199/0900766b81539909.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+envelope_mm:
+  length: 18.0
+  width: 13.5
+  thickness_pcb: 1.6
+  max_height_with_components: 3.0
+  notes: "GY-302 breakout 常见标称约 18 x 13.5mm，各代工厂批次外形/孔位不统一（待卡尺复核）；结构一律开放式支架/可调公差压板，禁止紧配封闭腔。感光面在芯片顶面中央，安装时须正对窗口法线。"
+mounting_holes:
+  pitch_mm: 0.0
+  diameter_mm: 3.0
+  recommended_screw: "M2-M3 (batch-dependent) or open bracket + press plate"
+  notes: "部分批次带 2 x Ø3mm 安装孔但无统一孔距——勿强依赖背面孔位，优先壳体止口托板 + 压板；同轴偏差 <= 0.5mm（OPT-FOV-05）。"
+connector_keepout:
+  type: "1x5 2.54mm pin header (VCC / GND / SCL / SDA / ADDR)"
+  orientation: "rear_edge_horizontal"
+  clearance_mm: 12.0
+  notes: "排针 + 杜邦线弯折需 >= 12mm 背面净空；ADDR 悬空/接地 = 0x23，拉高 = 0x5C（datasheet 双地址），与 VL53L0X 0x29 可共总线无冲突。"
+optical_notes:
+  fov_half_angle_deg: 60.0
+  window_formula: "W_min = 3.464 x (standoff + panel_thickness) + aperture + 1.0 (OPT-FOV-01, ±60° half angle)"
+  notes: "±60° 半角宽视场：窗口系数 k=3.464，对安装深度极敏感——芯片尽量贴面板（standoff <= 1mm），深面板用沉孔/45° 倒角外扩。窗口须遮蔽机内 LED 杂散光（OPT-FOV-03），否则自动调光正反馈振荡。datasheet 提供光学窗口影响补偿功能（MTreg 校正），加透明保护窗后应标定。"
+electrical:
+  voltage_v: "3.3V-5V module (onboard LDO; chip core 2.4-3.6V, 1.8V-compatible logic input)"
+  peak_current_ma: 1
+  interface: "I2C fast mode (<= 400kHz), addr 0x23 (ADDR=L) / 0x5C (ADDR=H); range 1-65535 lx, spectral response ~ human eye, 50/60Hz noise reject"
+  recommended_trace_width_mm: 0.25
+  notes: "峰值电流为预算值（工作电流百 uA 级，◆）。与主仓 grove-light-sensor（模拟光敏 LS06-S）差异化：本卡为 I2C 数字 lux 直读，适合 AUTO_DIM 闭环；模拟版适合低成本阈值触发。"
+kicad_footprint:
+  name: "FabPCB:PinHeader_1x05-2.54mm"
+  standard_fallback: "Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical"
+  pitch_mm: 2.54
+  drill_mm: 1.0
+  pad_mm: 1.7
