@@ -1,0 +1,67 @@
+# 夹具卡 · M6 预埋木牙螺母（18 mm 桦木工装底板阵列锁紧件）
+# 口径：Albany County Fasteners E-Z LOK 400-M6 黄铜刀牙螺母：M6-1.0 内牙 × 0.500"=12.7 mm 长、
+#       底孔 3/8"=9.525 mm、外刀牙 0.453"≈11.5 mm、自切削、螺栓/螺丝刀旋入。
+# 交叉参考：E-Z LOK 官方手册（knife thread 硬木系列）、Westfield DIN 7965 变体（M6 外牙 12 / 底孔 10.5 / 螺距 4）。
+# 证据：E1_wiki_only（供应商产品页 / 官方手册 / 规格 PDF）。本卡不含任何 E3 实测数据。
+id: fixture-threaded-insert-m6-wood
+name: "M6 预埋木牙螺母（黄铜刀牙自切削，18 mm 桦木工装底板阵列锁紧件）"
+sku: "400-M6（E-Z LOK / Albany）；generic M6 knife-thread wood insert 12.7 mm；DIN 7965 M6 变体"
+source_url: "https://www.albanycountyfasteners.com/m6-1-brass-thread-inserts-wood-400-m6-p/117034.htm"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: null   # 单颗约 2–3 g（黄铜），待称重复核
+envelope_mm:
+  internal_thread: "M6 × 1.0"
+  insert_length_mm: 12.7           # 0.500"
+  external_knife_thread_od_mm: 11.5   # 0.453"
+  pilot_hole_mm: 9.525             # 3/8" 标准钻头（厂商表）
+  material: "黄铜（硅青铜可选）；刀牙自切削，免丝锥"
+  install: "螺栓/螺丝刀/E-Z LOK 驱动工具旋入；沉入表面下 1.6–3.2 mm（1/16–1/8\"，Nutty 表）"
+  set_below_surface_mm: [1.6, 3.2]
+  min_board_thickness_mm: 14.0     # 12.7 + ≥1.3 退底；18 mm 板剩余 ≥4 mm ≥2.0 红线（CNC-TOOL-04）
+  notes: >-
+    工装底板阵列用法：18 mm 桦木底板面纹方向预钻 9.5 mm 盲孔 ≥14 mm 深，旋入 M6 螺母，
+    供 M6 压板螺柱/螺栓反复锁紧（CNC-FIX-04 螺栓直锁余量 ≥2 mm 口径）。
+    面纹（板面）持力好；端纹/板边持力差，阵列孔边到板边 ≥10 mm（经验，待 E3）。
+    反复拆装不磨损木牙（金属内牙承磨）；拔出力待 E3 拉拔试验。
+mounting_holes:
+  pattern: "底板阵列：按压板落点布置（避开刀路包络与销孔）"
+  pitch_mm: null
+  diameter_mm: 9.525               # 预钻底孔（E-Z LOK 400-M6）；DIN 7965 变体 10.5
+  blind_depth_min_mm: 14.0
+  recommended_screw: "M6 × 16–25（穿过压板/工件 + 拧满螺母 12.7 mm 有效牙）"
+  notes: "盲孔底留 ≥1.3 mm 退底容纳刀牙尖端与木屑；孔深不足螺母凸出板面顶坏工件基准。"
+connector_keepout:
+  type: "N/A（非电子件）；以下为结构保持区"
+  orientation: "螺母轴 = Z（垂直底板面）"
+  clearance_mm: 8.0                # 螺母/螺柱到刀路净空（CNC-FIX-01）
+  notes: >-
+    螺母顶面沉入板面 1.6–3.2 mm，避免顶起工件基准面（CNC-DOG-05）；
+    牺牲垫板通铣区不埋螺母（防切到黄铜断刀，CNC-FIX-02）。
+electrical:
+  voltage_v: "N/A"
+  interface: "N/A（金属紧固件）"
+  notes: "黄铜导电；与铝工件/钢螺柱接触注意电偶腐蚀（干燥室内工装可接受）。"
+kicad_footprint:
+  name: "N/A（非 PCB 器件）"
+  standard_fallback: "N/A"
+  cad_primitive: "tools/fab_cad/cnc_primitives.py::fixture_clamp_clearance_spec（Track B）"
+wood_insert_params:
+  pull_out_strength_n: null        # 待 E3 拉拔试验（面纹 vs 端纹）
+  torque_max_nm: null              # 待 E3（旋入扭矩过大会劈板）
+  reuse_cycles: "金属内牙承磨，可反复拆装（厂商声明）；次数待 E3"
+conflicts:
+  - field: "外牙形式与底孔"
+    values:
+      - "E-Z LOK 400-M6：刀牙自切削、外牙 11.5、底孔 9.525、长 12.7（本卡 primary）"
+      - "DIN 7965 型 B：外牙 d2=12、底孔 10.5、螺距 4、全通内牙（Westfield 表）"
+      - "四爪 T 螺母 M6×15：筒径 7.3、法兰 19（B&Q 表；需背面敲入，不适合盲孔底板）"
+    urls:
+      - "https://www.ezlok.com/assets/documents/EZ-LOKBrochure2020.pdf"
+      - "https://www.westfieldfasteners.co.uk/Standards/ThreadInsert-ForWood-M.pdf"
+      - "https://www.diy.com/departments/diyuk-m6-x-15mm-four-prong-t-nuts-zinc-plated-threaded-inserts-for-wood-furniture-and-climbing-walls-pack-of-400/5056826606020_BQ.prd"
+  - field: "待 E3 实测项"
+    values:
+      - "本批螺母实测长 / 外牙径 / 底孔配合"
+      - "18 mm 桦木面纹拔出力与旋入扭矩"
+      - "单颗质量"

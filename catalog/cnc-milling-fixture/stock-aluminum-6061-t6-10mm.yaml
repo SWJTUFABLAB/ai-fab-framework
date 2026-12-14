@@ -1,0 +1,69 @@
+# 毛坯工艺卡 · 6061-T6 铝合金板材 10 mm（桌面 CNC 铣削毛坯）
+# 口径：GNEE 6061-T6 关键性能 PDF（密度 2.70 g/cm³、屈服 276 MPa、E 68.9 GPa）+ Clinton / eco-alum AA typical 交叉核对。
+# 本卡是「板族包络基准」：10 mm 为标称厚；锯切板厚公差未核验，下料前四点卡尺锁参（参照 LASER-KERF-03 测法）。
+# 证据：E1_wiki_only（供应商数据表）。本卡不含任何 E3 实测数据。
+id: stock-aluminum-6061-t6-10mm
+name: "6061-T6 铝合金板材毛坯 10 mm（桌面 CNC 铣削结构件/底盘/工装压板）"
+sku: "AL-6061-T6-PLATE-10 / 6061-T6 锯切板 10 mm（generic）"
+source_url: "https://www.gneealuminum.com/uploads/39644/files/Key-Properties-of-Aluminum-6061-T6-alloy-(1).pdf?rnd=884"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: null   # 随裁板幅面变化；按密度 2.70 自算（见 envelope_mm.notes），待称重复核
+envelope_mm:
+  length: 150            # 本空间常用裁板幅面示例（标杆底盘毛坯 110×85；整板常见 1220×2440）
+  width: 120
+  nominal_thickness: 10.0
+  thickness_tolerance_mm: null      # 锯切板公差未核验；待四点卡尺实测（设计窗口暂按 ±0.5 估）
+  density_g_cm3: 2.70               # GNEE / AA typical
+  yield_strength_mpa: 276
+  tensile_strength_mpa: 310
+  elastic_modulus_gpa: 68.9
+  hardness_hb: 95
+  cte_um_m_c: 23.6
+  thermal_conductivity_w_m_k: 167
+  min_wall_thickness_mm: 1.5        # CNC-TOOL-04 铝侧壁红线（<1.0 FAIL）
+  min_floor_thickness_mm: 1.5       # 底板残厚红线（<1.0 FAIL）
+  notes: >-
+    90×65×10 mm 标杆底盘体积 58.5 cm³ → 质量 ≈158 g（E2_calc，2.70 g/cm³）。
+    150×120×10 mm 裁板 180 cm³ → ≈486 g。
+    6061-T6 切削性良好但粘刀：单刃 DLC + 气吹/微量润滑 + 螺旋下刀（CNC-TOOL-05）。
+    单次切深上限 min(0.35D, 1.0)；Ø3.175 刀取 1.0 mm 上限、保守 0.2–0.5 mm。
+    阳极氧化为外协化工工艺，本包不做（标杆 PRD 边界）。
+mounting_holes:
+  pattern: "N/A（毛坯无预制孔；孔系现铣，尺寸按 CNC-DOG-04）"
+  pitch_mm: null
+  diameter_mm: null
+  m3_screw_through_hole_mm: 3.4     # 主仓 catalog/tolerances.yaml M3 通孔；余量 0.4 ∈ [0.2,0.6]
+  dowel_pin_hole_h7_mm: 6.012       # Ø6 H7 +0.012/0（配 DIN 6325 m6 销，过渡配合）
+  blind_tap_m3: "底孔 2.5 mm；盲孔深 = 有效牙深 + ≥2.5 mm 退刀（CNC-DOG-04）"
+  notes: "销孔须声明配合制（H7/m6）；多孔件通孔余量 0.2–0.6 mm 吸收位置度误差。"
+connector_keepout:
+  type: "N/A（非电子件）；以下为结构/装夹保持区"
+  orientation: "板面法向 = Z；贴工装面为基准面（CNC-DOG-05 平整度声明）"
+  clearance_mm: 5.0                 # 毛坯单边夹持余量（CNC-FIX-04；螺栓直锁 ≥2.0）
+  notes: >-
+    嵌 XIAO ESP32S3 / SHT40 直角腔须 Dogbone 清角（CNC-DOG-01），清角残壁 ≥2.0（CNC-DOG-02）。
+    通铣外轮廓须牺牲垫板 + 过切 0.3–1.5 mm（CNC-FIX-02）；防飞件 tabs/螺栓（CNC-FIX-03）。
+electrical:
+  voltage_v: "N/A"
+  interface: "N/A（导电金属毛坯）"
+  notes: >-
+    铝导电：嵌入电子件腔体须绝缘/间隙设计，禁止裸铝贴 PCB 焊盘；
+    腔体尺寸复用 catalog/seeed-cots/xiao-esp32s3.yaml 与 catalog/desktop-iot/sensor-sht40-breakout.yaml。
+kicad_footprint:
+  name: "N/A（非 PCB 器件）"
+  standard_fallback: "N/A"
+  cad_primitive: "tools/fab_cad/cnc_primitives.py::pocket_machining_spec / fixture_clamp_clearance_spec（Track B）"
+conflicts:
+  - field: "密度口径"
+    values:
+      - "2.70 g/cm³（GNEE / AA typical，本卡采用；契约 budget_gate --density 2.70）"
+      - "2.7 g/cm³（部分厂表两位有效数字，同值）"
+    urls:
+      - "https://www.clintonaluminum.com/wp-content/uploads/2014/08/Grade-6061-T6-T651-Text-Data1.pdf"
+      - "https://eco-alum.com/wp-content/uploads/6061-T6_T651-Aluminum-Alloy-Data-Sheet.pdf"
+  - field: "待 E3 实测项"
+    values:
+      - "本批板四点实测厚度与同板厚度差"
+      - "裁板质量称重"
+      - "本机 6061 试切收敛参数与让刀量"

@@ -1,0 +1,71 @@
+# 刀具卡 · Ø2 mm 硬质合金双刃精铣刀（小内角清角与细槽）
+# 口径：刀族包络基准。标称 Ø2×刃长8×柄4×总长50 为契约设计值；
+#       市售 2 mm 双刃刃长 6–10 mm 随厂商变化（鶴峻 6 / Eternal 10 / 西杰仕 CGS-250 深沟 8 精确匹配）。
+# 证据：E1_wiki_only（厂商规格表 PDF / 产品页 / 行业文章）。本卡不含任何 E3 实测数据。
+id: endmill-carbide-2mm-2flute-detail
+name: "Ø2 mm 硬质合金双刃平底精铣刀（小内角清角、细槽与细节特征）"
+sku: "2E-D2.0L50（鶴峻 2 刃系列，刃长 6 变体）；CGS-250 Φ2X8X4X50L-2T（刃长 8 精确匹配）；generic 2x8x4x50"
+source_url: "https://www.hol-drill.com.tw/pdf/2-flute%20end%20mill.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: null   # 待称重复核
+envelope_mm:
+  cutting_diameter: 2.0
+  flute_length: 8.0                # 契约设计值；实测可能 6–10，CNC-TOOL-03 用实测刃长
+  overall_length: 50.0
+  shank_diameter: 4.0              # 缩颈/直柄随厂商；Eternal 变体为 2 mm 柄 ×38 总长
+  flutes: 2
+  cut_type: "平底（square end），35° 螺旋常见"
+  coating: "无涂层 / AlTiN / AlCrN 随厂商；铝/木/塑料建议无涂层或 DLC 锋利刃"
+  min_internal_corner_radius_mm: 1.1     # D/2+0.1
+  min_slot_width_mm: 2.1                 # 1.05×D
+  max_pocket_depth_mm: 8.0               # = 标称刃长；深径比 8/2=4.0 恰在红线
+  notes: >-
+    深径比 4.0 是 CNC-TOOL-03 推荐上限：Ø2 刀铣 8 mm 已属极限，须降 DOC/步距并实测让刀；
+    更深的细槽应改设计（加宽/加圆角）而非硬铣。
+    作为清角刀：可切 Ø3.175 主刀留下的 Dogbone/T-bone 清角圆（r≈1.69 > 1.0）。
+    小径刀刚性差（挠度 ∝ L³/D⁴），禁满槽重切、禁垂直 plunge 铝。
+mounting_holes:
+  pattern: "N/A（旋转刀具）"
+  pitch_mm: null
+  diameter_mm: null
+  collet: "ER11 4 mm（缩颈柄）或 2 mm（Eternal 直柄变体）"
+  notes: "夹持尽量长；跳动须 <0.01 mm 否则小径刀单刃受力断刀。"
+connector_keepout:
+  type: "N/A（非电子件）；以下为切削保持区"
+  orientation: "刀轴 = Z"
+  clearance_mm: 8.0
+  notes: "刀路包络 = 轮廓 + 1.0 mm；压板净空 ≥8 mm、safe_z ≥ 夹具最高 +5 mm（CNC-FIX-01）。"
+electrical:
+  voltage_v: "N/A"
+  interface: "N/A（旋转刀具）"
+  notes: "导电硬质合金，可接触式 Z-probe（轻触防断刀）。"
+kicad_footprint:
+  name: "N/A（非 PCB 器件）"
+  standard_fallback: "N/A"
+  cad_primitive: "tools/fab_cad/cnc_primitives.py::dogbone_relief_spec（Track B，清角校核）"
+cutting_params:
+  material_primary: "aluminum_6061 / hardwood / pom / acrylic（精铣与清角）"
+  rpm_desktop: [12000, 18000]
+  feed_mm_min_desktop: [200, 500]
+  chipload_mm_per_tooth_desktop: [0.01, 0.02]
+  stepdown_doc_cap_alu_mm: 0.7                 # min(0.35×2, 1.0)
+  stepdown_doc_cap_wood_plastic_mm: 1.2        # 0.6×2
+  stepdown_doc_conservative_alu_mm: [0.1, 0.3]
+  stepdown_doc_conservative_wood_mm: [0.3, 0.6]
+  stepover_ratio: [0.25, 0.35]
+  entry: "ramp / helix 必选"
+  coolant: "铝气吹 + 微量润滑；木/塑气吹排屑"
+conflicts:
+  - field: "刃长 / 柄径 / 总长（刀族差异）"
+    values:
+      - "鶴峻 2E-D2.0L50：D2.0 × 刃长 6.0 × 总长 50 × 柄 4.0（本卡 primary 规格表）"
+      - "Eternal Tools：D2.0 × 刃长 10 × 总长 38 × 柄 2.0（铝/木双刃上切）"
+      - "西杰仕 CGS-250 深沟：Φ2X8X4X50L-2T（刃长 8 精确匹配契约，缩颈深沟型）"
+    urls:
+      - "https://www.eternaltools.com/miniature-carbide-end-mills-slot-drills"
+      - "https://m.sohu.com/a/378358618_770695/"
+  - field: "待 E3 实测项"
+    values:
+      - "本批刀实测刃长（决定 CNC-TOOL-03 腔深上限）/ 柄径 / 跳动"
+      - "本机清角与细槽试切收敛参数"

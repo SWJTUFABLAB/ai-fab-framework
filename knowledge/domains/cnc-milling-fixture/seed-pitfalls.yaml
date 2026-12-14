@@ -1,0 +1,166 @@
+# Domain Seed Pitfalls Ledger · cnc-milling-fixture（桌面 CNC 铣削与工装夹具）
+# 目标入库路径：knowledge/domains/cnc-milling-fixture/seed-pitfalls.yaml
+# 本稿产出于 tmp/cnc-c-benchmark/（Track C），由总控三路交叉裁决后合并入库。
+#
+# 与 templates/pitfalls.yaml（fab-pitfalls/v1）同构，语义为「领域种子账本」：
+# 1. 种子条目（CNC-PIT-XXX）是该领域公开社区最高频真实失效的预防性沉淀，非本仓实测记录；
+#    证据等级只允许 E1_datasheet（刀具/材料/厂商 Wiki）/ E2_calc，严禁标 E3_measured。
+# 2. 盲测/复刻项目一旦真实触发对应失效，按 Write-on-Fail 在项目 log/pitfalls.yaml 追加
+#    项目级 PIT-XXX，并用 seed_ref 引用本账本条目；修复前先补可执行回归检查。
+# 3. 改版必读（Read-before-Build）：建模/CAM/上机前通读 entries[].invariant_rule.statement，
+#    并运行 python3 tools/fab_gates/cnc_gate.py <cnc-spec.json> 确认 0 FAIL。
+# 4. check_rule_id 严格对齐公共契约：CNC-TOOL-01..05 / CNC-DOG-01..05 / CNC-FIX-01..05
+#    （定义见 knowledge/domains/cnc-milling-fixture/rules.md，Track A）。
+
+schema: fab-pitfalls/v1
+project: "cnc-milling-fixture"      # 领域种子账本（domain seed），非单一项目日志
+updated: "2026-12-14"
+
+usage:
+  before_every_revision: "建模/CAM/上机前先通读 entries[].invariant_rule.statement，并运行 python3 tools/fab_gates/cnc_gate.py <cnc-spec.json> 确认 0 FAIL。"
+  at_project_close: "运行 python3 scripts/harvest_lessons.py <project_dir> --bundle 汇总 repo_candidate，经用户确认后回流主仓库。"
+  seed_semantics: "本账本为领域种子：项目真实踩坑时按 Write-on-Fail 追加项目级 PIT-XXX 并以 seed_ref 引用本条目。"
+  status_values: [open, fixed, watching, template]
+  scope_values: [project_only, repo_candidate]
+  target_asset_values: [lesson, catalog, gate, cockpit, template]
+  detected_by_values: [agent_gate, user_review, physical_test]
+  evidence_level_values: [E1_datasheet, E2_calc, E3_measured]   # 种子条目禁用 E3_measured
+
+entries:
+  - id: "CNC-PIT-001"
+    stage: "S3-CAD / S2-CAM"
+    title: "方槽未加 Dogbone/T-bone 清角，铣完后方形 PCB/传感器模块死活塞不进圆角槽"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "XIAO/传感器模块的直角嵌槽按图纸外轮廓直接生成刀路，圆头立铣刀在每个内角留下半径等于刀具半径的圆角；方形 PCB 装进去时四角被圆角顶住，塞不进、硬压则崩角或板翘起，整件报废。"
+    root_cause: "圆头立铣刀无法铣出理想 90° 尖角，直角嵌件（PCB/模块）的方形角必须靠 Dogbone/T-bone 等清角过切让位；未声明清角（corner_relief_type=none）或清角半径小于刀具半径时，内角残留材料挡住嵌件。"
+    fix: "在 CAM 中对每个直角内角加 Dogbone（45° 对角退刀）或 T-bone（单轴退刀）清角，清角圆孔半径取 >= 刀具半径 + 0.05 mm 的余量；重新出刀路并试装嵌件验证四角可落底。"
+    prevention: "按 CNC-DOG-01：has_rectangular_mating_pocket == true 时 corner_relief_type 必须为 {dogbone, t_bone, mating_part_chamfer} 之一（'none' 硬 FAIL），且 relief_radius_mm >= tool_diameter_mm/2.0 + 0.05。本标杆 XIAO/SHT40 嵌槽用 Dogbone，relief_radius=1.70 >= 3.175/2+0.05=1.6375。"
+    check_rule_id: "CNC-DOG-01"
+    related_rule_ids: ["CNC-TOOL-01"]
+    invariant_rule:
+      statement: "features 中 has_rectangular_mating_pocket == true 时，corner_relief_type 必须 ∈ {dogbone, t_bone, mating_part_chamfer}（'none' 硬 FAIL），且 relief_radius_mm >= tool_diameter_mm/2.0 + 0.05（< tool_diameter_mm/2.0 硬 FAIL）；任一不满足即 CNC-DOG-01 FAIL。"
+      kind: "spec_assert"
+      check: "rectangular_pocket_corner_relief"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/cnc_gate.py"
+    evidence_level: "E2_calc"
+    evidence: "圆头立铣刀内角残留与 Dogbone/T-bone 清角圆孔几何的解析关系（E2）；方形嵌件塞不进圆角槽为社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "CNC-PIT-002"
+    stage: "S2-CAM / S4-上机"
+    title: "安全抬刀高度低于压板螺柱高度，G0 快速横移一刀劈断硬质合金立铣刀"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "刀路 G0 快速横移跨过压板区域时，刀具在低于压板/螺柱顶面的高度横向飞掠，刀尖撞上压板或螺柱，硬质合金刀瞬间崩断；工件上还可能被划出深痕，甚至撞松夹具。"
+    root_cause: "后处理器的安全抬刀高度（safe_z）只按工件顶面设置，未计入压板/螺柱的最高包络；快速移动路径横穿夹具上方时，抬刀不足直接与夹具干涉。"
+    fix: "把 safe_z 提高到 >= 压板最高点 + 5 mm，并在 CAM 中把 G0 快速移动统一设为“抬刀到 safe_z 再横移、横移后再下刀”，同时让压板与刀路保持水平净空。"
+    prevention: "按 CNC-FIX-01：clamp_xy_clearance_mm >= 8.0（<4.0 硬 FAIL），safe_z_mm >= max_clamp_height_mm + 5.0（<= max_clamp_height 硬 FAIL）。本标杆 safe_z=26 >= 18+5=23，压板距刀路 12 mm。"
+    check_rule_id: "CNC-FIX-01"
+    related_rule_ids: ["CNC-FIX-04"]
+    invariant_rule:
+      statement: "fixture 中 clamp_xy_clearance_mm 必须 >= 8.0（<4.0 硬 FAIL），且 safe_z_mm >= max_clamp_height_mm + 5.0（<= max_clamp_height_mm 硬 FAIL）；任一不满足即 CNC-FIX-01 FAIL。"
+      kind: "spec_assert"
+      check: "clamp_clearance_and_safe_z"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/cnc_gate.py"
+    evidence_level: "E2_calc"
+    evidence: "safe_z 与压板/螺柱最高包络、G0 快速横移路径的高度差校验（E2）；抬刀不足劈断刀具为社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "CNC-PIT-003"
+    stage: "S2-CAM / S4-上机"
+    title: "桌面 3018/6040 铣 6061 铝贪快下刀 > 1.5 mm 且用多刃刀，瞬间粘铝积屑瘤断刀"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "单次切深过大且用 2 刃/4 刃刀切 6061 铝时，切屑排不出去、在刀刃上焊成积屑瘤（BUE），进给力矩骤升，刀具“咔”一声折断或主轴失步；工件表面出现拉伤、粘连和月牙洼，粗糙度极差。"
+    root_cause: "桌面机主轴刚性/排屑能力弱，6061 铝合金偏软易粘刀；单次切深过大（>0.6×D）且多刃刀容屑槽小，铝屑无法及时排出，在刀刃上高温焊结成积屑瘤，反复积累后刀尖过载断刀。"
+    fix: "换 Ø3.175 单刃铝用硬质合金刀（大容屑槽），降低单次切深到 0.6 mm 以内、适当提高转速并配合压缩空气/酒精雾排屑；已断刀先停机清屑，检查工件/主轴是否有损伤。"
+    prevention: "按 CNC-TOOL-05：aluminum_6061 单次切深 stepdown_doc_mm <= min(0.35*tool_diameter_mm, 1.0)（>0.6*tool_diameter_mm 硬 FAIL），径向步距 stepover_ratio ∈ [0.25,0.50]（>0.70 硬 FAIL），并优先单刃铝用刀。本标杆 0.6 mm（0.19×D）、stepover 0.35。"
+    check_rule_id: "CNC-TOOL-05"
+    related_rule_ids: ["CNC-TOOL-03"]
+    invariant_rule:
+      statement: "material == aluminum_6061 时 stepdown_doc_mm <= min(0.35*tool_diameter_mm, 1.0)（>0.6*tool_diameter_mm 硬 FAIL），stepover_ratio 必须 ∈ [0.25, 0.50]（>0.70 硬 FAIL）；否则 CNC-TOOL-05 FAIL。"
+      kind: "spec_assert"
+      check: "doc_stepover_limit"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/cnc_gate.py"
+    evidence_level: "E1_datasheet"
+    evidence: "6061 铝粘刀与积屑瘤机理、单刃铝用刀容屑与排屑的通用切削常识（E1 级，具体以刀具厂商推荐参数为准）；桌面机贪快下刀断刀为社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "CNC-PIT-004"
+    stage: "S2-CAM / S4-上机"
+    title: "通轮廓切穿未放牺牲垫板或过切太深，直接把机器原装铝型材 T 型槽台面铣出深沟"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "外轮廓/通孔切穿工件后刀具继续向下切进机床原装铝台面，把铝型材台面或 T 型槽铣出一道深沟；之后工件再摆不平、对刀漂移，机床台面报废，修复成本远高于一块垫板。"
+    root_cause: "通切刀路的 Z 底端设置到工件下表面以下且无牺牲垫板兜底，穿透余量过大（>3.0 mm）时刀具直接啃进机床台面；或虽有余量但下表面正好落在铝台面上，没有任何可牺牲的缓冲层。"
+    fix: "在工件与机床台面之间垫一块可牺牲垫板（本设计用桦木工装底板兼垫板），并把通孔过切量控制在 0.3–1.5 mm；切完后检查垫板是否被切穿、台面是否完好。"
+    prevention: "按 CNC-FIX-02：has_through_cuts == true 时 spoilboard_present 必须为 true（否则切坏铝台面硬 FAIL），through_cut_overtravel_mm ∈ [0.3, 1.5]（>3.0 切坏底板/T 槽硬 FAIL，<0.1 WARN）。本标杆 spoilboard_present=true、过切 0.8 mm。"
+    check_rule_id: "CNC-FIX-02"
+    related_rule_ids: ["CNC-FIX-01"]
+    invariant_rule:
+      statement: "fixture 中 has_through_cuts == true 时 spoilboard_present 必须为 true（false 硬 FAIL），through_cut_overtravel_mm 必须 ∈ [0.3, 1.5]（>3.0 硬 FAIL，<0.1 WARN）；否则 CNC-FIX-02 FAIL/WARN。"
+      kind: "spec_assert"
+      check: "spoilboard_and_overtravel"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/cnc_gate.py"
+    evidence_level: "E2_calc"
+    evidence: "通切穿透余量与牺牲垫板厚度/台面保护的关系推导（E2）；切穿铝台面为社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "CNC-PIT-005"
+    stage: "S2-CAM / S4-上机"
+    title: "切下小件未留连接筋（Tabs）也未用工装螺栓锁紧，最后一刀零件飞出打断刀具"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "外轮廓切到最后一刀时，零件与毛坯完全分离，未被固定的零件被高速旋转刀具带飞、撞在机罩/台面上，刀具折断、工件变形甚至飞出伤人；零件表面在分离瞬间被刮花。"
+    root_cause: "通轮廓加工时只靠毛坯与零件之间的连料，未声明任何防飞件（tabs/双面胶/工装螺栓/台钳/真空）；最后一刀切穿后零件失去约束，高速旋转与切削力把它甩出。"
+    fix: "为切下小件增加防飞件：外轮廓留 2–4 处连接筋（tabs，宽 >=3.0 mm、厚 >=1.0 mm）最后手工挫除，或预钻工装孔用螺栓把零件直锁到垫板/夹具（fixture_bolts）再切外轮廓。"
+    prevention: "按 CNC-FIX-03：workholding_method 必须 ∈ {tabs, tape_and_ca, fixture_bolts, vise, vacuum}（'none' 硬 FAIL）；若为 tabs，须 tab_count>=2、tab_width_mm>=3.0、tab_thickness_mm>=1.0。本标杆 fixture_bolts（4× M6 直锁）为主、4 处 tabs（4×1.5 mm）备用。"
+    check_rule_id: "CNC-FIX-03"
+    related_rule_ids: ["CNC-FIX-04"]
+    invariant_rule:
+      statement: "fixture 中 workholding_method 必须 ∈ {tabs, tape_and_ca, fixture_bolts, vise, vacuum}（'none' 硬 FAIL）；workholding_method == 'tabs' 时须 tab_count>=2 且 tab_width_mm>=3.0 且 tab_thickness_mm>=1.0；否则 CNC-FIX-03 FAIL。"
+      kind: "spec_assert"
+      check: "workholding_anti_flyout"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/cnc_gate.py"
+    evidence_level: "E2_calc"
+    evidence: "切下小件分离瞬间受力与防飞件约束的关系推导（E2）；零件飞出打断刀具为社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "physical_test"
+
+  - id: "CNC-PIT-006"
+    stage: "S2-CAM / S4-上机"
+    title: "双面翻面加工用了对称两销孔，翻面装反 180° 导致正背面孔位彻底错位报废"
+    date: "2026-12-14"
+    status: "watching"
+    symptom: "双面加工时用两颗左右对称的定位销孔，翻面后把零件转反 180° 仍能“看似对上”销孔并压紧；背面加工的孔/槽相对正面整体错位 180°，与正面特征完全对不上，整件报废。"
+    root_cause: "两销孔关于零件中心对称时，翻面 180° 后的销孔位置与原位置重合，装夹者无法凭销孔识别装反；定位销只保证“对上孔”，不保证“方向对”，导致正背面坐标系镜像/旋转错位。"
+    fix: "改用 >=2 颗且非对称布置的定位销（180° 翻转后销孔位置与原位置不重合），使装反 180° 时销孔对不上销钉、物理上无法压紧，从而强制正确方向；本设计 3 颗非对称销。"
+    prevention: "按 CNC-DOG-03：setup_count >= 2 时须 flip_datum_pins_count >= 2 且 flip_datum_asymmetric == true（防翻面装反 180° 硬 FAIL）；并按 CNC-FIX-05 声明 wcs_origin/z_touch_off 与可复用工装底板的 fixture_dowel_pins。本标杆 3 销 (10,10)/(80,10)/(45,55)，180° 翻转不重合。"
+    check_rule_id: "CNC-DOG-03"
+    related_rule_ids: ["CNC-FIX-05"]
+    invariant_rule:
+      statement: "features 中 setup_count >= 2 时，flip_datum_pins_count 必须 >= 2 且 flip_datum_asymmetric == true（任一不满足硬 FAIL）；否则 CNC-DOG-03 FAIL。"
+      kind: "spec_assert"
+      check: "flip_datum_asymmetry"
+      automatable: true
+    scope: "repo_candidate"
+    target_asset: "gate"
+    target_path: "tools/fab_gates/cnc_gate.py"
+    evidence_level: "E2_calc"
+    evidence: "对称销孔在 180° 翻转下的位置重合与非对称销孔不重合的几何推导（E2）；翻面装反 180° 正背面错位为社区高频失效案例（非本仓实测，禁标 E3）。"
+    detected_by: "user_review"

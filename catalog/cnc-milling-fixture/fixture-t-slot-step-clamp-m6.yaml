@@ -1,0 +1,70 @@
+# 夹具卡 · M6 桌面 CNC T 型槽压板与阶梯垫块套件（压板高度包络与避让参考）
+# 口径：STEPCRAFT Clamping Set M6（13155）：4 压爪 + 4 阶梯垫块 + 螺柱 40/60/80 mm + 蝶形螺母，M6、T 槽宽 6 mm、料厚 ≤80 mm。
+# 3018 级交叉参考：Lunyee 迷你压板 65×20×62（0–45 mm）、Genmitsu MCPV2 99×20×70（≤50 mm）、通用锌铝 50×20×56（≤30 mm）。
+# 证据：E1_wiki_only（厂商产品页）。本卡不含任何 E3 实测数据；max_clamp_height 每次装夹后须实测。
+id: fixture-t-slot-step-clamp-m6
+name: "M6 桌面 CNC T 型槽压板与阶梯垫块套件（钢压爪 + 铝阶梯块 + 40/60/80 螺柱，压板避让包络参考）"
+sku: "13155（STEPCRAFT Clamping Set M6）；generic M6 T-slot step clamp kit（3018/6040 T 槽台面）"
+source_url: "https://shop.stepcraft-systems.com/clamping-set-M6"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: null   # 套件总质量待称重复核
+envelope_mm:
+  thread: "M6"
+  t_slot_width_mm: 6.0             # STEPCRAFT D/M 系 T 槽宽；3018 系用 M6 T 螺母 16×16
+  stud_lengths_mm: [40, 60, 80]    # 各 4 根；外露高度随装夹变化
+  clamp_claw_material: "钢"
+  step_block_material: "铝"
+  workpiece_thickness_max_mm: 80   # 阶梯垫块适应范围（STEPCRAFT 标称）
+  kit_contents: "4 压爪 + 4 阶梯垫块 + 4 法兰螺母 + 12 T 槽螺母 + 4×40/60/80 螺柱 + 4 垫圈 + 4 连接螺母 + 4 蝶形螺母"
+  height_envelope_note: >-
+    压板总成最高点 = 工件厚 + 阶梯块档位 + 压爪厚 + 垫圈 + 蝶形螺母 + 螺柱外露。
+    10 mm 铝件典型装夹：压爪顶 ≈ 工件面 + 8–12 mm；螺柱若高出蝶形螺母须一并计入。
+    3018 迷你压板整高 56–70 mm（Lunyee 62 / Genmitsu 70 / 通用 56），为「含底座整高」口径，
+    与「高出工件面」口径不同，登记 max_clamp_height 时须注明基准（台面 or 工件面）。
+  notes: >-
+    本卡是 CNC-FIX-01 的包络参考源：clamp_xy_clearance ≥8 mm（<4 FAIL）、
+    safe_z ≥ max_clamp_height + 5 mm（≤ max_clamp_height FAIL）。
+    每次装夹/换螺柱后实测最高点并回写 cnc-spec.json，禁套用标称。
+mounting_holes:
+  pattern: "T 槽螺母落点：沿 T 槽任意位置；压板爪压毛坯边（单边余量 ≥5 mm，CNC-FIX-04）"
+  pitch_mm: null
+  diameter_mm: 6.0                 # M6 螺柱/螺栓
+  t_nut_3018_mm: "16×16（Lunyee/Genmitsu MDF 牺牲板 T 螺母口径）"
+  notes: "压板落点避开刀路包络 ≥8 mm；螺柱不得侵入型腔/清角圆上方（G0 撞刀源）。"
+connector_keepout:
+  type: "N/A（非电子件）；以下为避让保持区"
+  orientation: "螺柱轴 = Z；压爪水平压毛坯边"
+  clearance_mm: 8.0                # CNC-FIX-01 水平净空红线（<4.0 FAIL）
+  safe_z_rule: "safe_z_mm >= max_clamp_height_mm + 5.0"
+  notes: >-
+    刀路包络 = 零件轮廓 + 刀半径 + CAM 余量；压板/螺柱/蝶形螺母全部计入障碍集合。
+    换刀/翻面后重新核对 safe_z（对刀块厚度变化亦影响 Z0）。
+electrical:
+  voltage_v: "N/A"
+  interface: "N/A（金属夹具）"
+  notes: "钢/铝导电；接触式 Z-probe 对刀时压板不得与探针回路短接（误触发）。"
+kicad_footprint:
+  name: "N/A（非 PCB 器件）"
+  standard_fallback: "N/A"
+  cad_primitive: "tools/fab_cad/cnc_primitives.py::fixture_clamp_clearance_spec（Track B，默认 max_clamp_height_mm=18.0）"
+clamp_envelope_reference:
+  benchmark_setup: "10 mm 铝件 + 18 mm 桦木工装底板：max_clamp_height ≈18 mm（台面基准）、safe_z = 26 mm ≥ 23 mm"
+  clamp_xy_clearance_benchmark_mm: 12.0    # ≥8 mm 红线
+  clamp_points_benchmark: 4                # 件长 90 mm ≥2 点；≥120 mm 须 4 点（CNC-FIX-04）
+conflicts:
+  - field: "高度包络口径（整高 vs 高出工件面）"
+    values:
+      - "STEPCRAFT 13155：料厚 ≤80 mm，总成高随阶梯块/螺柱档位变化（本卡 primary）"
+      - "Lunyee 3018 迷你压板：整高 62 mm、夹持 0–45 mm、65×20 mm  footprint"
+      - "Genmitsu MCPV2：整高 70 mm、夹持 ≤50 mm、99×20 mm、6061 铝"
+      - "通用 3018 锌铝压板：整高 56 mm、夹持 ≤30 mm、50×20 mm"
+    urls:
+      - "https://www.lunyeecnc.com/products/mini-hold-down-clamp-kit-cnc-router-clamp-for-woodworking-and-metalworking"
+      - "https://www.sainsmart.com/products/2pcs-t-track-mini-hold-down-clamp-kit-for-wood-working-on-proverxl-4030"
+      - "https://chinese.alibaba.com/product-detail/4-Pcs-set-M6-T-track-1600584323051.html"
+  - field: "待 E3 实测项"
+    values:
+      - "每次装夹后压板/螺柱最高点实测（max_clamp_height 回写）"
+      - "压板爪到刀路实际净空"
+      - "套件总质量"

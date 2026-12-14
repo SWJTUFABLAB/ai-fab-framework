@@ -1,0 +1,71 @@
+# 夹具卡 · Ø6×20 mm 304 不锈钢圆柱定位销（DIN 6325 形式，翻面/重复装夹基准销）
+# 口径：Ganter DIN 6325 目录 PDF：m6 按 DIN ISO 286-2、ST 淬硬 HRC60±2、不锈钢可选、配 H7 过渡配合、d6 定心台阶 l2≈2.1/l3≈0.9。
+# 注意：DIN 6325 标准已撤回（SFS），可由 ISO 8734 部分替代；304/A2 为供应商变体（Elesa 按需），非淬硬钢。
+# 证据：E1_wiki_only（标准件目录 PDF / 产品页 / ISO 286 表）。本卡不含任何 E3 实测数据。
+id: fixture-dowel-pin-6x20-ss304
+name: "Ø6×20 mm 304 不锈钢圆柱定位销（DIN 6325 形式 / m6，翻面与重复装夹基准销）"
+sku: "DIN 6325-6M6-20-A2 / GN 6325-6-M6-20 不锈钢变体（generic 304 dowel 6x20）"
+source_url: "https://live-katalog.ganternorm.com/pdf/ganter/en/6325.pdf?dispositiontype=attachment"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: null   # E2_calc：V=π×3²×20=565.5 mm³ ×7.9 g/cm³（304 行业通值，未核验）≈4.5 g；待称重复核
+envelope_mm:
+  diameter: 6.0
+  diameter_tolerance_m6_mm: [0.004, 0.012]   # ISO 286-2：Ø3–6 m6 = +4/+12 µm（IT6=8、m 基本偏差 +4）
+  length: 20.0
+  length_tolerance: "js14"
+  centering_step_l2_mm: 2.1      # 导入定心台阶长（Ganter d6 行）
+  centering_step_l3_mm: 0.9
+  end_form: "一端导圆/倒角便于压入（centering step facilitates press-fitting）"
+  material: "304/A2 不锈钢变体（标准 ST 为淬硬 HRC60±2；304 不淬硬，耐磨/抗咬合低于 ST）"
+  density_g_cm3: 7.9             # 304 行业通值，本次未在 source_url 核验
+  notes: >-
+    翻面基准销用法：工装底板压入 2–3 颗（非对称布置，CNC-DOG-03/FIX-05），
+    工件销孔 H7（金属）或木质压配（待 E3）套入，重建同一 WCS。
+    20 mm 长 = 底板 18 mm 内埋 ~10 mm + 工件 10 mm 内套 ~10 mm（标杆分配，待 E3 复核）。
+    304 与铝工件接触注意电偶腐蚀/咬合：频繁拆装建议涂少量防咬合剂或改 ST 淬硬销。
+mounting_holes:
+  pattern: "工件/底板销孔：≥2 颗非对称（180° 翻转不重合，CNC-DOG-03）"
+  pitch_mm: null                 # 由 flip_fixture_dowel_spec 生成（Track B）
+  diameter_mm: 6.012             # 金属孔 H7 +0.012/0 → 与 m6 销过渡配合（Ganter：H7 得 transition fit）
+  wood_press_fit_allowance_mm: null   # 木质压配余量待试销阶梯块 E3；金属 H7 不直接套用
+  notes: "销孔须声明配合制（CNC-DOG-04 dowel_pin_fit_declared）；底板埋销段可加胶防转。"
+connector_keepout:
+  type: "N/A（非电子件）；以下为结构保持区"
+  orientation: "销轴 = Z（垂直底板）"
+  clearance_mm: 8.0              # 销/压板到刀路净空（CNC-FIX-01）
+  notes: >-
+    销孔边到板边/腔壁 ≥2.0 mm 净壁（CNC-DOG-02 同源）；销顶不得高于工件加工面以免撞刀，
+    或计入 max_clamp_height（CNC-FIX-01）。
+electrical:
+  voltage_v: "N/A"
+  interface: "N/A（金属结构件）"
+  notes: "304 导电；与铝工件接触存在电偶腐蚀风险（潮湿环境），干燥室内工装可接受。"
+kicad_footprint:
+  name: "N/A（非 PCB 器件）"
+  standard_fallback: "N/A"
+  cad_primitive: "tools/fab_cad/cnc_primitives.py::flip_fixture_dowel_spec（Track B，默认 pin_dia_mm=6.0）"
+fit_and_standard:
+  standard: "DIN 6325（已撤回，ISO 8734 可部分替代；尺寸不完全等同 ISO 8734）"
+  shaft_class: "m6"
+  hole_class_metal: "H7"
+  fit_type: "transition（H7/m6 Ø6：最松 +8 µm 间隙 / 最紧 −12 µm 过盈；孔 +12/0、销 +12/+4）"
+  stainless_variant: "Ganter 目录列 Stainless steel 选项；Elesa 按需供应；304/A2 市售通用"
+conflicts:
+  - field: "材质与硬度"
+    values:
+      - "标准 ST：淬硬 HRC60±2、磨削（Ganter/Elesa，耐磨首选）"
+      - "304/A2 变体：不淬硬、耐蚀（本卡采用，契约指定 304；频繁拆装注意咬合）"
+    urls:
+      - "https://www.elesa.com/siteassets/PDF/PDF_US/DIN%206325.pdf"
+  - field: "标准状态"
+    values:
+      - "DIN 6325 已撤回（SFS 产品页标注 Norm zurückgezogen），ISO 8734 部分替代"
+      - "Ganter：尺寸不符合 ISO 8734 但可部分替代；H7 得过渡配合"
+    urls:
+      - "https://www.sfs.ch/CH/de/dl/p/2224677"
+  - field: "待 E3 实测项"
+    values:
+      - "本批销实测直径（m6 带内？）/ 长度 / 台阶"
+      - "木质销孔压配余量与拔插力"
+      - "翻面重复定位精度（打表）"

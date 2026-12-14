@@ -1,0 +1,73 @@
+# 刀具卡 · Ø6 mm 硬质合金双刃平底立铣刀（硬木/铝粗加工与工装底板主力）
+# 口径：Haas Tooling 03-3359（WRS2-6.0-22-50-6.0 DLC）：6 mm 柄 × 22 mm 刃长 × 50 mm 总长、双刃、DLC。
+# 本卡是「刀族包络基准」：市售 6 mm 双刃刃长 15–25 mm 不等，标称 22 mm 为契约设计值；下单后卡尺复核刃长。
+# 证据：E1_wiki_only（厂商产品页）。本卡不含任何 E3 实测数据。
+id: endmill-carbide-6mm-2flute-flat
+name: "Ø6 mm 硬质合金双刃平底立铣刀（DLC，硬木/多层板粗加工与工装底板主力，铝粗加工兼用）"
+sku: "03-3359 / WRS2-6.0-22-50-6.0 DLC（Haas）；generic 6x22x50 双刃平底"
+source_url: "https://www.haastooling.com/p/03-3359"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: null   # 待称重复核
+envelope_mm:
+  cutting_diameter: 6.0
+  flute_length: 22.0               # 有效刃长；CNC-TOOL-03 腔深上限
+  overall_length: 50.0
+  shank_diameter: 6.0
+  flutes: 2
+  cut_type: "平底（square end）；Haas 该号为直槽，市售同规格多为 35° 螺旋"
+  coating: "DLC（木材 + 有色金属兼用）"
+  min_internal_corner_radius_mm: 3.1     # D/2+0.1
+  min_slot_width_mm: 6.3                 # 1.05×D
+  max_pocket_depth_mm: 22.0              # = 刃长；深径比 22/6=3.67 ≤4.0
+  notes: >-
+    双刃 = 每转两切削刃，同转速下进给可比单刃翻倍、表面更光（Mitsubishi VFR 手册：2 刃容屑大宜粗、4 刃宜精）。
+    工装底板（18 mm 桦木）销孔/螺母沉孔/外形主力刀；铝粗加工须降转速 + 润滑（glue-it 3018 实测双刃可铣铝）。
+    精铣/清角换 Ø3.175 单刃或 Ø2 双刃（内角 R3.1 太大）。
+mounting_holes:
+  pattern: "N/A（旋转刀具）"
+  pitch_mm: null
+  diameter_mm: null
+  collet: "ER11 6 mm（ER11 夹持范围至 7 mm）；6040 可用 ER20"
+  notes: "夹持尽量长；悬伸控制让刀（CNC-TOOL-03）。"
+connector_keepout:
+  type: "N/A（非电子件）；以下为切削保持区"
+  orientation: "刀轴 = Z"
+  clearance_mm: 8.0
+  notes: "刀路包络 = 轮廓 + 3.0 mm 刀半径；压板净空 ≥8 mm、safe_z ≥ 夹具最高 +5 mm（CNC-FIX-01）。"
+electrical:
+  voltage_v: "N/A"
+  interface: "N/A（旋转刀具）"
+  notes: "导电硬质合金，可接触式 Z-probe。"
+kicad_footprint:
+  name: "N/A（非 PCB 器件）"
+  standard_fallback: "N/A"
+  cad_primitive: "tools/fab_cad/cnc_primitives.py::pocket_machining_spec（Track B）"
+cutting_params:
+  material_primary: "hardwood（桦木多层板 18 mm）"
+  rpm_desktop_6040: [12000, 18000]
+  rpm_desktop_3018: [10000, 16000]
+  feed_mm_min_6040: [1000, 1800]
+  feed_mm_min_3018: [600, 1000]
+  chipload_mm_per_tooth_desktop: [0.04, 0.08]    # 6040；3018 取 0.03–0.06
+  stepdown_doc_cap_mm: 3.6                       # 0.6×D（hardwood/pom/acrylic）
+  stepdown_doc_conservative_mm: [2.0, 3.0]       # 6040；3018 取 1.0–1.5
+  stepdown_doc_fail_mm: 6.0                      # 1.0×D 硬红线
+  stepover_ratio: [0.35, 0.45]
+  entry: "ramp / helix；木可垂直 plunge 但建议斜坡"
+  coolant: "吸尘必开（脲醛胶合板粉尘）；铝兼用时气吹 + 微量润滑"
+  aluminum_roughing_note: "铝粗加工 DOC ≤ min(0.35D,1.0)=1.0 mm、rpm 12000–14000、feed 300–500、必润滑"
+conflicts:
+  - field: "刃长与槽型"
+    values:
+      - "Haas 03-3359：22 mm 刃长、直槽、DLC、木材用（本卡采用为标称）"
+      - "市售 6 mm 双刃：刃长 15 mm（WAT/鶴峻）至 25 mm（uxcell）不等，螺旋 35° 常见"
+      - "Rennie 同规格为单刃 DLC（DLCSING_6m4：6×22×50×6），铝更防粘"
+    urls:
+      - "https://www.watcuttingtools.com/uploads/10771/files/WAT-CARBIDE-END-MILLS.pdf"
+      - "https://www.hol-drill.com.tw/pdf/2-flute%20end%20mill.pdf"
+      - "https://www.rennietool.co.uk/products/solid-carbide-single-flute-dlc-coated-end-mill-for-aluminium"
+  - field: "待 E3 实测项"
+    values:
+      - "本批刀实测刃长 / 柄径 / 跳动"
+      - "本机桦木 18 mm 与 6061 粗加工试切收敛参数"

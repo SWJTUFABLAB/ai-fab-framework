@@ -1,0 +1,75 @@
+# 毛坯工艺卡 · 18 mm 桦木多层板（工装底板 / 牺牲垫板 Spoilboard）
+# 口径：Wolstenholme Baltic Birch 规格 PDF：18 mm = 13 层、砂光公差 +0.7/−0.9 mm、5'×5' 单张 64 lbs、脲醛胶。
+# 密度契约值 0.68 g/cm³（主仓 laser 板卡同口径）；由单张重量反算 ≈0.694，见 conflicts。
+# 本卡是「板族包络基准」：每张板使用前四点卡尺锁参；牺牲面铣平后厚度须回写。
+# 证据：E1_wiki_only（供应商规格 PDF）。本卡不含任何 E3 实测数据。
+id: stock-birch-plywood-18mm-spoilboard
+name: "18 mm 桦木多层板（Baltic Birch 13 层，工装定位底板兼牺牲垫板 Spoilboard）"
+sku: "BIRCH-PLY-18 / 18mm Baltic Birch Plywood 13-ply sanded"
+source_url: "https://www.wolstenholme.com/pdf/Baltic%20Birch%20Plywood%20Specifications.pdf"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: null   # 随幅面/含水率变化；按 0.68 g/cm³ 自算，待称重复核
+envelope_mm:
+  length: 150            # 标杆工装底板幅面（整板常见 1525×1525 / 1220×2440）
+  width: 120
+  nominal_thickness: 18.0
+  plies: 13
+  thickness_tolerance_sanded_mm: [0.7, -0.9]   # Wolstenholme 砂光板 +0.7/−0.9
+  density_g_cm3: 0.68    # 契约/主仓口径；单张重量反算 ≈0.694（conflicts）
+  glue: "脲醛胶（Urea）；铣削粉尘须吸尘"
+  min_wall_thickness_mm: 2.5        # CNC-TOOL-04 木侧壁红线（<1.5 FAIL）
+  min_floor_thickness_mm: 2.0       # 木底板残厚红线（<1.2 FAIL）
+  notes: >-
+    150×120×18 mm 底板体积 324 cm³ → 质量 ≈220 g（E2_calc，0.68 g/cm³）。
+    整张 1525×1525×18 ≈ 41.86 L → ≈28.5 kg（与厂标 64 lbs≈29.0 kg 同量级）。
+    牺牲垫板角色：通铣过切 0.3–1.5 mm 进入本板（CNC-FIX-02）；表面铣平（resurface）后剩余厚度须回写，
+    剩余 < 过切上限 + 3 mm 时更换新板，防切穿伤铝台面。
+    工装底板角色：铣 Ø6 销孔 + M6 预埋螺母阵列（卡 6/卡 8），重复定位靠 ≥2 颗非对称销（CNC-FIX-05/DOG-03）。
+mounting_holes:
+  pattern: "现铣：Ø6 销孔 ×2–3（非对称）+ M6 预埋螺母阵列（见 fixture 卡）"
+  pitch_mm: null
+  diameter_mm: 6.0                  # 销孔标称；木质压配余量待 E3（金属 H7 口径不直接套用）
+  m6_insert_pilot_hole_mm: 9.5      # E-Z LOK 400-M6 底孔 3/8"=9.525（卡 8）；DIN 7965 变体 10.5
+  m6_insert_blind_depth_min_mm: 14.0   # 螺母 12.7 + ≥1.3 退底；18 mm 板剩余 ≥4 mm ≥2.0 红线
+  notes: >-
+    销孔在木质中的压配：木材可压缩，金属 H7/m6 过渡配合不直接适用；
+    建议试销阶梯块（5.8/5.9/6.0）标定压配余量，或埋金属衬套后按 H7 铰孔（待 E3）。
+connector_keepout:
+  type: "N/A（非电子件）；以下为结构/装夹保持区"
+  orientation: "板面法向 = Z；贴机床台面为基准面"
+  clearance_mm: 8.0                 # 压板到刀路净空（CNC-FIX-01）
+  notes: >-
+    销孔/螺母孔边到板边 ≥ max(2×孔径, 10 mm) 防崩边（工程经验，待 E3）；
+    螺母阵列避开压板落点与刀路包络；牺牲面通铣区不留螺母/销（防切到金属断刀）。
+electrical:
+  voltage_v: "N/A"
+  interface: "N/A（绝缘板材）"
+  notes: "脲醛胶合板粉尘须吸尘；不可作电气绝缘件或耐热件使用。"
+kicad_footprint:
+  name: "N/A（非 PCB 器件）"
+  standard_fallback: "N/A"
+  cad_primitive: "tools/fab_cad/cnc_primitives.py::fixture_clamp_clearance_spec / flip_fixture_dowel_spec（Track B）"
+spoilboard_params:
+  through_cut_overtravel_mm: [0.3, 1.5]    # CNC-FIX-02 契约区间（>3.0 FAIL；<0.1 WARN）
+  overtravel_default_mm: 0.8               # 标杆取值
+  resurface_allowance_mm: 0.5              # 每次铣平牺牲面去除量（经验起点，待 E3）
+  min_remaining_thickness_mm: 5.0          # 低于此值更换（= 过切上限 1.5 + 3 保护余量 + 余量）
+conflicts:
+  - field: "密度口径"
+    values:
+      - "0.68 g/cm³（主仓 laser 板卡/契约口径，本卡采用）"
+      - "≈0.694 g/cm³（Wolstenholme 5'×5'×18 mm 单张 64 lbs 反算：29.03 kg / 41.86 L）"
+    urls:
+      - "https://www.wolstenholme.com/pdf/Baltic%20Birch%20Plywood%20Specifications.pdf"
+  - field: "厚度公差口径"
+    values:
+      - "砂光板 +0.7/−0.9 mm（Wolstenholme，本卡采用为来料判定）"
+      - "SVEZA 企业标准标称公差 ±0.3（3/5 mm 激光级口径，18 mm 砂光结构板不直接套用）"
+    urls:
+      - "https://sveza.com/upload/iblock/eef/6zky9v9736j3n7qjma91wgi9e0byh89g.pdf"
+  - field: "待 E3 实测项"
+    values:
+      - "本批板四点实测厚度 / 同板厚度差 / 含水率"
+      - "木质销孔压配余量（试销阶梯块）"
+      - "牺牲面铣平后剩余厚度回写"

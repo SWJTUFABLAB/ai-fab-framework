@@ -1,0 +1,75 @@
+# 刀具卡 · Ø3.175 mm (1/8") 硬质合金单刃螺旋立铣刀（6061 铝专用防粘刀）
+# 口径：Rennie Tool 单刃 DLC 产品页 + 官方切削手册 PDF；ZoneMaker / ZANHO 同规格交叉核对。
+# 本卡是「刀族包络基准」：标称 Ø3.175×刃长12×总长38×柄3.175；下单后须卡尺复核刃长与柄径（CNC-TOOL-03 用实测刃长）。
+# 证据：E1_wiki_only（厂商产品页 / 官方手册）。本卡不含任何 E3 实测数据。
+id: endmill-carbide-3.175mm-1flute-alu
+name: "Ø3.175 mm (1/8\") 硬质合金单刃螺旋上切立铣刀（DLC 防粘涂层，6061 铝/有色金属专用）"
+sku: "DLCSING_3.175x12 / 3.175x3.175x12 单刃铝用铣刀（generic 1/8\" single flute）"
+source_url: "https://www.rennietool.co.uk/products/solid-carbide-single-flute-dlc-coated-end-mill-for-aluminium"
+verified_date: "2026-12-14"
+evidence_level: "E1_wiki_only"
+mass_g: null   # 随涂层/柄长微差；整刀约 8 g（ZoneMaker 页标 8 g），待称重复核
+envelope_mm:
+  cutting_diameter: 3.175          # 1/8"，刃径公差厂商标 ±0.005（ZoneMaker 5A 级）
+  flute_length: 12.0               # 有效刃长；CNC-TOOL-03 腔深上限
+  overall_length: 38.0
+  shank_diameter: 3.175            # 须 ER11 1/8" 夹头；禁混用 3.0 mm 夹头
+  flutes: 1
+  cut_direction: "up-cut 右旋螺旋"
+  coating: "DLC（类金刚石）防粘；亦有无涂层微晶粒版本"
+  min_internal_corner_radius_mm: 1.6875   # D/2+0.1（CNC-TOOL-01 红线）
+  min_slot_width_mm: 3.334                # 1.05×D（CNC-TOOL-02 红线）
+  max_pocket_depth_mm: 12.0               # = 刃长；深径比 12/3.175=3.78 ≤4.0
+  notes: >-
+    单刃 = 最大容屑空间，铝屑不堵槽、不易积屑瘤焊刀（Rennie 手册机理）。
+    铝用必须气吹或微量润滑 + 螺旋/斜坡下刀，禁直接垂直 plunge（Rennie 手册）。
+    亦可兼铣亚克力/POM（抛光刃口防熔），但亚克力首选更锋利 O 型单刃。
+mounting_holes:
+  pattern: "N/A（旋转刀具，无安装孔；柄部夹持见 envelope_mm.shank_diameter）"
+  pitch_mm: null
+  diameter_mm: null
+  collet: "ER11 1/8\" (3.175 mm)；6040 亦可用 ER11/ER20 对应夹头"
+  notes: "夹持长度尽量长（厂商提示）；悬伸越长让刀/振动越大（CNC-TOOL-03）。"
+connector_keepout:
+  type: "N/A（非电子件）；以下为切削保持区"
+  orientation: "刀轴 = Z；上切排屑向上"
+  clearance_mm: 8.0                # 压板/螺柱到刀路水平净空（CNC-FIX-01）
+  notes: >-
+    刀路包络 = 零件轮廓 + 刀半径 1.5875 + CAM 余量；压板净空 ≥8 mm。
+    安全抬刀 safe_z ≥ 夹具最高点 + 5 mm（CNC-FIX-01）。
+electrical:
+  voltage_v: "N/A"
+  interface: "N/A（旋转刀具）"
+  notes: "导电硬质合金；对刀块接触式 Z-probe 可用（Genmitsu G38.2 流程）。"
+kicad_footprint:
+  name: "N/A（非 PCB 器件）"
+  standard_fallback: "N/A"
+  cad_primitive: "tools/fab_cad/cnc_primitives.py::pocket_machining_spec（Track B，默认 tool_diameter_mm=3.175）"
+cutting_params:
+  material_primary: "aluminum_6061"
+  rpm_desktop_6040: [12000, 18000]
+  rpm_desktop_3018_stock: [8000, 10000]
+  feed_mm_min_6040: [300, 600]
+  feed_mm_min_3018_stock: [60, 150]
+  chipload_mm_per_tooth_desktop: [0.02, 0.04]     # 6040；3018 取 0.008–0.015
+  stepdown_doc_cap_mm: 1.0                        # min(0.35×D, 1.0)；0.35D=1.111
+  stepdown_doc_conservative_mm: [0.2, 0.5]        # 6040；3018 取 0.1–0.2
+  stepdown_doc_fail_mm: 1.905                     # 0.6×D 硬红线
+  stepover_ratio: [0.30, 0.40]
+  entry: "ramp / helix 必选，禁垂直 plunge（Rennie 手册）"
+  coolant: "气吹 / mist / WD-40 雾；禁干磨铝"
+  industrial_reference: "Rennie 手册 18000 rpm / 1850 mm/min（刚性雕刻机起点，桌面机须降档）"
+conflicts:
+  - field: "涂层与牌号"
+    values:
+      - "Rennie：DLC 涂层、镜面铝 finish（本卡采用 DLC 为默认）"
+      - "ZoneMaker SHENGJIE 5A：DLC、微晶粒钨钢、±0.005 mm"
+      - "ZANHO SF-1S-01812：D3.175×12H×38L×1F（O 型单刃，亚克力/铝兼用）"
+    urls:
+      - "https://www.zonemaker.com/product/3366/%E0%B9%80%E0%B8%81%E0%B8%A3%E0%B8%94-5a-single-flute-dlc-coating-3-175x3-175x12-high-efficiency-end-mill-shank-3-175mm-2"
+      - "https://www.zanho-carbide.com/wp-content/uploads/2026/12/single-o-flute-end-mill-for-acrylic.pdf"
+  - field: "待 E3 实测项"
+    values:
+      - "本批刀实测刃长 / 柄径 / 刃径跳动"
+      - "本机 6061 试切收敛的 rpm / feed / DOC（速查表为保守起点）"
+      - "整刀质量"
