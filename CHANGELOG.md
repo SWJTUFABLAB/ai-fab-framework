@@ -4,6 +4,23 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.10.0] - 2026-12-15
+
+### Added
+- **Mechanical Assembly Zoning & Swept-Path Collision Gate (`tools/fab_gates/assembly_gate.py` + `test_assembly_gate.py`)**:
+  - `ASM-ZONE-01`: verifies concentric radial ring clearance (`>= 0.5 mm` default) between Z-overlapping zones and against rotational channel rings.
+  - `ASM-SWEEP-01`: samples rotational / bayonet / helical swept paths across `[entry_angle_deg, lock_angle_deg]` and computes exact annular-sector-to-cylinder clearance against stationary screw bosses and standoffs.
+  - `ASM-LOCK-01`: blocks conflicting dual-lock designs where twist/bayonet locks and axial screw bosses overlap in Z on the same mating pair.
+- **E3 Print-Feedback DFM Hardening (`tools/fab_gates/dfm_gate.py` + `test_dfm_gate.py`)**:
+  - Added elevated 90° unsupported flat overhang island detection and `FRAGILE_VERTICAL_PIN` detection for slender vertical FDM dowel pins (`0.5–12.5 mm²` top face, `<= 4.0 mm` span, `>= 1.5 mm` drop), calibrated across 6 real projects with 0 false positives.
+- **Wave 2–3 Domain Packs Complete (9/9 Green in `docs/skill-tree-roadmap.md`)**:
+  - Completed and blind-tested `acoustic-audio` (W2-2), `optics-light` (W2-3), `thermal-highpower` (W3-1), `outdoor-weatherproof` (W3-2), and `cnc-milling-fixture` (W3-3) domain packs with dedicated COTS cards, CAD primitives, benchmark PRDs, and unit-tested deterministic gates (`audio_gate.py`, `optics_gate.py`, `thermal_gate.py`, `outdoor_gate.py`, `cnc_gate.py`).
+- **Localized Cockpit Titles (`tools/fab_cockpit/build_cockpit.py`)**: added optional manifest `title_en` support for localized hero `<h1>` and browser `<title>`.
+
+### Fixed
+- **Dotted COTS YAML Filename Matching (`tools/fab_gates/budget_gate.py` + `test_budget_gate.py`)**: updated filename regex so dotted COTS cards such as `endmill-carbide-3.175mm-1flute-alu.yaml` resolve cleanly in BOM checks.
+- **Wave 3 Benchmark PRD Backports**: resolved dogbone center geometry ambiguity in `docs/benchmarks/cnc-milling-fixture-benchmark-prd.md` and unified the solar voltage divider (`1MΩ + 330kΩ`) and sealing flange spec in `docs/benchmarks/outdoor-weatherproof-benchmark-prd.md`.
+
 ## [0.9.0] - 2026-12-13
 
 ### Added
