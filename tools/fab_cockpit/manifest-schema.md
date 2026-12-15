@@ -15,6 +15,7 @@
 ```json
 {
   "title": "项目中文名称",
+  "title_en": "Optional English project name shown in the hero <h1> and browser <title> when the page language is EN; falls back to `title` when omitted.",
   "subtitle": "一句话产品体验与核心技术栈",
   "case_id": "fa-2025-example",
   "version": "v1.4",

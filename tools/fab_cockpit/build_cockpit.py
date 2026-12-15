@@ -300,6 +300,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
     m = json.loads(manifest_path.read_text(encoding="utf-8"))
 
     title = m.get("title", "硬件制造驾驶舱")
+    title_en = str(m.get("title_en", "") or "").strip()
     subtitle = m.get("subtitle", "")
     case_id = m.get("case_id", "")
     version = m.get("version", "v1.0")
@@ -702,7 +703,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
         firmware_doc_href=firmware_doc_href,
         lang=str(m.get("language", "zh-CN")),
     )
-    mfg_file.write_text(inject_html(mfg_html), encoding="utf-8")
+    mfg_file.write_text(inject_html(mfg_html, title_en=title_en), encoding="utf-8")
     generated_subpages.append(mfg_file)
 
     for d in compiled_docs:
@@ -718,7 +719,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
             doc_href_map=doc_href_map,
             lang=str(m.get("language", "zh-CN")),
         )
-        sub_file.write_text(inject_html(sub_html), encoding="utf-8")
+        sub_file.write_text(inject_html(sub_html, title_en=title_en), encoding="utf-8")
         generated_subpages.append(sub_file)
 
     # Add companion subpages into the Delivery Matrix so users see them cleanly indexed
@@ -1015,13 +1016,14 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
         else '<div class="pending-stage"><strong>⏳ 等待 Stage 3–4 点亮 · KiCad 9 双面覆铜 PCB 蓝图</strong>完成原理图 ERC 与 2 层 PCB 布线铺铜（DRC 0 错误）后，F.Cu / B.Cu 蓝图与 Gerber 制造包将自动点亮。</div>'
     )
 
+    page_title = title_en or title
     page = f"""<!DOCTYPE html>
 <!-- fab-cockpit-builder:v1.5-multipage-cad -->
 <html lang="{html.escape(m.get('language', 'zh-CN'))}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{html.escape(title)} · 柴火×Seeed 制造驾驶舱</title>
+<title data-zh-title="{html.escape(title)}" data-en-title="{html.escape(page_title)}">{html.escape(page_title)} · 柴火×Seeed 制造驾驶舱</title>
 <style>
 :root {{
   --bg: #FBF8F1; --card: #FFFFFF; --ink: #18181B; --muted: #52525B;
@@ -1348,7 +1350,7 @@ html[data-theme="dark"] .dl-btn-page {{ background: var(--teal); color: #0B1117;
 <div class="wrap">
   <section class="hero">
     <div class="kicker">柴火创客空间 × Seeed Studio · 数字制造交互驾驶舱 ({html.escape(version)})</div>
-    <h1>{html.escape(title)}</h1>
+    <h1{(' data-en-title="' + html.escape(title_en, quote=True) + '"') if title_en else ''}>{html.escape(title)}</h1>
     <p class="sub">{html.escape(subtitle)}</p>
     <div class="badges">{badge_html}</div>
     <div class="meta-grid">
@@ -3036,7 +3038,7 @@ if (PARTS.length) {{
 </body>
 </html>
 """
-    out_html.write_text(inject_html(page), encoding="utf-8")
+    out_html.write_text(inject_html(page, title_en=title_en), encoding="utf-8")
     if out_html.stat().st_size > 6 * 1024 * 1024:
         print(
             f"[FAB-COCKPIT][WARN] Compiled cockpit HTML is {out_html.stat().st_size / (1024 * 1024):.2f} MB (> 6 MB budget). "

@@ -3,9 +3,15 @@
 from __future__ import annotations
 
 import sys
+import json
 from pathlib import Path
 
 MARKER = "<!-- FAB_COCKPIT_I18N -->"
+
+
+def _js_str(value: str) -> str:
+    """Escape a Python string into a JS double-quoted literal."""
+    return json.dumps(str(value), ensure_ascii=False)
 
 SNIPPET = r"""<!-- FAB_COCKPIT_I18N -->
 <style>
@@ -250,6 +256,12 @@ SNIPPET = r"""<!-- FAB_COCKPIT_I18N -->
     while ((n = walker.nextNode())) fn(n);
   }
 
+  // Project title (hero <h1> and <title>) localized from the optional manifest `title_en`.
+  const titleZh = document.querySelector("h1[data-en-title]");
+  const titleTag = document.querySelector("title[data-en-title]");
+  if (titleZh) titleZh.setAttribute("data-zh-title", titleZh.textContent);
+  if (titleTag) titleTag.setAttribute("data-zh-title", titleTag.getAttribute("data-zh-title") || titleTag.textContent.split(" · ")[0]);
+
   function applyLang(lang) {
     currentLang = lang;
     const isEn = lang === "en";
@@ -264,6 +276,14 @@ SNIPPET = r"""<!-- FAB_COCKPIT_I18N -->
         node.nodeValue = orig;
       }
     });
+    if (titleZh) {
+      const enT = titleZh.getAttribute("data-en-title");
+      if (enT) titleZh.textContent = isEn ? enT : titleZh.getAttribute("data-zh-title");
+    }
+    if (titleTag) {
+      const enT = titleTag.getAttribute("data-en-title");
+      if (enT) titleTag.textContent = (isEn ? enT : titleTag.getAttribute("data-zh-title")) + " · 柴火×Seeed 制造驾驶舱";
+    }
     document.getElementById("fabLangZh").classList.toggle("active", !isEn);
     document.getElementById("fabLangEn").classList.toggle("active", isEn);
     try { localStorage.setItem("fab_lang", lang); } catch (e) {}
@@ -297,18 +317,30 @@ SNIPPET = r"""<!-- FAB_COCKPIT_I18N -->
 """
 
 
-def inject_html(html: str) -> str:
-    """Idempotently inject the bilingual toggle before </body>."""
+def inject_html(html: str, title_en: str = "") -> str:
+    """Idempotently inject the bilingual toggle before </body>.
+
+    ``title_en`` optionally registers the English project title so the hero
+    ``<h1>`` and ``<title>`` follow the language switch (falls back to the
+    Chinese title when empty).
+    """
     if MARKER in html:
         start = html.index(MARKER)
         end_tag = "</script>\n"
         end_idx = html.find(end_tag, start)
         if end_idx != -1:
             html = html[:start] + html[end_idx + len(end_tag):]
+    snippet = SNIPPET
+    if title_en:
+        # Hand the English title to the h1 carried by the built page.
+        snippet = snippet.replace(
+            'const titleZh = document.querySelector("h1[data-en-title]");',
+            f'const titleZh = document.querySelector("h1[data-en-title]");\n  if (titleZh) titleZh.setAttribute("data-en-title", {_js_str(title_en)});',
+        )
     idx = html.rfind("</body>")
     if idx == -1:
-        return html + "\n" + SNIPPET
-    return html[:idx] + SNIPPET + "\n" + html[idx:]
+        return html + "\n" + snippet
+    return html[:idx] + snippet + "\n" + html[idx:]
 
 
 def inject_file(path: Path) -> bool:
