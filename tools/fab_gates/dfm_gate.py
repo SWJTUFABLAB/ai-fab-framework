@@ -70,6 +70,9 @@ def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
     max_r_xy = 0.0
     tri_records: list[tuple[float, float, float]] = []  # (area, nz, tri_min_z)
     flat_down_tris: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float], float, float]] = []
+    flat_up_tris: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float], float, float]] = []
+    vert_adj_min_z: dict[tuple[int, int, int], float] = {}
+    vert_adj_max_z: dict[tuple[int, int, int], float] = {}
 
     off = 84
     for _ in range(n_tris):
@@ -105,9 +108,19 @@ def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
         else:
             nz = cz / clen
             tmin_z = min(v0[2], v1[2], v2[2])
+            tmax_z = max(v0[2], v1[2], v2[2])
             tri_records.append((area, nz, tmin_z))
             if nz < -0.95:
                 flat_down_tris.append((v0, v1, v2, area, tmin_z))
+            elif nz > 0.95:
+                flat_up_tris.append((v0, v1, v2, area, tmin_z))
+            else:
+                for vv in (v0, v1, v2):
+                    qv = (round(vv[0] * 100), round(vv[1] * 100), round(vv[2] * 100))
+                    if qv not in vert_adj_min_z or tmin_z < vert_adj_min_z[qv]:
+                        vert_adj_min_z[qv] = tmin_z
+                    if qv not in vert_adj_max_z or tmax_z > vert_adj_max_z[qv]:
+                        vert_adj_max_z[qv] = tmax_z
 
         q0, q1, q2 = _qpt(v0), _qpt(v1), _qpt(v2)
         i0, i1, i2 = _vid(q0), _vid(q1), _vid(q2)
@@ -197,6 +210,69 @@ def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
         if (isl["area_mm2"] >= 25.0 and isl["min_span_mm"] >= 2.5) or isl["area_mm2"] >= 60.0
     ]
 
+    # Cluster elevated upward flat faces (nz > 0.95) to catch fragile slender vertical pins/posts
+    # (e.g., isolated <=4.0 mm wide FDM alignment pins that shear off along Z layer lines).
+    elev_up = [t for t in flat_up_tris if t[4] > min_z + 1.0]
+    fragile_vertical_pins: list[dict[str, Any]] = []
+    if elev_up:
+        up_p = list(range(len(elev_up)))
+
+        def _ufind(i: int) -> int:
+            while up_p[i] != i:
+                up_p[i] = up_p[up_p[i]]
+                i = up_p[i]
+            return i
+
+        def _uunion(a: int, b: int) -> None:
+            ra, rb = _ufind(a), _ufind(b)
+            if ra != rb:
+                up_p[rb] = ra
+
+        uvmap: dict[tuple[int, int, int], int] = {}
+        for idx, (v0, v1, v2, _area, _tz) in enumerate(elev_up):
+            for v in (v0, v1, v2):
+                q = (round(v[0] * 100), round(v[1] * 100), round(v[2] * 100))
+                prev = uvmap.get(q)
+                if prev is not None:
+                    _uunion(idx, prev)
+                else:
+                    uvmap[q] = idx
+
+        ugroups: dict[int, list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float], float, float]]] = defaultdict(list)
+        for idx in range(len(elev_up)):
+            ugroups[_ufind(idx)].append(elev_up[idx])
+
+        for grp in ugroups.values():
+            i_area = sum(t[3] for t in grp)
+            if not (0.5 <= i_area <= 12.5):
+                continue
+            xs = [v[0] for t in grp for v in t[:3]]
+            ys = [v[1] for t in grp for v in t[:3]]
+            dx = max(xs) - min(xs)
+            dy = max(ys) - min(ys)
+            max_span = max(dx, dy)
+            if max_span > 4.0:
+                continue
+            cx = sum(((t[0][0] + t[1][0] + t[2][0]) / 3.0) * t[3] for t in grp) / i_area
+            cy = sum(((t[0][1] + t[1][1] + t[2][1]) / 3.0) * t[3] for t in grp) / i_area
+            cz = sum(((t[0][2] + t[1][2] + t[2][2]) / 3.0) * t[3] for t in grp) / i_area
+            qverts = {(round(v[0] * 100), round(v[1] * 100), round(v[2] * 100)) for t in grp for v in t[:3]}
+            adj_mins = [vert_adj_min_z[q] for q in qverts if q in vert_adj_min_z]
+            adj_maxs = [vert_adj_max_z[q] for q in qverts if q in vert_adj_max_z]
+            if not adj_mins:
+                continue
+            drop_mm = cz - min(adj_mins)
+            rise_mm = (max(adj_maxs) - cz) if adj_maxs else 0.0
+            if drop_mm >= 1.5 and rise_mm < 0.5:
+                fragile_vertical_pins.append({
+                    "area_mm2": round(i_area, 2),
+                    "max_span_mm": round(max_span, 2),
+                    "protrusion_height_mm": round(drop_mm, 2),
+                    "z_above_bed_mm": round(cz - min_z, 2),
+                    "centroid_mm": [round(cx, 2), round(cy, 2), round(cz, 2)],
+                })
+        fragile_vertical_pins.sort(key=lambda item: item["max_span_mm"])
+
     return {
         "file": stl_path.name,
         "triangles": n_tris,
@@ -212,6 +288,7 @@ def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
         "overhang_gt45_pct": overhang_pct,
         "flat_overhang_islands": flat_overhang_islands,
         "unsupported_flat_overhangs": unsupported_flat_overhangs,
+        "fragile_vertical_pins": fragile_vertical_pins,
         "bottom_contact_area_mm2": round(bottom_contact_area, 2),
         "bottom_contact_ratio": bottom_contact_ratio,
         "bbox_min_mm": [round(min_x, 2), round(min_y, 2), round(min_z, 2)],
@@ -423,6 +500,16 @@ def run_dfm_gate(
         for f in files
         if f["unsupported_flat_overhangs"]
     ]
+    fragile_vertical_pin_parts = [
+        {
+            "file": f["file"],
+            "pin_count": len(f["fragile_vertical_pins"]),
+            "min_span_mm": f["fragile_vertical_pins"][0]["max_span_mm"],
+            "pins": f["fragile_vertical_pins"],
+        }
+        for f in files
+        if f["fragile_vertical_pins"]
+    ]
     disconnected_parts = [
         {"file": f["file"], "connected_components": f["connected_components"]}
         for f in files
@@ -472,6 +559,20 @@ def run_dfm_gate(
             "Root internal brackets/cradles directly to the floor (no mushroom-head floating shelves), "
             "add 45-deg self-supporting chamfers under bayonet lugs/ledges, flip/split the part, or "
             "pass `--allow-supports` only if slicer supports are explicitly planned."
+        )
+    if fragile_vertical_pin_parts:
+        fp_items = []
+        for p in fragile_vertical_pin_parts:
+            top = p["pins"][0]
+            fp_items.append(
+                f"{p['file']} ({p['pin_count']} pin(s), min_span={top['max_span_mm']} mm, "
+                f"height={top['protrusion_height_mm']} mm at center={top['centroid_mm']})"
+            )
+        hints.append(
+            f"FRAGILE_VERTICAL_PIN [WARN]: {'; '.join(fp_items)}. Isolated vertical pins/posts "
+            "<=4.0 mm wide and >=1.5 mm tall shear easily along FDM Z layer lines. Replace with "
+            "wall-integrated alignment keys (>=4.0 mm wide), non-circular/D-shaped locating lips, "
+            "metal fasteners/dowels, or reinforced bosses (>=5.0 mm OD with root fillets)."
         )
     if high_overhang:
         hints.append(
@@ -542,6 +643,7 @@ def run_dfm_gate(
         "fdm_micro_parts_lt_1cm3": micro_parts,
         "high_overhang_parts": high_overhang,
         "unsupported_flat_overhang_parts": unsupported_flat_overhang_parts,
+        "fragile_vertical_pin_parts": fragile_vertical_pin_parts,
         "low_bottom_contact_parts": low_contact_parts,
         "mechanical_checklist_hints": hints,
         "files": files,

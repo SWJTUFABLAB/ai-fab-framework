@@ -87,6 +87,21 @@ class TestDfmFlatOverhangGate(unittest.TestCase):
             self.assertEqual(res["status"], "PASS")
             self.assertEqual(res["unsupported_flat_overhang_parts"], [])
 
+    def test_fragile_vertical_pin_detected_and_robust_boss_clean(self) -> None:
+        """Isolated 2.0x2.0x4.0 mm vertical pin triggers FRAGILE_VERTICAL_PIN; 6.0x6.0x4.0 mm boss stays clean."""
+        with tempfile.TemporaryDirectory() as td:
+            pin_tris = _box_tris(0, 0, 0, 60, 60, 2) + _box_tris(10, 10, 2, 12, 12, 6)
+            p_pin = _write_stl(Path(td) / "base_with_pin.stl", pin_tris)
+            res_pin = dfm_gate.run_dfm_gate([p_pin], allow_multi_body=True)
+            self.assertEqual(len(res_pin["fragile_vertical_pin_parts"]), 1)
+            self.assertEqual(res_pin["fragile_vertical_pin_parts"][0]["pin_count"], 1)
+            self.assertTrue(any("FRAGILE_VERTICAL_PIN" in h for h in res_pin["mechanical_checklist_hints"]))
+
+            boss_tris = _box_tris(0, 0, 0, 60, 60, 2) + _box_tris(10, 10, 2, 16, 16, 6)
+            p_boss = _write_stl(Path(td) / "base_with_boss.stl", boss_tris)
+            res_boss = dfm_gate.run_dfm_gate([p_boss], allow_multi_body=True)
+            self.assertEqual(res_boss["fragile_vertical_pin_parts"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
