@@ -39,12 +39,12 @@
 
 ## 4. 物理、供电与制造工艺约束（E2_calc，严禁编造 E3）
 
-- **整体尺寸（E2_calc）**：主盒外廓约 `95 × 75 × 45 mm`（含 6 处 M3 法兰耳，壁厚 3.2 mm 法兰 / 2.5 mm 盒壁），腔体 ≈ `250 cm³`；底部百叶罩外径 ≈ `79 mm`（内径 65 + 双壁）、高 ≈ `55 mm`；太阳能板 `130 × 110 mm`。整机（含 25° 支架与 200 mm 防溅柱）约 `150 × 130 × 220 mm`，具体以 CAD 为准。
+- **整体尺寸（E2_calc）**：主盒盒体约 `95 × 75 × 45 mm`（盒壁 2.5 mm；外伸密封法兰总宽 ≥ 5.6 mm 以容纳 2.6 mm O 型圈槽 + 两侧 ≥ 1.5 mm 挡边，法兰厚度/螺栓线处有效壁厚 `flange_wall_mm = 3.2 mm`），腔体 ≈ `250 cm³`；底部百叶罩外径 ≈ `79 mm`（内径 65 + 双壁）、高 ≈ `55 mm`；太阳能板 `130 × 110 mm`。整机（含 25° 支架与 200 mm 防溅柱）约 `150 × 130 × 220 mm`，具体以 CAD 为准。
 - **O 型圈压缩密封（ENV-SEAL-01/02，E2_calc）**：`cord_dia_mm = 2.0`、`groove_depth_mm = 1.50`、`groove_width_mm = 2.60`、`seal_material = silicone`。
   - 压缩率 `compression_pct = (2.0 − 1.5) / 2.0 × 100 = 25.0 % ∈ [15.0, 30.0] %` ✓。
   - 沟槽面积 `2.60 × 1.50 = 3.90 mm²`；O 型圈截面积 `π × (2.0/2)² = 3.1416 mm²`；填充率 `fill_pct = 3.1416 / 3.90 × 100 = 80.6 % ∈ [60.0, 85.0] %` ✓（派发提示词写「~77%」，本稿按 2.60 mm 槽宽的精确计算 80.6% 为准；若 Track B 原语按 77% 反推，槽宽应为 ≈2.72 mm，两者均在 [60,85] 内，本设计取 2.60 mm）。
   - 压缩率与填充率的待实测项：硅胶 O 型圈回弹与压缩永久变形随温度/批次离散，最终以装机压力手感与淋水测试回写 E3。
-- **法兰锁紧（ENV-SEAL-03，E2_calc）**：6×M3 304 不锈钢螺钉，相邻锁紧螺钉中心距 `bolt_spacing_mm = 42.0 ≤ 45.0 mm` ✓；法兰壁厚 `flange_wall_mm = 3.2 ≥ 3.0 mm` ✓。
+- **法兰锁紧（ENV-SEAL-03，E2_calc）**：6×M3 304 不锈钢螺钉，相邻锁紧螺钉中心距 `bolt_spacing_mm = 42.0 ≤ 45.0 mm` ✓；法兰厚度/螺栓线处壁厚 `flange_wall_mm = 3.2 ≥ 3.0 mm` ✓（注意：密封面总宽须 ≥ 5.6 mm 以留足 2.6 mm 槽宽 + 两侧各 ≥ 1.5 mm 挡边）。
 - **格兰头匹配（ENV-SEAL-04，E2_calc）**：PG7 尼龙 IP68 格兰头，夹紧范围 `[3.5, 6.5] mm`，SHT40 圆形护套线 `cable_od_mm = 4.8 ∈ [3.5, 6.5]` ✓；`round_jacket_cable = true`（4 芯圆护套线，严禁扁平排线/散线穿格兰头）；`cable_uv_rated = true`（户外 UV 耐候护套）。
 - **透气阀（ENV-SEAL-05，E2_calc）**：`enclosure_volume_cm3 = 250.0 ≥ 100.0` → 必须配 ePTFE 透气阀，`breather_vent_present = true`（M12 ePTFE 防水透气阀，平衡昼夜温差负压、防液态水）。
 - **百叶与冷凝排水（ENV-DRIP-01/02，E2_calc）**：45° 史蒂文森百叶，`louver_angle_deg = 45.0 ∈ [35.0, 55.0] °` ✓；相邻叶片垂直投影重叠 `louver_overlap_mm = 2.5 ≥ 2.0 mm` ✓；底部最低点 `drain_hole_present = true`，`drain_hole_dia_mm = 4.0 ∈ [3.0, 6.0] mm` ✓，`insect_mesh_declared = true`（防虫网）。
@@ -59,7 +59,7 @@
 | XIAO 引脚 | GPIO | 本设计用途 | 备注 |
 |---|---|---|---|
 | D0 | GPIO2 | **禁用/保留** | ESP32-C3 Strapping（Boot），严禁接外设 |
-| D1 | GPIO3 | **太阳能板电压 ADC**（分压 ≈1/3） | ADC1_CH3，非 Strapping/非 UART0 |
+| D1 | GPIO3 | **太阳能板电压 ADC**（1MΩ+330kΩ，比 ≈0.248） | ADC1_CH3，非 Strapping/非 UART0 |
 | D2 | GPIO4 | **18650 电池电压 ADC**（分压 1/2） | ADC1_CH4，非 Strapping/非 UART0 |
 | D3 | GPIO5 | **禁用/保留** | ADC2_CH0，仓库标注噪声脚 `A3(GPIO5)`，避免模拟采样 |
 | D4 | GPIO6 | **I2C SDA → SHT40**（4.7k 上拉，就近主控） | 默认 I2C SDA |
@@ -70,7 +70,7 @@
 | D9 | GPIO9 | **禁用/保留** | ESP32-C3 Strapping（Boot），SPI MISO |
 | D10 | GPIO10 | 保留（调试用状态 LED，量产禁用以省电） | SPI MOSI，非 Strapping |
 
-  - 固件调试统一走 USB-CDC（D6/D7 UART0 保持空闲）；电池电压采样用 `analogReadMilliVolts()`（内部校准）读 2×200 kΩ 分压点（官方 Wiki 社区方案搬到非 Strapping 的 D2，规避 D0），16 次平均；太阳能板电压经 200k+100k 分压（≈1/3）进 D1；深睡唤醒用 RTC timer（XIAO ESP32C3 支持 D0–D3 GPIO 唤醒与 timer 唤醒，本设计用 timer）。
+  - 固件调试统一走 USB-CDC（D6/D7 UART0 保持空闲）；电池电压采样用 `analogReadMilliVolts()`（内部校准）读 2×200 kΩ 分压点（官方 Wiki 社区方案搬到非 Strapping 的 D2，规避 D0），16 次平均；太阳能板电压按 `rules.md` 附表 C 统一采用 `1MΩ + 330kΩ` 分压（比 ≈0.248，常耗 ~4.5 µA）进 D1；深睡唤醒用 RTC timer（XIAO ESP32C3 支持 D0–D3 GPIO 唤醒与 timer 唤醒，本设计用 timer）。
 
 **种子坑 → 本标杆对策**（详见 `knowledge/domains/outdoor-weatherproof/seed-pitfalls.yaml`）：
 
@@ -127,7 +127,7 @@
 ```
 
 - **分件与连接**：主盒上盖/盒体用 6×M3 304 螺钉 + 2.0 mm 硅胶 O 型圈法兰密封（免胶水可拆换电池）；M12 ePTFE 透气阀装在盒体侧壁高处（非最低点，避免积水面）；PG7 格兰头装在盒体底面（最低进线位），SHT40 4 芯圆护套线经格兰头下出、留 ≥25 mm 滴水弯后进入底部百叶罩；太阳能板线从顶盖经格兰头/密封胶进入主盒，板端自带肖特基二极管防反灌；百叶罩与主盒通过线缆 + 支撑耳连接（隔热空气间隙，避免主盒热量传导进 SHT40 腔）。
-- **电源树与信号框图**：太阳能板 6V/2W → 肖特基二极管（防反灌）→ CN3065（NTC 温控充电，输入 4.4–6V）→ 18650（外配 DW01 保护）→ 主盒 3.7V 母线 → XIAO BAT 3.7V 输入 → 3V3 LDO → SHT40 与 I2C 上拉。信号：D4(GPIO6)=SDA、D5(GPIO7)=SCL → SHT40；D1(GPIO3)=太阳能板电压分压（200k+100k）；D2(GPIO4)=电池电压分压（2×200k）；D6/D7 UART0 与 D0/D8/D9 Strapping 留空；GND 星形汇接，太阳能板负极、电池负极、XIAO GND 单点共地。
+- **电源树与信号框图**：太阳能板 6V/2W → 肖特基二极管（防反灌）→ CN3065（NTC 温控充电，输入 4.4–6V）→ 18650（外配 DW01 保护）→ 主盒 3.7V 母线 → XIAO BAT 3.7V 输入 → 3V3 LDO → SHT40 与 I2C 上拉。信号：D4(GPIO6)=SDA、D5(GPIO7)=SCL → SHT40；D1(GPIO3)=太阳能板电压分压（1MΩ+330kΩ，比 ≈0.248）；D2(GPIO4)=电池电压分压（2×200kΩ）；D6/D7 UART0 与 D0/D8/D9 Strapping 留空；GND 星形汇接，太阳能板负极、电池负极、XIAO GND 单点共地。
 
 ## 7. Stage 4｜门禁验收命令链（硬门禁，全 PASS 才可 Stage 5）
 
@@ -180,7 +180,7 @@ python3 tools/fab_gates/package_gate.py projects/11-solar-outdoor-weather-node/d
 - **上午**：领料与 PRD 签核（30 min）→ 主盒载板焊接（CN3065 + DW01 保护 + 肖特基二极管 + 分压电阻 + XIAO 排母，40 min）→ 固件烧录与验证（深睡唤醒、SHT40 I2C 读数、双路 ADC 电压、CN3065 充停，60 min）→ 参数化 CAD 出图 + `outdoor_gate.py`（70 min）；3D 打印在焊接期间先行开机（主盒上盖/盒体 + 百叶罩 + 太阳能支架）。
 - **下午**：3D 打印件去支撑/清孔 + 硅胶 O 型圈试装（40 min，含打印等待并行）→ 装配（40 min）→ 淋水/密封/暴晒与功耗实测（E3 回写 `log/`：静态淋水无渗漏、O 型圈压缩手感、太阳能充电电流、深睡功耗、百叶罩防斜雨，40 min）→ 四条门禁链 + 驾驶舱 + 制造 ZIP（40 min）→ 人类验收（20 min）。
 - **BOM 预算**：≈ ¥120–200（E2 估算，以 `bom.csv` 实价为准）；XIAO ESP32C3 ≈ ¥35–50、Grove SHT40 ≈ ¥15–25、6V 2W 太阳能板 ≈ ¥10–20、CN3065/DFR0559 ≈ ¥10–20、18650+电池盒 ≈ ¥15–25、M12 ePTFE 透气阀 ≈ ¥5–10、PG7 格兰头 ≈ ¥2–5、2mm 硅胶 O 型圈 ≈ ¥1–3、M3 304 五金 ≈ ¥5–10、ASA 耗材 60–100 g ≈ ¥10–20、4 芯圆护套线 + 三防漆 ≈ ¥5–10。
-- **整机重量**：≈ 0.15–0.25 kg（E2_calc，ASA 80–120 g + 18650 ≈ 47.5 g + 太阳能板/电子件/线材五金 ≈ 60–100 g；以 `budget_gate.py` 实测 STL 体积与实物实称为准）。
+- **整机重量**：≈ 0.20–0.33 kg（E2_calc，ASA 实心坯件基线约 150–190 g、轻量化空心支架目标 80–120 g + 18650 ≈ 47.5 g + 太阳能板/电子件/线材五金 ≈ 60–100 g；以 `budget_gate.py` 实测 STL 体积与实物实称为准）。
 
 ## 9. 人类签核（Gate 0 & Gate 1）
 

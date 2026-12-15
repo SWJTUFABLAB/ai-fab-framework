@@ -145,7 +145,11 @@ def run_budget_gate(
                 blob = " ".join(str(r.get(c) or "") for c in catalog_ref_cols)
             else:
                 blob = " ".join(str(v or "") for v in r.values())
-            yaml_refs = [tok for tok in re.findall(r"([a-z0-9][a-z0-9\-_]+\.yaml)", blob) if tok != "constraints.yaml"]
+            yaml_refs = [
+                tok
+                for tok in re.findall(r"(?<![a-z0-9._-])([a-z0-9][a-z0-9._-]*\.yaml)", blob)
+                if tok != "constraints.yaml"
+            ]
             if all_cat_names:
                 for tok in yaml_refs:
                     if tok not in all_cat_names:

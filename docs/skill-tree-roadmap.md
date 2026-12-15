@@ -39,13 +39,13 @@
 | 顺位 | Domain Pack | 核心覆盖范围 | 拟建门禁前缀 | 验收标杆项目 | 当前状态 |
 | :---: | :--- | :--- | :--- | :--- | :--- |
 | **W3-1** | **`thermal-highpower`**<br>高功率散热与风道 | 大功率 LED/MOSFET/DC-DC 功耗温升估算、散热片与 3010/4010 风扇进出风截面积、PETG/ABS 耐温红线（禁 PLA 贴热源） | `THM-TEMP-*`, `THM-FLOW-*`, `THM-MAT-*` | [便携 20W COB 摄影补光灯（`10-compact-20w-cob-video-light`）](benchmarks/thermal-highpower-benchmark-prd.md) | 🟢 **盲测通过 · 已回流**<br>[15 条红线](../knowledge/domains/thermal-highpower/rules.md) · `thermal_gate.py`（31/31 PASS） |
-| **W3-2** | **`outdoor-weatherproof`**<br>户外防雨与耐候壳体 | 百叶防雨罩、侧向滴水弯、防水格兰头（PG7/M12）、O 型圈压紧率、ASA/PETG 防紫外线与冷凝排水孔 | `ENV-SEAL-*`, `ENV-DRIP-*`, `ENV-MAT-*` | [太阳能户外气象监测节点（`11-solar-outdoor-weather-node`）](benchmarks/outdoor-weatherproof-benchmark-prd.md) | 🔵 **已入库 · 待盲测**<br>[15 条红线](../knowledge/domains/outdoor-weatherproof/rules.md) · `outdoor_gate.py`（34/34 PASS） |
-| **W3-3** | **`cnc-milling-fixture`**<br>桌面 CNC 铣削与工装夹具 | 内角清角（Dogbone/T-bone 过切补偿）、刀具直径最小内半径、压板避让区、木/铝件阶梯加工公差 | `CNC-TOOL-*`, `CNC-DOG-*`, `CNC-FIX-*` | [6061 铝合金桌面传感器底盘与定位工装夹具（`12-cnc-aluminum-sensor-chassis-fixture`）](benchmarks/cnc-milling-fixture-benchmark-prd.md) | 🔵 **已入库 · 待盲测**<br>[15 条红线](../knowledge/domains/cnc-milling-fixture/rules.md) · `cnc_gate.py`（32/32 PASS） |
+| **W3-2** | **`outdoor-weatherproof`**<br>户外防雨与耐候壳体 | 百叶防雨罩、侧向滴水弯、防水格兰头（PG7/M12）、O 型圈压紧率、ASA/PETG 防紫外线与冷凝排水孔 | `ENV-SEAL-*`, `ENV-DRIP-*`, `ENV-MAT-*` | [太阳能户外气象监测节点（`11-solar-outdoor-weather-node`）](benchmarks/outdoor-weatherproof-benchmark-prd.md) | 🟢 **盲测通过 · 已回流**<br>[15 条红线](../knowledge/domains/outdoor-weatherproof/rules.md) · `outdoor_gate.py`（34/34 PASS） |
+| **W3-3** | **`cnc-milling-fixture`**<br>桌面 CNC 铣削与工装夹具 | 内角清角（Dogbone/T-bone 过切补偿）、刀具直径最小内半径、压板避让区、木/铝件阶梯加工公差 | `CNC-TOOL-*`, `CNC-DOG-*`, `CNC-FIX-*` | [6061 铝合金桌面传感器底盘与定位工装夹具（`12-cnc-aluminum-sensor-chassis-fixture`）](benchmarks/cnc-milling-fixture-benchmark-prd.md) | 🟢 **盲测通过 · 已回流**<br>[15 条红线](../knowledge/domains/cnc-milling-fixture/rules.md) · `cnc_gate.py`（32/32 PASS） |
 
 ---
 
 ## 推进节奏与验收红线
 
-1. **Wave 1 全绿收官**：Wave 1 三大高频横切底座（`power-battery` / `laser-enclosure` / `desktop-iot`）已全部完成入库、低成本模型盲测与摩擦点回流（🟢🟢🟢），现全面推进 Wave 2。
+1. **Wave 1–3 全绿收官（9/9 🟢）**：全部 3 个波次共 9 个领域包（`power-battery` / `laser-enclosure` / `desktop-iot` / `motion-mechanism` / `acoustic-audio` / `optics-light` / `thermal-highpower` / `outdoor-weatherproof` / `cnc-milling-fixture`）均已完成三路收割、交叉入库、低成本模型盲测与摩擦点回流。
 2. **门禁必须可独立运行**：每个 Pack 的 `*_gate.py` 必须能被 `projects/<id>/` 与跨领域项目（例如 `desktop-iot` + `power-battery` 组合）直接复用。
 3. **每次盲测必须留痕**：盲测结果与暴露的工具链缺陷必须形成具体 commit 回流主仓，驱动主仓版本号演进。
