@@ -2,7 +2,7 @@
 
 **简体中文** ｜ [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-v0.9.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-10_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
+[![Version](https://img.shields.io/badge/version-v0.9.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-11_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
 
 > **柴火创客空间 × Seeed Studio 开源共创计划（v0.9.0）**  
 > 让人类创客、一线教师与 AI Agent 协同打造**真实可制造的开源硬件**——从想法直出可打印的 3D 结构、可投板的 PCB 工程、可烧录的固件，以及能在浏览器 360° 拆解装配的交互驾驶舱。
@@ -18,7 +18,7 @@
 **`ai-digital-fabrication` 是一套给 AI 装上“真实工程规范 + 实测器件库 + 自动质检门禁”的开源硬件底座与教学案例库。** 它包含四个部分：
 
 1. **人机协作流程（`AGENTS.md`）**：规定 AI 必须先对齐需求、画概念草图、等人类拍板，再动手生成代码，不瞎猜、不跳步。
-2. **实测器件与公差库（`catalog/`）**：收录 **24 张 Seeed & 通用硬件实测尺寸卡**（附孔距、净空与数据来源）及实验室 3D 打印 / 激光切割公差基线。
+2. **实测器件与公差库（`catalog/`）**：收录 **116 张实测 YAML 卡**，覆盖 Seeed XIAO/Grove 基线与 10 个工程域包（电源锂电、激光护罩、桌面 IoT、微型无人机、传动机构、声学音频、光学透光、户外防雨、CNC 铣削夹具、热管理），附孔距、净空与数据来源，以及实验室 3D 打印 / 激光切割公差基线。
 3. **真引擎自动质检（`tools/`）**：用真实工业工具而非“AI 嘴上说没问题”把关——STL 水密与防穿模校验、KiCad 9 原理图 ERC 0 错 + 2 层 PCB 覆铜 DRC 0 错、真机固件编译与视觉自检。
 4. **交互式 3D 交付驾驶舱（`showcase/`）**：每个项目自动编译为一个**零外网依赖的单文件 HTML**，打开浏览器就能旋转 3D 装配、一键平铺零件矩阵、看分步装配引导和 KiCad 原生图纸。
 
@@ -31,14 +31,15 @@
 
 ---
 
-## 2. 先看成果：10 个可直接在线体验的 3D 工程驾驶舱
+## 2. 先看成果：11 个可直接在线体验的 3D 工程驾驶舱
 
 不需要安装任何软件，点击下方链接即可在桌面浏览器中 **360° 旋转模型、一键拆解零件矩阵、切换分步装配引导、查看 KiCad 9 原理图与 PCB 蓝图**：
 
-- 👉 **[打开 AI 数字制造成果陈列馆（全部 10 个项目总览）](https://mouseart2025.github.io/ai-digital-fabrication/showcase/)**（本地克隆后也可双击 `showcase/index.html` 离线打开）
+- 👉 **[打开 AI 数字制造成果陈列馆（全部 11 个项目总览）](https://mouseart2025.github.io/ai-digital-fabrication/showcase/)**（本地克隆后也可双击 `showcase/index.html` 离线打开）
 
 | 精选项目 | 生成方式 | 核心硬件与工艺 | 真引擎硬门禁实测 | 在线体验 |
 |---|---|---|---|---|
+| **85 mm 室内防撞护圈微型无人机** | AI 盲测 · 无人机域包 v0.9.0 | F4 20A AIO（串口 ELRS 2.4G）· 1103 11000KV ×4 · Gemfan 45 mm 三叶桨 · 2S 450 mAh LiHV | 3× 严格 2-流形 PETG-CF STL（8.62 g）· 96/96 桨盘射线 0% 遮挡 · 桨尖间隙 1.99 mm · UAV 门禁全过 | [打开 v2.0 驾驶舱](https://mouseart2025.github.io/ai-digital-fabrication/showcase/guarded-micro-drone/) |
 | **机械含羞草桌面小灯** | 人机协作标杆（Project 01） | Ø78mm 圆形 2L PCB · 1218-N20 蜗轮自锁 · ISO-53 齿轮 · 木片/折纸双变体 | 9×STL 水密 · PCB 9/9 DRC PASS · 12 步装配动画 | [打开 3D 驾驶舱](https://mouseart2025.github.io/ai-digital-fabrication/projects/01-fab-genome/guide/) |
 | **旋钮灯光番茄钟（提灯沙漏光柱版）** | 人机渐进共创 **首个 v1.5 多页驾驶舱** | XIAO ESP32-C3 · Ø60×60.8 提灯半透光柱 · EC11 旋钮 · 3 块 2L PCB（主板/旋钮板/双通道灯条） | 4×STL 严格 2-流形 · 插入路径 6/6 通畅 · 轮廓 IoU 0.869 · ERC 0 & 三板 DRC 0 · SIL 455 项断言 PASS | [打开 v1.5 多页驾驶舱](showcase/knob-light-pomodoro/index.html) |
 | **工位静音番茄钟旋钮摆件** | 人机渐进共创 **首个 v0.8 范例** | XIAO ESP32-S3 · Ø78 斜切漫射碗 · EC11 旋钮 · 24 灯环 · `fab_pcb` Ø60 圆形 2L 板 | 3×STL 严格 2-流形 · KiCad 9 ERC 0 & DRC 0 错 0 丝印告警 · SIL 55/55 & ESP32-S3 编译 PASS | [打开 3D 驾驶舱](https://mouseart2025.github.io/ai-digital-fabrication/showcase/pomodoro-knob/) |
@@ -152,7 +153,7 @@ AI 时代最稀缺的不是“更会聊天的模型”，而是**一线教师用
 
 你不需要会写 Python，也不需要熟悉 Git 命令行——**15 分钟就能通过 GitHub Issues 中文表单完成一次共创**（详见 [《创客教师共创指南》](CONTRIBUTING.md)）：
 
-1. **量一张实测器件卡**：量出常用传感器/舵机/屏幕的外形与孔距，补进 `catalog/seeed-cots/`，让全网 AI 不再瞎猜尺寸。
+1. **量一张实测器件卡**：量出常用传感器/舵机/屏幕的外形与孔距，补进 `catalog/seeed-cots/` 或对应 `catalog/<域包>/`，让全网 AI 不再瞎猜尺寸。
 2. **投稿一道真实课堂题目**：把创客课作业或竞赛题写成 1 页需求卡，我们用多个大模型盲测并把 3D 驾驶舱反哺课堂。
 3. **校准你的实验室公差**：分享你们学校 3D 打印机与激光切割机的实测装配间隙。
 4. **沉淀一条防踩坑经验**：把学生和 AI 最常犯的机电错误写成经验卡 `LSN-XXXX`，写入规则后全网 Agent 永久避坑。
@@ -169,13 +170,15 @@ AI 时代最稀缺的不是“更会聊天的模型”，而是**一线教师用
 .
 ├── AGENTS.md             # 面向 AI Agent 的统一工程契约与安全红线（AI 入口）
 ├── CONTRIBUTING.md       # 创客教师与开源伙伴共创指南（含零代码与通用 AI 参与法）
-├── showcase/             # 精选离线/在线交互式 3D 驾驶舱成果陈列馆（10 个项目）
-├── catalog/              # 24 张实测 Seeed & 通用 COTS 器件 YAML 卡 + 实验室公差表
+├── showcase/             # 精选离线/在线交互式 3D 驾驶舱成果陈列馆（11 个项目）
+├── catalog/              # 116 张实测 Seeed 与域包 COTS YAML 卡 + 实验室公差表
+│   ├── seeed-cots/       #   Seeed XIAO / Grove 基线卡
+│   └── <domain>/         #   power-battery · laser-enclosure · desktop-iot · micro-uav · motion-mechanism · acoustic-audio · optics-light · outdoor-weatherproof · cnc-milling-fixture · thermal-highpower
 ├── tools/                # 确定性工具链（fab_gates / fab_cockpit v1.5 / fab_pcb / fab_sch / fab_cad / fab_wiring）
 ├── evals/                # Fab Academy 影子盲测题库与自动评分裁判脚本
 ├── projects/             # 端到端数字制造标杆项目（Project 01 机械含羞草全套日志与制造包）
-├── knowledge/            # 28 条实证经验卡（LSN-0001~0028）与 5 篇阶段工程复盘（REVIEW-0001~0005）
-├── research/             # 前沿 AI + EDA/CAD 调研证据卡（RES-0001~0015）
+├── knowledge/            # 31 条实证经验卡（LSN-0001~0031）、5 篇阶段工程复盘（REVIEW-0001~0005）与域规则包
+├── research/             # 前沿 AI + EDA/CAD 调研证据卡（RES-0001~0017）
 ├── skills/               # Fab Academy 2026 能力骨架与技能点卡片
 ├── context/              # 柴火实验室设备、材料与板厂工艺基线（Lab Profile）
 ├── docs/                 # 上手指南、教师演示节奏卡与系统架构文档（ARCH v0.3）

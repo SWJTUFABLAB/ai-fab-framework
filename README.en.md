@@ -2,7 +2,7 @@
 
 [简体中文](README.md) ｜ **English**
 
-[![Version](https://img.shields.io/badge/version-v0.9.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-10_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
+[![Version](https://img.shields.io/badge/version-v0.9.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-11_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
 
 > **Chaihuo Makerspace × Seeed Studio Open Co-Creation Initiative (v0.9.0)**  
 > An open-source engineering foundation that lets human makers, educators, and AI Agents build **real, printable, manufacturable, and inspectable hardware** together—from a single idea to 3D-printable STLs, KiCad 9 schematics & 2-layer PCBs, compiled firmware, and an interactive offline 3D cockpit.
@@ -18,7 +18,7 @@ If you have ever asked a general-purpose AI to design a piece of hardware, you p
 **`ai-digital-fabrication` gives AI Agents a real-world engineering backbone**—built on the [Fab Academy](https://fabacademy.org/2026/schedule.html) methodology and field-tested at Chaihuo Makerspace:
 
 1. **Human-in-the-Loop Engineering Contract (`AGENTS.md`)**: Forces AI Agents to align requirements (Gate 0) and get concept sketches approved (Gate 1) *before* writing CAD or PCB code.
-2. **Measured COTS Hardware & Tolerance Catalog (`catalog/`)**: **24 measured Seeed Studio & common COTS module cards** (exact dimensions, mounting holes, keep-outs, and evidence levels) plus lab 3D-printing and laser-cutting tolerance baselines.
+2. **Measured COTS Hardware & Tolerance Catalog (`catalog/`)**: **116 measured YAML cards** spanning the Seeed XIAO/Grove baseline plus 10 engineering domain packs (power-battery, laser-enclosure, desktop-iot, micro-UAV, motion-mechanism, acoustic-audio, optics-light, outdoor-weatherproof, cnc-milling-fixture, thermal-highpower) — exact dimensions, mounting holes, keep-outs, and evidence levels — plus lab 3D-printing and laser-cutting tolerance baselines.
 3. **Real-Engine Automated Hard Gates (`tools/`)**: Verified by real engineering engines—not AI self-praise—including watertight STL & collision checks, native KiCad 9 schematic ERC (0 errors) + 2-layer copper-poured PCB DRC (0 errors), real MCU compilation (`arduino-cli` / PlatformIO), and automated visual QA.
 4. **Zero-CDN Interactive 3D Cockpit (`showcase/`)**: Every project compiles into a single self-contained HTML file where students and makers can rotate 3D assemblies in WebGL, flatten all parts into a Parts Matrix, step through assembly instructions, and inspect native KiCad 9 schematics and PCB blueprints.
 
@@ -31,14 +31,15 @@ If you have ever asked a general-purpose AI to design a piece of hardware, you p
 
 ---
 
-## 2. Live Showcase: 10 Interactive 3D Engineering Cockpits
+## 2. Live Showcase: 11 Interactive 3D Engineering Cockpits
 
 No installation required. Click any link below to **orbit the 3D assembly, toggle the Parts Matrix, step through assembly instructions, and inspect native KiCad 9 schematics & PCB layers** right in your browser:
 
-- 👉 **[Open the AI Digital Fabrication Showcase Gallery (All 10 Projects)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en)** *(or open `showcase/index.html` locally offline)*
+- 👉 **[Open the AI Digital Fabrication Showcase Gallery (All 11 Projects)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en)** *(or open `showcase/index.html` locally offline)*
 
 | Featured Project | Mode | Core Hardware & Process | Verified Hard-Gate Results | Live 3D Cockpit |
 |---|---|---|---|---|
+| **85 mm Guarded Indoor Micro-Drone** | AI Blind Eval · UAV Domain Pack v0.9.0 | F4 20A AIO (Serial ELRS 2.4G) · 1103 11000KV ×4 · Gemfan 45 mm tri-blade · 2S 450 mAh LiHV | 3× strictly 2-manifold PETG-CF STLs (8.62 g) · 96/96 rotor rays clear (0% blockage) · 1.99 mm tip gap · UAV gate PASS | [Open v2.0 Cockpit](https://mouseart2025.github.io/ai-digital-fabrication/showcase/guarded-micro-drone/?lang=en) |
 | **Mechanical Mimosa Desk Lamp** | Human + AI Benchmark (Project 01) | Ø78 mm circular 2L PCB · 1218-N20 worm gear · ISO-53 gears · Wood/Origami dual variants | 9× watertight STLs · 9/9 PCB DRC PASS · 12-step animated assembly | [Open 3D Cockpit](https://mouseart2025.github.io/ai-digital-fabrication/projects/01-fab-genome/guide/?lang=en) |
 | **Lantern Light-Column Pomodoro Timer** | Human + AI Co-Design (**First v1.5 Multi-Page Cockpit**) | XIAO ESP32-C3 · Ø60×60.8 lantern diffuser column · EC11 knob · 3× 2L PCBs (Main / Encoder / Dual LED Bars) | 4× strictly 2-manifold STLs · 6/6 insertion paths clear · IoU 0.869 · ERC 0 & 3-board DRC 0 · 455 SIL assertions PASS | [Open v1.5 Cockpit](showcase/knob-light-pomodoro/index.html) |
 | **Silent Desktop Pomodoro Timer Knob** | Human + AI Co-Design (**First v0.8 Showcase**) | XIAO ESP32-S3 · Ø78 tilted diffuser bowl · EC11 knob · 24-LED ring · `fab_pcb` Ø60 circular 2L PCB | 3× strictly 2-manifold STLs · KiCad 9 ERC 0 & DRC 0/0 (0 silk warnings) · C++ SIL 55/55 & ESP32-S3 compile PASS | [Open 3D Cockpit](https://mouseart2025.github.io/ai-digital-fabrication/showcase/pomodoro-knob/?lang=en) |
@@ -156,9 +157,9 @@ python3 tools/fab_cockpit/build_cockpit.py <project>/guide/cockpit-manifest.json
 
 What AI hardware design lacks most is not better chat—it is **real caliper measurements, workshop tolerances, authentic classroom briefs, and hard-won fabrication lessons** from makers and educators.
 
-You can contribute in **15 minutes with zero coding** via GitHub Issues (see [`CONTRIBUTING.md`](CONTRIBUTING.en.md)):
+You can contribute in **15 minutes with zero coding** via GitHub Issues (see [`CONTRIBUTING.en.md`](CONTRIBUTING.en.md)):
 
-1. **Measure a COTS module card** (`catalog/seeed-cots/`) so AI Agents stop guessing mounting holes.
+1. **Measure a COTS module card** (`catalog/seeed-cots/` or the matching `catalog/<domain>/` pack) so AI Agents stop guessing mounting holes.
 2. **Submit a classroom project brief** (`evals/`) to benchmark AI Agents and bring 3D cockpits back to your students.
 3. **Share your lab tolerances** (`catalog/tolerances.yaml`) for your 3D printers and laser cutters.
 4. **Log a fabrication pitfall** (`knowledge/lessons/LSN-XXXX`) so every future AI Agent avoids it permanently.
@@ -174,24 +175,27 @@ You can contribute in **15 minutes with zero coding** via GitHub Issues (see [`C
 ```text
 .
 ├── AGENTS.md             # Unified AI Agent engineering contract & safety redlines
-├── CONTRIBUTING.md       # Educator & community co-creation guide
-├── showcase/             # Offline/online interactive 3D cockpit gallery (10 projects)
-├── catalog/              # 24 measured Seeed & common COTS YAML cards + lab tolerance tables
+├── CONTRIBUTING.en.md    # Educator & community co-creation guide (zero-code & general-AI paths)
+├── showcase/             # Offline/online interactive 3D cockpit gallery (11 projects)
+├── catalog/              # 116 measured Seeed & domain-pack COTS YAML cards + lab tolerance tables
+│   ├── seeed-cots/       #   Seeed XIAO / Grove baseline cards
+│   └── <domain>/         #   power-battery · laser-enclosure · desktop-iot · micro-uav · motion-mechanism · acoustic-audio · optics-light · outdoor-weatherproof · cnc-milling-fixture · thermal-highpower
 ├── tools/                # Deterministic toolchain (fab_gates / fab_cockpit v1.5 / fab_pcb / fab_sch / fab_cad / fab_wiring)
 ├── evals/                # Fab Academy shadow evaluation suite & automated grading harness
 ├── projects/             # End-to-end benchmark project (Project 01 Mechanical Mimosa)
-├── knowledge/            # 28 empirical lessons (LSN-0001~0028) & 5 engineering reviews (REVIEW-0001~0005)
-├── research/             # AI + EDA/CAD landscape evidence cards (RES-0001~0015)
+├── knowledge/            # 31 empirical lessons (LSN-0001~0031), 5 engineering reviews (REVIEW-0001~0005) & domain rule packs
+├── research/             # AI + EDA/CAD landscape evidence cards (RES-0001~0017)
 ├── skills/               # Fab Academy 2026 skill tree & competency cards
 ├── context/              # Chaihuo Makerspace lab profile & manufacturing baselines
 ├── docs/                 # Quick-start guide, 15-min teacher demo script & architecture (ARCH v0.3)
-├── scripts/              # Repo validator, project scaffolder & shadow eval runner
+├── scripts/               # Repo validator, project scaffolder & shadow eval runner
 └── templates/            # Standard templates for PRDs, COTS cards, lessons & build logs
 ```
 
 - **Online Docs Site**: [https://mouseart2025.github.io/ai-digital-fabrication/](https://mouseart2025.github.io/ai-digital-fabrication/)
 - **Getting Started**: [3-Minute Quick Start](docs/START-YOUR-PROJECT.en.md) ｜ [15-Min Teacher Demo Guide](docs/DEMO-GUIDE-for-teachers.en.md) ｜ [Co-Creation Guide](CONTRIBUTING.en.md)
 - **Architecture & Contract**: [`AGENTS.md`](AGENTS.md) ｜ [System Architecture ARCH v0.3](docs/ARCH-v0.3-self-evolving-fab-agent.md)
+- **Benchmark Project Logs**: [Log 00 Ideation](projects/01-fab-genome/log/log-00-ideation-and-precedents.md) ｜ [Log 03 Parametric CAD](projects/01-fab-genome/log/log-03-parametric-cad.md) ｜ [Log 06 Custom 2-Layer PCB](projects/01-fab-genome/log/log-06-pcb-design-and-bringup.md)
 
 </details>
 
