@@ -102,6 +102,49 @@ class TestDfmFlatOverhangGate(unittest.TestCase):
             res_boss = dfm_gate.run_dfm_gate([p_boss], allow_multi_body=True)
             self.assertEqual(res_boss["fragile_vertical_pin_parts"], [])
 
+    def test_cantilever_overhang_rib_detected_and_supports_override(self) -> None:
+        """Wall-attached 2.5x6.0 mm (15 mm2) floating rib at z=3.0 mm triggers CANTILEVER_OVERHANG_RIB."""
+        def _quad(a, b, c, d):
+            return [(a, b, c), (a, c, d)]
+
+        tris = []
+        # Bottom (z=0), Top (z=10), Back wall (x=0, split at z=3 and z=6 to match side bands)
+        tris += _quad((0, 0, 0), (0, 6, 0), (2, 6, 0), (2, 0, 0))
+        tris += _quad((0, 0, 10), (2, 0, 10), (2, 6, 10), (0, 6, 10))
+        for za, zb in ((0, 3), (3, 6), (6, 10)):
+            tris += _quad((0, 0, za), (0, 0, zb), (0, 6, zb), (0, 6, za))
+        # Inner wall (x=2) split into lower (z=0..3) and upper (z=6..10)
+        tris += _quad((2, 0, 0), (2, 6, 0), (2, 6, 3), (2, 0, 3))
+        tris += _quad((2, 0, 6), (2, 6, 6), (2, 6, 10), (2, 0, 10))
+        # Cantilever rib faces: bottom (-Z at z=3), top (+Z at z=6), tip (+X at x=4.5)
+        tris += _quad((2, 0, 3), (2, 6, 3), (4.5, 6, 3), (4.5, 0, 3))
+        tris += _quad((2, 0, 6), (4.5, 0, 6), (4.5, 6, 6), (2, 6, 6))
+        tris += _quad((4.5, 0, 3), (4.5, 6, 3), (4.5, 6, 6), (4.5, 0, 6))
+        # Side faces (y=0 and y=6) split into 3 bands + rib side
+        for y, flip in ((0, False), (6, True)):
+            rects = [
+                ((0, y, 0), (2, y, 0), (2, y, 3), (0, y, 3)),
+                ((0, y, 3), (2, y, 3), (2, y, 6), (0, y, 6)),
+                ((0, y, 6), (2, y, 6), (2, y, 10), (0, y, 10)),
+                ((2, y, 3), (4.5, y, 3), (4.5, y, 6), (2, y, 6)),
+            ]
+            for a, b, c, d in rects:
+                tris += _quad(a, d, c, b) if flip else _quad(a, b, c, d)
+
+        with tempfile.TemporaryDirectory() as td:
+            p = _write_stl(Path(td) / "floating_boss_rib.stl", tris)
+            res = dfm_gate.run_dfm_gate([p])
+            self.assertEqual(res["open_edges"], 0)
+            self.assertEqual(res["status"], "FAIL")
+            self.assertEqual(len(res["cantilever_overhang_rib_parts"]), 1)
+            rib = res["cantilever_overhang_rib_parts"][0]["ribs"][0]
+            self.assertAlmostEqual(rib["area_mm2"], 15.0, places=1)
+            self.assertAlmostEqual(rib["cantilever_reach_mm"], 2.5, places=1)
+            self.assertTrue(any("CANTILEVER_OVERHANG_RIB" in h for h in res["mechanical_checklist_hints"]))
+
+            res_sup = dfm_gate.run_dfm_gate([p], allow_supports=True)
+            self.assertEqual(res_sup["status"], "PASS")
+
 
 if __name__ == "__main__":
     unittest.main()

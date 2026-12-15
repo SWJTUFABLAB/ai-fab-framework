@@ -73,6 +73,8 @@ def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
     flat_up_tris: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float], float, float]] = []
     vert_adj_min_z: dict[tuple[int, int, int], float] = {}
     vert_adj_max_z: dict[tuple[int, int, int], float] = {}
+    non_flat_edge_min_z: dict[tuple[tuple[int, int, int], tuple[int, int, int]], float] = {}
+    non_flat_edge_max_z: dict[tuple[tuple[int, int, int], tuple[int, int, int]], float] = {}
 
     off = 84
     for _ in range(n_tris):
@@ -112,15 +114,26 @@ def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
             tri_records.append((area, nz, tmin_z))
             if nz < -0.95:
                 flat_down_tris.append((v0, v1, v2, area, tmin_z))
-            elif nz > 0.95:
-                flat_up_tris.append((v0, v1, v2, area, tmin_z))
             else:
-                for vv in (v0, v1, v2):
-                    qv = (round(vv[0] * 100), round(vv[1] * 100), round(vv[2] * 100))
-                    if qv not in vert_adj_min_z or tmin_z < vert_adj_min_z[qv]:
-                        vert_adj_min_z[qv] = tmin_z
-                    if qv not in vert_adj_max_z or tmax_z > vert_adj_max_z[qv]:
-                        vert_adj_max_z[qv] = tmax_z
+                q100 = (
+                    (round(v0[0] * 100), round(v0[1] * 100), round(v0[2] * 100)),
+                    (round(v1[0] * 100), round(v1[1] * 100), round(v1[2] * 100)),
+                    (round(v2[0] * 100), round(v2[1] * 100), round(v2[2] * 100)),
+                )
+                for ea, eb in ((q100[0], q100[1]), (q100[1], q100[2]), (q100[2], q100[0])):
+                    ek = (ea, eb) if ea <= eb else (eb, ea)
+                    if ek not in non_flat_edge_min_z or tmin_z < non_flat_edge_min_z[ek]:
+                        non_flat_edge_min_z[ek] = tmin_z
+                    if ek not in non_flat_edge_max_z or tmax_z > non_flat_edge_max_z[ek]:
+                        non_flat_edge_max_z[ek] = tmax_z
+                if nz > 0.95:
+                    flat_up_tris.append((v0, v1, v2, area, tmin_z))
+                else:
+                    for qv in q100:
+                        if qv not in vert_adj_min_z or tmin_z < vert_adj_min_z[qv]:
+                            vert_adj_min_z[qv] = tmin_z
+                        if qv not in vert_adj_max_z or tmax_z > vert_adj_max_z[qv]:
+                            vert_adj_max_z[qv] = tmax_z
 
         q0, q1, q2 = _qpt(v0), _qpt(v1), _qpt(v2)
         i0, i1, i2 = _vid(q0), _vid(q1), _vid(q2)
@@ -156,6 +169,7 @@ def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
     # to catch local unsupported floating shelves / mushroom-head brackets diluted by global %.
     elev_flat = [t for t in flat_down_tris if t[4] > min_z + 0.5]
     flat_overhang_islands: list[dict[str, Any]] = []
+    cantilever_overhang_ribs: list[dict[str, Any]] = []
     if elev_flat:
         fp = list(range(len(elev_flat)))
 
@@ -202,7 +216,75 @@ def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
                 "z_above_bed_mm": round(cz - min_z, 2),
                 "centroid_mm": [round(cx, 2), round(cy, 2), round(cz, 2)],
             })
+
+            # Detect small-area (5..25 mm2) wall-attached cantilevered ribs/bosses/lugs while
+            # exempting 360-deg counterbore roofs (down_ratio >= 0.55) and 2-end narrow bridges.
+            if 5.0 <= i_area < 25.0:
+                down_edges: list[tuple[tuple[int, int, int], tuple[int, int, int], tuple[float, float, float], tuple[float, float, float], float]] = []
+                up_len = 0.0
+                for v0, v1, v2, _a, _tz in grp:
+                    for va, vb in ((v0, v1), (v1, v2), (v2, v0)):
+                        qa = (round(va[0] * 100), round(va[1] * 100), round(va[2] * 100))
+                        qb = (round(vb[0] * 100), round(vb[1] * 100), round(vb[2] * 100))
+                        ek = (qa, qb) if qa <= qb else (qb, qa)
+                        if ek not in non_flat_edge_min_z:
+                            continue
+                        elen = math.hypot(vb[0] - va[0], vb[1] - va[1])
+                        if non_flat_edge_min_z[ek] < cz - 0.15:
+                            down_edges.append((qa, qb, va, vb, elen))
+                        elif non_flat_edge_max_z[ek] > cz + 0.15:
+                            up_len += elen
+                down_len = sum(e[4] for e in down_edges)
+                tot_len = down_len + up_len
+                down_ratio = (down_len / tot_len) if tot_len > 1e-6 else 0.0
+                if down_len > 1e-6 and down_ratio < 0.55:
+                    dpar: dict[tuple[int, int, int], tuple[int, int, int]] = {}
+
+                    def _dfind(q: tuple[int, int, int]) -> tuple[int, int, int]:
+                        while dpar[q] != q:
+                            dpar[q] = dpar[dpar[q]]
+                            q = dpar[q]
+                        return q
+
+                    for qa, qb, _va, _vb, _el in down_edges:
+                        if qa not in dpar:
+                            dpar[qa] = qa
+                        if qb not in dpar:
+                            dpar[qb] = qb
+                        ra, rb = _dfind(qa), _dfind(qb)
+                        if ra != rb:
+                            dpar[rb] = ra
+                    down_chains = len({_dfind(q) for q in dpar})
+
+                    pts_xy = [(v[0], v[1]) for t in grp for v in t[:3]]
+                    mx = sum(p[0] for p in pts_xy) / len(pts_xy)
+                    my = sum(p[1] for p in pts_xy) / len(pts_xy)
+                    cxx = sum((p[0] - mx) ** 2 for p in pts_xy) / len(pts_xy)
+                    cyy = sum((p[1] - my) ** 2 for p in pts_xy) / len(pts_xy)
+                    cxy = sum((p[0] - mx) * (p[1] - my) for p in pts_xy) / len(pts_xy)
+                    ang = 0.5 * math.atan2(2.0 * cxy, cxx - cyy)
+                    ca, sa = math.cos(ang), math.sin(ang)
+                    us = [(p[0] - mx) * ca + (p[1] - my) * sa for p in pts_xy]
+                    vs = [-(p[0] - mx) * sa + (p[1] - my) * ca for p in pts_xy]
+                    obb_min = min(max(us) - min(us), max(vs) - min(vs))
+
+                    is_narrow_bridge = down_chains >= 2 and obb_min <= 3.0
+                    if not is_narrow_bridge:
+                        down_pts = [(e[2][0], e[2][1]) for e in down_edges] + [(e[3][0], e[3][1]) for e in down_edges]
+                        reach = max(
+                            min(math.hypot(px - dxp, py - dyp) for dxp, dyp in down_pts)
+                            for px, py in pts_xy
+                        )
+                        if reach >= 1.2:
+                            cantilever_overhang_ribs.append({
+                                "area_mm2": round(i_area, 2),
+                                "cantilever_reach_mm": round(reach, 2),
+                                "down_support_ratio": round(down_ratio, 2),
+                                "z_above_bed_mm": round(cz - min_z, 2),
+                                "centroid_mm": [round(cx, 2), round(cy, 2), round(cz, 2)],
+                            })
         flat_overhang_islands.sort(key=lambda item: -item["area_mm2"])
+        cantilever_overhang_ribs.sort(key=lambda item: -item["area_mm2"])
 
     unsupported_flat_overhangs = [
         isl
@@ -288,6 +370,7 @@ def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
         "overhang_gt45_pct": overhang_pct,
         "flat_overhang_islands": flat_overhang_islands,
         "unsupported_flat_overhangs": unsupported_flat_overhangs,
+        "cantilever_overhang_ribs": cantilever_overhang_ribs,
         "fragile_vertical_pins": fragile_vertical_pins,
         "bottom_contact_area_mm2": round(bottom_contact_area, 2),
         "bottom_contact_ratio": bottom_contact_ratio,
@@ -500,6 +583,16 @@ def run_dfm_gate(
         for f in files
         if f["unsupported_flat_overhangs"]
     ]
+    cantilever_overhang_rib_parts = [
+        {
+            "file": f["file"],
+            "rib_count": len(f["cantilever_overhang_ribs"]),
+            "max_rib_area_mm2": f["cantilever_overhang_ribs"][0]["area_mm2"],
+            "ribs": f["cantilever_overhang_ribs"],
+        }
+        for f in files
+        if f["cantilever_overhang_ribs"]
+    ]
     fragile_vertical_pin_parts = [
         {
             "file": f["file"],
@@ -537,6 +630,7 @@ def run_dfm_gate(
         or envelope_violations
         or (disconnected_parts and not allow_multi_body)
         or (unsupported_flat_overhang_parts and not allow_supports)
+        or (cantilever_overhang_rib_parts and not allow_supports)
     ):
         status = "FAIL"
     elif total_over2 > 0:
@@ -559,6 +653,22 @@ def run_dfm_gate(
             "Root internal brackets/cradles directly to the floor (no mushroom-head floating shelves), "
             "add 45-deg self-supporting chamfers under bayonet lugs/ledges, flip/split the part, or "
             "pass `--allow-supports` only if slicer supports are explicitly planned."
+        )
+    if cantilever_overhang_rib_parts and not allow_supports:
+        cr_items = []
+        for p in cantilever_overhang_rib_parts:
+            top = p["ribs"][0]
+            cr_items.append(
+                f"{p['file']} ({p['rib_count']} rib(s), max={top['area_mm2']} mm2, "
+                f"reach={top['cantilever_reach_mm']} mm at z+{top['z_above_bed_mm']}mm, "
+                f"center={top['centroid_mm']})"
+            )
+        hints.append(
+            f"CANTILEVER_OVERHANG_RIB [FAIL]: {'; '.join(cr_items)}. Small-area (5..25 mm2) "
+            "one-sided cantilevered bosses, internal ribs, or locating lugs start in mid-air "
+            "with >=1.2 mm horizontal reach. Extend screw bosses/ribs all the way to the bed floor "
+            "(no 1 mm air gap above the plate), add a 45-deg self-supporting gusset/chamfer underneath, "
+            "or pass `--allow-supports` if slicer supports are explicitly planned."
         )
     if fragile_vertical_pin_parts:
         fp_items = []
@@ -643,6 +753,7 @@ def run_dfm_gate(
         "fdm_micro_parts_lt_1cm3": micro_parts,
         "high_overhang_parts": high_overhang,
         "unsupported_flat_overhang_parts": unsupported_flat_overhang_parts,
+        "cantilever_overhang_rib_parts": cantilever_overhang_rib_parts,
         "fragile_vertical_pin_parts": fragile_vertical_pin_parts,
         "low_bottom_contact_parts": low_contact_parts,
         "mechanical_checklist_hints": hints,
