@@ -4,6 +4,20 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.10.1] - 2026-12-17
+
+### Added
+- **Cantilever Overhang Rib Detector (`tools/fab_gates/dfm_gate.py` + `test_dfm_gate.py`)**:
+  - Added `CANTILEVER_OVERHANG_RIB` detection for small-area (5–25 mm²) one-sided wall-attached floating ribs/bosses (`down_support_ratio < 0.55`, `cantilever_reach_mm >= 1.2 mm`) while exempting 360° counterbore roofs (`>= 0.55`) and two-end narrow bridges (`down_chains >= 2` & `obb_min <= 3.0 mm`). Calibrated against `DS-test6` (`base.stl` 4 floating cover bosses, `diffuser.stl` 3 locating keys) with 0 false positives on `test14/15/16`.
+- **Optional External Sculta CLI Bridge & Doctor Probe (`tools/fab_cad/sculta_bridge.py`, `test_sculta_bridge.py`, `scripts/doctor.py`)**:
+  - Added a pure-stdlib MIT subprocess wrapper around externally installed `sculta` CLI (`GPL-3.0-or-later`, strictly out-of-process with zero vendored GPL code/WASM), enforcing `units("mm")` + `--unit mm --strict`, `revolve(...)` disc-closure static warnings, and ISO 10303-21 `.step` entity auditing (`SI_UNIT(.MILLI.,.METRE.)`, `VERTEX_POINT` bounds, `CYLINDRICAL_SURFACE` / `CONICAL_SURFACE` counts).
+  - Added optional `sculta` detection and gate readiness status in `scripts/doctor.py`, keeping Python + `manifold3d` as the zero-external-binary fallback.
+- **Sculta Research Card & A/B Benchmark (`research/RES-0018`, `experiments/EXP-0103`)**:
+  - Completed `desk-lantern-pomodoro` 5-part A/B evaluation (`G1–G6` PASS, `dfm_gate.py` PASS, `assembly_gate.py` 5/5 PASS, `ortho_measure.py` `silhouette_iou=0.9866`, `227 ms` engine build, 47× `CYLINDRICAL_SURFACE` + 2× `CONICAL_SURFACE` mm STEP export), upgrading `RES-0018` to `validated / M2 / E2` and indexing in `knowledge/README.md`.
+
+### Changed
+- **Stage 3 CAD Backend Routing (`AGENTS.md`, `tools/fab_cad/README.md`)**: documented optional routing to `tools/fab_cad/sculta_bridge.py` when external `sculta` CLI is present for bevels/D-flat/analytic `.step` + `.3mf`, while requiring all printed STLs to pass `dfm_gate.py` and `assembly_gate.py`.
+
 ## [0.10.0] - 2026-12-15
 
 ### Added
