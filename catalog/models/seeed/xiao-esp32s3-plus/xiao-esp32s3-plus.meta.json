@@ -1,0 +1,138 @@
+{
+  "id": "xiao-esp32s3-plus",
+  "category": "xiao",
+  "sku": "102010671",
+  "source_file": "XIAO ESP32S3 PLUS v4.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:38:13Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "xiao-esp32s3-plus.glb"
+  },
+  "bbox_zup_mm": [
+    22.64,
+    17.78,
+    4.42
+  ],
+  "bbox_gltf_xyz_mm": [
+    22.64,
+    4.42,
+    17.78
+  ],
+  "glb_size_kb": 186.77,
+  "glb_tris": 9563,
+  "raw_tris": 13936,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 8,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#020202",
+      "rgba": [
+        2,
+        2,
+        2,
+        255
+      ],
+      "tris": 2628
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#F6F4E9",
+      "rgba": [
+        246,
+        244,
+        233,
+        255
+      ],
+      "tris": 1738
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#E59833",
+      "rgba": [
+        229,
+        152,
+        51,
+        255
+      ],
+      "tris": 2116
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#131313",
+      "rgba": [
+        19,
+        19,
+        19,
+        255
+      ],
+      "tris": 795
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#FFFFFF",
+      "rgba": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "tris": 763
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#5A5A5A",
+      "rgba": [
+        90,
+        90,
+        90,
+        255
+      ],
+      "tris": 828
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#E7C863",
+      "rgba": [
+        231,
+        200,
+        99,
+        255
+      ],
+      "tris": 599
+    },
+    {
+      "name": "Mat_7",
+      "hex": "#7F8E98",
+      "rgba": [
+        127,
+        142,
+        152,
+        255
+      ],
+      "tris": 96
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

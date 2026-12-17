@@ -35,3 +35,12 @@ kicad_footprint:
   name: "Mimosa:HY2.0-4P-2.00mm (or XIAO 2x7 stack)"
   standard_fallback: "Connector_JST:JST_PH_B4B-PH-K_1x04_P2.00mm_Vertical (or 2x PinHeader_1x07_P2.54mm)"
   pitch_mm: 2.0
+
+model_3d:
+  id: "grove-vision-ai-module-v2"
+  glb: "seeed/grove-vision-ai-module-v2/grove-vision-ai-module-v2.glb"
+  meta: "seeed/grove-vision-ai-module-v2/grove-vision-ai-module-v2.meta.json"
+  bbox_zup_mm: [41.72, 20.0, 9.25]
+  glb_size_kb: 270.62
+  glb_tris: 13562
+  source: "Seeed Studio Official GrabCAD (normalized Z-Up -> glTF Y-Up)"

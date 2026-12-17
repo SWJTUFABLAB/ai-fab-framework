@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Zero-dependency unit tests for tools/fab_wiring/wiring_3d.py."""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+TOOLS_DIR = REPO_ROOT / "tools"
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+from fab_wiring.wiring_3d import (
+    GROVE_4PIN_COLORS,
+    _tube_tris_along_polyline,
+    compile_wiring_3d,
+)
+
+
+class TestWiring3D(unittest.TestCase):
+    def test_compile_single_source_grove_and_single_wires(self) -> None:
+        manifest = {
+            "title": "XIAO + Grove Test",
+            "mcu": {"id": "mcu", "name": "XIAO ESP32-S3"},
+            "right_modules": [{"id": "vision", "name": "Grove Vision AI V2"}],
+            "nets": [
+                {
+                    "from": "mcu.grove_i2c",
+                    "to": "vision.grove",
+                    "kind": "grove",
+                    "cable_type": "grove_4pin",
+                    "label": "I2C Grove",
+                },
+                {
+                    "from": "mcu.5v",
+                    "to": "vision.pwr",
+                    "kind": "5v",
+                    "cable_type": "single",
+                    "label": "5V Aux",
+                },
+            ],
+            "layout_3d": {
+                "cable_lift_mm": 16.0,
+                "modules": {
+                    "mcu": {
+                        "model": "xiao-esp32s3",
+                        "position_mm": [0, 0, 0],
+                        "rotation_deg": [0, 0, 0],
+                        "ports": {
+                            "grove_i2c": {"pos_mm": [10.0, 0.0, 4.0], "axis": "+x"},
+                            "5v": {"pos_mm": [10.0, 5.0, 4.0], "axis": "+z"},
+                        },
+                    },
+                    "vision": {
+                        "model": "grove-vision-ai-module-v2",
+                        "position_mm": [60, 0, 0],
+                        "rotation_deg": [0, 0, 180],
+                        "ports": {
+                            "grove": {"pos_mm": [15.0, 0.0, 5.0], "axis": "+x"},
+                            "pwr": {"pos_mm": [15.0, -5.0, 5.0], "axis": "+z"},
+                        },
+                    },
+                },
+            },
+        }
+        res = compile_wiring_3d(manifest)
+        self.assertEqual(res["summary"]["module_count"], 2)
+        # 4 conductors for grove_4pin + 1 conductor for single
+        self.assertEqual(res["summary"]["conductor_count"], 5)
+        self.assertGreater(res["summary"]["total_wire_length_mm"], 150.0)
+
+        grove_wires = [w for w in res["wires"] if w["cable_type"] == "grove_4pin"]
+        self.assertEqual(len(grove_wires), 4)
+        self.assertEqual([w["color"] for w in grove_wires], GROVE_4PIN_COLORS)
+
+        # Verify tubular triangle mesh generation
+        tris = _tube_tris_along_polyline(grove_wires[0]["points_mm"], radius_mm=0.58, sides=6)
+        self.assertEqual(len(tris), (len(grove_wires[0]["points_mm"]) - 1) * 6 * 2)
+
+    def test_auto_layout_without_layout_3d(self) -> None:
+        manifest = {
+            "title": "Auto Layout Fallback",
+            "mcu": {"id": "mcu", "name": "MCU"},
+            "left_modules": [{"id": "btn", "name": "Button"}],
+            "nets": [{"from": "mcu.d0", "to": "btn.sig", "kind": "gpio"}],
+        }
+        res = compile_wiring_3d(manifest)
+        self.assertEqual(res["summary"]["module_count"], 2)
+        self.assertEqual(res["summary"]["conductor_count"], 1)
+        self.assertGreater(res["wires"][0]["length_mm"], 20.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

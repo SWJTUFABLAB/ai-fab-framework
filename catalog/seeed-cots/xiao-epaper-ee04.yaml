@@ -35,3 +35,12 @@ electrical:
 kicad_footprint:
   name: "Stand-alone ePaper Driver Board (no custom carrier PCB required)"
   pitch_mm: 2.0
+
+model_3d:
+  id: "xiao-epaper-display-board-esp32-s3-ee04"
+  glb: "seeed/xiao-epaper-display-board-esp32-s3-ee04/xiao-epaper-display-board-esp32-s3-ee04.glb"
+  meta: "seeed/xiao-epaper-display-board-esp32-s3-ee04/xiao-epaper-display-board-esp32-s3-ee04.meta.json"
+  bbox_zup_mm: [43.84, 80.0, 9.02]
+  glb_size_kb: 1515.59
+  glb_tris: 78427
+  source: "Seeed Studio Official GrabCAD (normalized Z-Up -> glTF Y-Up)"

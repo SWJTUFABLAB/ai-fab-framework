@@ -1,0 +1,141 @@
+{
+  "id": "grove-vision-ai-module-v2",
+  "category": "grove",
+  "sku": "101021112",
+  "source_file": "Grove - Vision AI Module V2 .step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:36:12Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "grove-vision-ai-module-v2.glb"
+  },
+  "bbox_zup_mm": [
+    41.72,
+    20.0,
+    9.25
+  ],
+  "bbox_gltf_xyz_mm": [
+    41.72,
+    9.25,
+    20.0
+  ],
+  "glb_size_kb": 270.62,
+  "glb_tris": 13562,
+  "raw_tris": 26594,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 8,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#A4A392",
+      "rgba": [
+        164,
+        163,
+        146,
+        255
+      ],
+      "tris": 5074
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#040404",
+      "rgba": [
+        4,
+        4,
+        4,
+        255
+      ],
+      "tris": 1983
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#FFFFFF",
+      "rgba": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "tris": 1479
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#032369",
+      "rgba": [
+        3,
+        35,
+        105,
+        255
+      ],
+      "tris": 1668
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#E9E9EB",
+      "rgba": [
+        233,
+        233,
+        235,
+        255
+      ],
+      "tris": 1546
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#FFFF00",
+      "rgba": [
+        255,
+        255,
+        0,
+        255
+      ],
+      "tris": 662
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#1E0F0A",
+      "rgba": [
+        30,
+        15,
+        10,
+        255
+      ],
+      "tris": 470
+    },
+    {
+      "name": "Mat_7",
+      "hex": "#B58035",
+      "rgba": [
+        181,
+        128,
+        53,
+        255
+      ],
+      "tris": 680
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "rx=-90",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "WARN",
+    "warnings": [
+      "GLB size 270.62 KB exceeds 250 KB soft budget",
+      "Triangle count 13562 exceeds 12000 soft budget"
+    ]
+  }
+}

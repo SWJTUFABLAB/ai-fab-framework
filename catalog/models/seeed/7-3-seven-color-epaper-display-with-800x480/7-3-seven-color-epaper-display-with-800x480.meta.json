@@ -1,0 +1,94 @@
+{
+  "id": "7-3-seven-color-epaper-display-with-800x480",
+  "category": "display",
+  "sku": "308030053",
+  "source_file": "7.3 in Seven-Color ePaper Display_.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:34:47Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "7-3-seven-color-epaper-display-with-800x480.glb"
+  },
+  "bbox_zup_mm": [
+    170.4,
+    135.32,
+    1.19
+  ],
+  "bbox_gltf_xyz_mm": [
+    170.4,
+    1.19,
+    135.32
+  ],
+  "glb_size_kb": 148.48,
+  "glb_tris": 7312,
+  "raw_tris": 7312,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 4,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#E2E2E2",
+      "rgba": [
+        226,
+        226,
+        226,
+        255
+      ],
+      "tris": 5845
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#0D0D0D",
+      "rgba": [
+        13,
+        13,
+        13,
+        255
+      ],
+      "tris": 1297
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#C0C8C0",
+      "rgba": [
+        192,
+        200,
+        192,
+        255
+      ],
+      "tris": 148
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#6F240A",
+      "rgba": [
+        111,
+        36,
+        10,
+        255
+      ],
+      "tris": 22
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

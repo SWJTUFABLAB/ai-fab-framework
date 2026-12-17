@@ -1,0 +1,116 @@
+{
+  "id": "1-channel-relay-xiao",
+  "category": "shield",
+  "sku": "114993555",
+  "source_file": "1-Channel Relay for Seeed Studio XIAO v1.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:34:37Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "1-channel-relay-xiao.glb"
+  },
+  "bbox_zup_mm": [
+    25.0,
+    42.0,
+    17.01
+  ],
+  "bbox_gltf_xyz_mm": [
+    25.0,
+    17.01,
+    42.0
+  ],
+  "glb_size_kb": 140.02,
+  "glb_tris": 7348,
+  "raw_tris": 7352,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 6,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#090909",
+      "rgba": [
+        9,
+        9,
+        9,
+        255
+      ],
+      "tris": 2824
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#E7C863",
+      "rgba": [
+        231,
+        200,
+        99,
+        255
+      ],
+      "tris": 1344
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#C8C8C8",
+      "rgba": [
+        200,
+        200,
+        200,
+        255
+      ],
+      "tris": 1328
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#00FF08",
+      "rgba": [
+        0,
+        255,
+        8,
+        255
+      ],
+      "tris": 1124
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#121212",
+      "rgba": [
+        18,
+        18,
+        18,
+        255
+      ],
+      "tris": 448
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#C8D4D8",
+      "rgba": [
+        200,
+        212,
+        216,
+        255
+      ],
+      "tris": 280
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

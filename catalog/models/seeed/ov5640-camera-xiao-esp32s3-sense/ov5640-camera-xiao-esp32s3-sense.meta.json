@@ -1,0 +1,83 @@
+{
+  "id": "ov5640-camera-xiao-esp32s3-sense",
+  "category": "shield",
+  "sku": "114993115",
+  "source_file": "OV5640 Camera for XIAO ESP32S3 Sense.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:37:52Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "ov5640-camera-xiao-esp32s3-sense.glb"
+  },
+  "bbox_zup_mm": [
+    28.37,
+    69.6,
+    7.08
+  ],
+  "bbox_gltf_xyz_mm": [
+    28.37,
+    7.08,
+    69.6
+  ],
+  "glb_size_kb": 41.18,
+  "glb_tris": 2186,
+  "raw_tris": 2186,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 3,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#0D0D0D",
+      "rgba": [
+        13,
+        13,
+        13,
+        255
+      ],
+      "tris": 1972
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#CE2A01",
+      "rgba": [
+        206,
+        42,
+        1,
+        255
+      ],
+      "tris": 158
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#FFFF86",
+      "rgba": [
+        255,
+        255,
+        134,
+        255
+      ],
+      "tris": 56
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "rx=-90",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

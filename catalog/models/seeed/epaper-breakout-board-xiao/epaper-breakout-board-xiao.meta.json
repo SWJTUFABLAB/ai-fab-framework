@@ -1,0 +1,140 @@
+{
+  "id": "epaper-breakout-board-xiao",
+  "category": "shield",
+  "sku": "105990172",
+  "source_file": "ePaper Breakout Board for Seeed Studio XIAO.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:35:56Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "epaper-breakout-board-xiao.glb"
+  },
+  "bbox_zup_mm": [
+    41.27,
+    22.23,
+    6.03
+  ],
+  "bbox_gltf_xyz_mm": [
+    41.27,
+    6.03,
+    22.23
+  ],
+  "glb_size_kb": 226.23,
+  "glb_tris": 12394,
+  "raw_tris": 17908,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 8,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#FFAD00",
+      "rgba": [
+        255,
+        173,
+        0,
+        255
+      ],
+      "tris": 7396
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#D6D6D6",
+      "rgba": [
+        214,
+        214,
+        214,
+        255
+      ],
+      "tris": 3316
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#050505",
+      "rgba": [
+        5,
+        5,
+        5,
+        255
+      ],
+      "tris": 730
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#121212",
+      "rgba": [
+        18,
+        18,
+        18,
+        255
+      ],
+      "tris": 448
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#FF9F37",
+      "rgba": [
+        255,
+        159,
+        55,
+        255
+      ],
+      "tris": 340
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#331E11",
+      "rgba": [
+        51,
+        30,
+        17,
+        255
+      ],
+      "tris": 94
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#373737",
+      "rgba": [
+        55,
+        55,
+        55,
+        255
+      ],
+      "tris": 46
+    },
+    {
+      "name": "Mat_7",
+      "hex": "#392D1D",
+      "rgba": [
+        57,
+        45,
+        29,
+        255
+      ],
+      "tris": 24
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "WARN",
+    "warnings": [
+      "Triangle count 12394 exceeds 12000 soft budget"
+    ]
+  }
+}

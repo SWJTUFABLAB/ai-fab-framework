@@ -91,7 +91,7 @@
   ],
   "context_volumes": [
     {"name": "2 层圆形主控 PCB（圆柱参考板卡）", "shape": "cylinder", "center": [0, 0, 12], "diameter_mm": 60, "height_mm": 1.6, "color": "#059669", "alpha": 0.55},
-    {"name": "XIAO ESP32-S3 核心板", "center": [-12, 0, 16], "size": [21, 17.5, 5.2], "color": "#1E293B", "alpha": 0.72},
+    {"name": "XIAO ESP32-S3 实模", "shape": "cots_model", "model": "xiao-esp32s3", "position": [-12, 0, 14], "rotation_deg": [0, 0, 0], "category": "electronics", "note": "自动从 catalog/models/manifest.json 解析多材质 GLB，也可直接传 glb 路径"},
     {"name": "M2.5 紧固螺柱 #1", "shape": "cylinder", "center": [24, 0, 9], "diameter_mm": 4.5, "height_mm": 10, "color": "#94A3B8", "alpha": 0.75}
   ],
   "assembly_json": "../design/assembly.json",
@@ -118,6 +118,7 @@
     ]
   },
   "wiring_svg": "../schematic/wiring.svg",
+  "wiring_manifest": "../schematic/wiring-manifest.json",
   "section_svg": "../design/section-yz.svg",
   "section_svgs": [
     {"label": "Y-Z 纵剖面 (X=0)", "svg": "../design/section-yz.svg"},
@@ -165,7 +166,7 @@
 | **`01`** | 外观与工业设计定型（概念方案 + 正交三视图） | `concept_options`、`ortho_image`、`concept_svg` | 任一存在即显示；三视图标定卡紧接概念方案下方展开 |
 | **`02`** | 3D 机械结构装配与 1:1 工程剖面 | `parts`、`context_volumes`、`assembly_steps`、`section_svg` / `section_svgs` | Stage 3 前显示占位；WebGL v2.0 支持量化索引网格、实时 3D 剖切、3D 测距、正交/透视、6 面视图、Gizmo 与全屏；`section_svgs`（兼容单图 `section_svg`）支持交互缩放/平移、坐标读数与 2D 卡尺测距 |
 | **`03`** | 电路原理图与双面覆铜 PCB 蓝图（或 COTS 板卡接口参考） | `pcb.mode`、`pcb.schematic_svg`、`pcb.fcu_svg`、`pcb.bcu_svg`、`pcb.boards` | 默认 `mode: "kicad"` 渲染板内原理图与 F.Cu/B.Cu 蓝图；若项目仅用 COTS 现成板卡（无自制 PCB），设 `pcb.mode: "cots_reference"` 自动切换章节标题、Tab 与交付标签，无需事后 patch |
-| **`04`** | 电子工程标准接线图（板外线束与接插件） | `wiring_svg` | 仅当存在板外线束图时显示，与板内原理图、工程剖面彻底解耦 |
+| **`04`** | 电子工程标准接线图（板外线束与接插件） | `wiring_svg`、`wiring_manifest`（或 `wiring_3d`） | 支持 2D 工程接线图与 3D 物理接线图（零 CDN WebGL 1.0 真实 COTS 模块 + 3D 线束）同源切换 |
 | **`05`** | 引脚映射表与 1:1 物料清单（BOM） | `pins`、`bom_csv` | 始终保留 |
 | **`06`** | G1–G5 现场制造验收单与分类交付清单 | `checklist`、`downloads`（支持可选 `group` / `role`） | 按路径去重并自动分为 6 大工艺组（3D 打印 STL / Gerber / KiCad 源码 / 固件 / BOM 与参考模型 / 文档子页），附相对路径、用途与文件大小 |
 

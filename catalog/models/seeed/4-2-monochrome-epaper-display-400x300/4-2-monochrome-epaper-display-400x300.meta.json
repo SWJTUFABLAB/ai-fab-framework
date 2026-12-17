@@ -1,0 +1,138 @@
+{
+  "id": "4-2-monochrome-epaper-display-400x300",
+  "category": "display",
+  "sku": "104990857",
+  "source_file": "4.2 E-Ink E-Paper_.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:34:44Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "4-2-monochrome-epaper-display-400x300.glb"
+  },
+  "bbox_zup_mm": [
+    91.0,
+    77.85,
+    3.17
+  ],
+  "bbox_gltf_xyz_mm": [
+    91.0,
+    3.17,
+    77.85
+  ],
+  "glb_size_kb": 148.64,
+  "glb_tris": 6244,
+  "raw_tris": 6304,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 8,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#C4DCE9",
+      "rgba": [
+        196,
+        220,
+        233,
+        255
+      ],
+      "tris": 3024
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#E2E2E2",
+      "rgba": [
+        226,
+        226,
+        226,
+        255
+      ],
+      "tris": 1555
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#050404",
+      "rgba": [
+        5,
+        4,
+        4,
+        255
+      ],
+      "tris": 1233
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#6F240A",
+      "rgba": [
+        111,
+        36,
+        10,
+        255
+      ],
+      "tris": 196
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#C0C8C0",
+      "rgba": [
+        192,
+        200,
+        192,
+        255
+      ],
+      "tris": 178
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#FFFFFF",
+      "rgba": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "tris": 36
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#2C170A",
+      "rgba": [
+        44,
+        23,
+        10,
+        255
+      ],
+      "tris": 20
+    },
+    {
+      "name": "Mat_7",
+      "hex": "#727272",
+      "rgba": [
+        114,
+        114,
+        114,
+        255
+      ],
+      "tris": 2
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "id": "xiao-esp32s3-sense",
+  "category": "xiao",
+  "sku": "113991115",
+  "source_file": "Seeed Studio XIAO-ESP32-S3-Sense.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:38:23Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "xiao-esp32s3-sense.glb"
+  },
+  "bbox_zup_mm": [
+    24.36,
+    17.78,
+    13.96
+  ],
+  "bbox_gltf_xyz_mm": [
+    24.36,
+    13.96,
+    17.78
+  ],
+  "glb_size_kb": 288.24,
+  "glb_tris": 15058,
+  "raw_tris": 20285,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 8,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#020202",
+      "rgba": [
+        2,
+        2,
+        2,
+        255
+      ],
+      "tris": 4294
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#EBEBE5",
+      "rgba": [
+        235,
+        235,
+        229,
+        255
+      ],
+      "tris": 3549
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#8D8D8D",
+      "rgba": [
+        141,
+        141,
+        141,
+        255
+      ],
+      "tris": 2300
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#E7C863",
+      "rgba": [
+        231,
+        200,
+        99,
+        255
+      ],
+      "tris": 1723
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#0D0D0D",
+      "rgba": [
+        13,
+        13,
+        13,
+        255
+      ],
+      "tris": 1305
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#ADA186",
+      "rgba": [
+        173,
+        161,
+        134,
+        255
+      ],
+      "tris": 1109
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#392D1D",
+      "rgba": [
+        57,
+        45,
+        29,
+        255
+      ],
+      "tris": 578
+    },
+    {
+      "name": "Mat_7",
+      "hex": "#5A5A5A",
+      "rgba": [
+        90,
+        90,
+        90,
+        255
+      ],
+      "tris": 200
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "WARN",
+    "warnings": [
+      "GLB size 288.24 KB exceeds 250 KB soft budget",
+      "Triangle count 15058 exceeds 12000 soft budget"
+    ]
+  }
+}

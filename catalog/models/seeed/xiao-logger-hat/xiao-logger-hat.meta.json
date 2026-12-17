@@ -1,0 +1,138 @@
+{
+  "id": "xiao-logger-hat",
+  "category": "shield",
+  "sku": "114993446",
+  "source_file": "XIAO Logger HAT.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:41:17Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "xiao-logger-hat.glb"
+  },
+  "bbox_zup_mm": [
+    17.78,
+    20.95,
+    2.99
+  ],
+  "bbox_gltf_xyz_mm": [
+    17.78,
+    2.99,
+    20.95
+  ],
+  "glb_size_kb": 105.01,
+  "glb_tris": 4950,
+  "raw_tris": 8282,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 8,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#A6A8AA",
+      "rgba": [
+        166,
+        168,
+        170,
+        255
+      ],
+      "tris": 1168
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#E7C863",
+      "rgba": [
+        231,
+        200,
+        99,
+        255
+      ],
+      "tris": 1330
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#0D0D0D",
+      "rgba": [
+        13,
+        13,
+        13,
+        255
+      ],
+      "tris": 761
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#97A3DA",
+      "rgba": [
+        151,
+        163,
+        218,
+        255
+      ],
+      "tris": 764
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#392D1D",
+      "rgba": [
+        57,
+        45,
+        29,
+        255
+      ],
+      "tris": 204
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#331E11",
+      "rgba": [
+        51,
+        30,
+        17,
+        255
+      ],
+      "tris": 240
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#FFFFFF",
+      "rgba": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "tris": 147
+    },
+    {
+      "name": "Mat_7",
+      "hex": "#020202",
+      "rgba": [
+        2,
+        2,
+        2,
+        255
+      ],
+      "tris": 336
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "rx=-90",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

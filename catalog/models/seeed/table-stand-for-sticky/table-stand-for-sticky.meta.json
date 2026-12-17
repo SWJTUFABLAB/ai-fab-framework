@@ -1,0 +1,61 @@
+{
+  "id": "table-stand-for-sticky",
+  "category": "kit",
+  "sku": "",
+  "source_file": "sticky stand .step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:39:48Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "table-stand-for-sticky.glb"
+  },
+  "bbox_zup_mm": [
+    65.37,
+    39.49,
+    33.29
+  ],
+  "bbox_gltf_xyz_mm": [
+    65.37,
+    33.29,
+    39.49
+  ],
+  "glb_size_kb": 36.07,
+  "glb_tris": 1996,
+  "raw_tris": 1998,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 1,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#EBEBE5",
+      "rgba": [
+        235,
+        235,
+        229,
+        255
+      ],
+      "tris": 1996
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

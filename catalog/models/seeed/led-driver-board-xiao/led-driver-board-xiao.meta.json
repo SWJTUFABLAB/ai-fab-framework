@@ -1,0 +1,138 @@
+{
+  "id": "led-driver-board-xiao",
+  "category": "shield",
+  "sku": "105100021",
+  "source_file": "LED Driver Board for Seeed Studio XIAO v1.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:36:22Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "led-driver-board-xiao.glb"
+  },
+  "bbox_zup_mm": [
+    63.09,
+    29.44,
+    13.17
+  ],
+  "bbox_gltf_xyz_mm": [
+    63.09,
+    13.17,
+    29.44
+  ],
+  "glb_size_kb": 157.25,
+  "glb_tris": 7882,
+  "raw_tris": 9685,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 8,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#29FF6C",
+      "rgba": [
+        41,
+        255,
+        108,
+        255
+      ],
+      "tris": 2001
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#FF0000",
+      "rgba": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "tris": 855
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#0B0B0B",
+      "rgba": [
+        11,
+        11,
+        11,
+        255
+      ],
+      "tris": 1135
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#C8D4D8",
+      "rgba": [
+        200,
+        212,
+        216,
+        255
+      ],
+      "tris": 928
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#97A3DA",
+      "rgba": [
+        151,
+        163,
+        218,
+        255
+      ],
+      "tris": 780
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#121212",
+      "rgba": [
+        18,
+        18,
+        18,
+        255
+      ],
+      "tris": 787
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#FFFFFF",
+      "rgba": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "tris": 688
+    },
+    {
+      "name": "Mat_7",
+      "hex": "#C8C8C8",
+      "rgba": [
+        200,
+        200,
+        200,
+        255
+      ],
+      "tris": 708
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

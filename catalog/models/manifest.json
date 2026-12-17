@@ -1,0 +1,1093 @@
+{
+  "schema_version": "1.0",
+  "generated_by": "tools/fab_models/batch_convert.py",
+  "coordinate_system": "glb: glTF 2.0 Y-Up bottom-center mm; ai-df Z-Up via (x, -z, y)",
+  "summary": {
+    "total": 60,
+    "pass": 51,
+    "warn": 9,
+    "fail": 0
+  },
+  "models": [
+    {
+      "id": "1-02-flexible-monochrome-eink-epaper-display-with-128x80-px",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "308030041",
+      "glb": "seeed/1-02-flexible-monochrome-eink-epaper-display-with-128x80-px/1-02-flexible-monochrome-eink-epaper-display-with-128x80-px.glb",
+      "meta": "seeed/1-02-flexible-monochrome-eink-epaper-display-with-128x80-px/1-02-flexible-monochrome-eink-epaper-display-with-128x80-px.meta.json",
+      "bbox_zup_mm": [
+        43.76,
+        18.62,
+        0.31
+      ],
+      "glb_size_kb": 79.34,
+      "glb_tris": 3268,
+      "materials": 4,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "1-54-flexible-monochrome-eink-epaper-display-with-152x152-px",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "308030043",
+      "glb": "seeed/1-54-flexible-monochrome-eink-epaper-display-with-152x152-px/1-54-flexible-monochrome-eink-epaper-display-with-152x152-px.glb",
+      "meta": "seeed/1-54-flexible-monochrome-eink-epaper-display-with-152x152-px/1-54-flexible-monochrome-eink-epaper-display-with-152x152-px.meta.json",
+      "bbox_zup_mm": [
+        31.78,
+        52.16,
+        0.18
+      ],
+      "glb_size_kb": 91.73,
+      "glb_tris": 3992,
+      "materials": 5,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "1-54-monochrome-eink-epaper-display-with-200x200-px",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "308030042",
+      "glb": "seeed/1-54-monochrome-eink-epaper-display-with-200x200-px/1-54-monochrome-eink-epaper-display-with-200x200-px.glb",
+      "meta": "seeed/1-54-monochrome-eink-epaper-display-with-200x200-px/1-54-monochrome-eink-epaper-display-with-200x200-px.meta.json",
+      "bbox_zup_mm": [
+        52.88,
+        31.8,
+        1.0
+      ],
+      "glb_size_kb": 120.95,
+      "glb_tris": 5732,
+      "materials": 6,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "1-channel-relay-xiao",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "114993555",
+      "glb": "seeed/1-channel-relay-xiao/1-channel-relay-xiao.glb",
+      "meta": "seeed/1-channel-relay-xiao/1-channel-relay-xiao.meta.json",
+      "bbox_zup_mm": [
+        25.0,
+        42.0,
+        17.01
+      ],
+      "glb_size_kb": 140.02,
+      "glb_tris": 7348,
+      "materials": 6,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "2-13-flexible-monochrome-eink-epaper-display-with-212x104-px",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "104990847",
+      "glb": "seeed/2-13-flexible-monochrome-eink-epaper-display-with-212x104-px/2-13-flexible-monochrome-eink-epaper-display-with-212x104-px.glb",
+      "meta": "seeed/2-13-flexible-monochrome-eink-epaper-display-with-212x104-px/2-13-flexible-monochrome-eink-epaper-display-with-212x104-px.meta.json",
+      "bbox_zup_mm": [
+        73.28,
+        29.33,
+        0.4
+      ],
+      "glb_size_kb": 124.83,
+      "glb_tris": 5844,
+      "materials": 4,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "2-13-monochrome-eink-epaper-display-with-122x250-px",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "104990845",
+      "glb": "seeed/2-13-monochrome-eink-epaper-display-with-122x250-px/2-13-monochrome-eink-epaper-display-with-122x250-px.glb",
+      "meta": "seeed/2-13-monochrome-eink-epaper-display-with-122x250-px/2-13-monochrome-eink-epaper-display-with-122x250-px.meta.json",
+      "bbox_zup_mm": [
+        73.41,
+        29.33,
+        1.1
+      ],
+      "glb_size_kb": 125.42,
+      "glb_tris": 5254,
+      "materials": 4,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "2-13-quadruple-color-eink-epaper-display-with-122x250-px",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "104990846",
+      "glb": "seeed/2-13-quadruple-color-eink-epaper-display-with-122x250-px/2-13-quadruple-color-eink-epaper-display-with-122x250-px.glb",
+      "meta": "seeed/2-13-quadruple-color-eink-epaper-display-with-122x250-px/2-13-quadruple-color-eink-epaper-display-with-122x250-px.meta.json",
+      "bbox_zup_mm": [
+        73.41,
+        29.33,
+        1.1
+      ],
+      "glb_size_kb": 126.15,
+      "glb_tris": 5964,
+      "materials": 4,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "2-9-flexible-monochrome-eink-epaper-display-with-296x128-px",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "104990852",
+      "glb": "seeed/2-9-flexible-monochrome-eink-epaper-display-with-296x128-px/2-9-flexible-monochrome-eink-epaper-display-with-296x128-px.glb",
+      "meta": "seeed/2-9-flexible-monochrome-eink-epaper-display-with-296x128-px/2-9-flexible-monochrome-eink-epaper-display-with-296x128-px.meta.json",
+      "bbox_zup_mm": [
+        93.17,
+        36.7,
+        0.19
+      ],
+      "glb_size_kb": 134.13,
+      "glb_tris": 6306,
+      "materials": 5,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "2-9-monochrome-epaper-display-296x128-px",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "308030048",
+      "glb": "seeed/2-9-monochrome-epaper-display-296x128-px/2-9-monochrome-epaper-display-296x128-px.glb",
+      "meta": "seeed/2-9-monochrome-epaper-display-296x128-px/2-9-monochrome-epaper-display-296x128-px.meta.json",
+      "bbox_zup_mm": [
+        93.14,
+        36.75,
+        1.27
+      ],
+      "glb_size_kb": 99.2,
+      "glb_tris": 3808,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "2-9-quadruple-color-epaper-display-128x296px",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "308030049",
+      "glb": "seeed/2-9-quadruple-color-epaper-display-128x296px/2-9-quadruple-color-epaper-display-128x296px.glb",
+      "meta": "seeed/2-9-quadruple-color-epaper-display-128x296px/2-9-quadruple-color-epaper-display-128x296px.meta.json",
+      "bbox_zup_mm": [
+        93.14,
+        36.75,
+        1.27
+      ],
+      "glb_size_kb": 131.25,
+      "glb_tris": 5842,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "24ghz-mmwave-human-static-presence-sensor-xiao",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "",
+      "glb": "seeed/24ghz-mmwave-human-static-presence-sensor-xiao/24ghz-mmwave-human-static-presence-sensor-xiao.glb",
+      "meta": "seeed/24ghz-mmwave-human-static-presence-sensor-xiao/24ghz-mmwave-human-static-presence-sensor-xiao.meta.json",
+      "bbox_zup_mm": [
+        20.95,
+        17.78,
+        1.91
+      ],
+      "glb_size_kb": 81.32,
+      "glb_tris": 3866,
+      "materials": 4,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "4-2-monochrome-epaper-display-400x300",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "104990857",
+      "glb": "seeed/4-2-monochrome-epaper-display-400x300/4-2-monochrome-epaper-display-400x300.glb",
+      "meta": "seeed/4-2-monochrome-epaper-display-400x300/4-2-monochrome-epaper-display-400x300.meta.json",
+      "bbox_zup_mm": [
+        91.0,
+        77.85,
+        3.17
+      ],
+      "glb_size_kb": 148.64,
+      "glb_tris": 6244,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "4-26-monochrome-epaper-display-with-800x480-pixels",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "114993631",
+      "glb": "seeed/4-26-monochrome-epaper-display-with-800x480-pixels/4-26-monochrome-epaper-display-with-800x480-pixels.glb",
+      "meta": "seeed/4-26-monochrome-epaper-display-with-800x480-pixels/4-26-monochrome-epaper-display-with-800x480-pixels.meta.json",
+      "bbox_zup_mm": [
+        62.37,
+        144.48,
+        0.9
+      ],
+      "glb_size_kb": 130.19,
+      "glb_tris": 6074,
+      "materials": 6,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "5-83-monochrome-eink-epaper-display-with-648x480-px",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "308030051",
+      "glb": "seeed/5-83-monochrome-eink-epaper-display-with-648x480-px/5-83-monochrome-eink-epaper-display-with-648x480-px.glb",
+      "meta": "seeed/5-83-monochrome-eink-epaper-display-with-648x480-px/5-83-monochrome-eink-epaper-display-with-648x480-px.meta.json",
+      "bbox_zup_mm": [
+        125.49,
+        123.83,
+        1.21
+      ],
+      "glb_size_kb": 125.95,
+      "glb_tris": 6306,
+      "materials": 5,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "6x10-rgb-ws2812-matrix-xiao",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "",
+      "glb": "seeed/6x10-rgb-ws2812-matrix-xiao/6x10-rgb-ws2812-matrix-xiao.glb",
+      "meta": "seeed/6x10-rgb-ws2812-matrix-xiao/6x10-rgb-ws2812-matrix-xiao.meta.json",
+      "bbox_zup_mm": [
+        20.96,
+        17.78,
+        1.48
+      ],
+      "glb_size_kb": 78.24,
+      "glb_tris": 3724,
+      "materials": 4,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "7-3-seven-color-epaper-display-with-800x480",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "308030053",
+      "glb": "seeed/7-3-seven-color-epaper-display-with-800x480/7-3-seven-color-epaper-display-with-800x480.glb",
+      "meta": "seeed/7-3-seven-color-epaper-display-with-800x480/7-3-seven-color-epaper-display-with-800x480.meta.json",
+      "bbox_zup_mm": [
+        170.4,
+        135.32,
+        1.19
+      ],
+      "glb_size_kb": 148.48,
+      "glb_tris": 7312,
+      "materials": 4,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "7-5-monochrome-eink-epaper-display-with-800x480-px",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "308030054",
+      "glb": "seeed/7-5-monochrome-eink-epaper-display-with-800x480-px/7-5-monochrome-eink-epaper-display-with-800x480-px.glb",
+      "meta": "seeed/7-5-monochrome-eink-epaper-display-with-800x480-px/7-5-monochrome-eink-epaper-display-with-800x480-px.meta.json",
+      "bbox_zup_mm": [
+        135.47,
+        170.4,
+        1.19
+      ],
+      "glb_size_kb": 92.14,
+      "glb_tris": 3358,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "bus-servo-driver-board-xiao",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "105990190",
+      "glb": "seeed/bus-servo-driver-board-xiao/bus-servo-driver-board-xiao.glb",
+      "meta": "seeed/bus-servo-driver-board-xiao/bus-servo-driver-board-xiao.meta.json",
+      "bbox_zup_mm": [
+        25.48,
+        43.68,
+        12.1
+      ],
+      "glb_size_kb": 142.15,
+      "glb_tris": 7436,
+      "materials": 7,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "can-bus-breakout-board-xiao",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "",
+      "glb": "seeed/can-bus-breakout-board-xiao/can-bus-breakout-board-xiao.glb",
+      "meta": "seeed/can-bus-breakout-board-xiao/can-bus-breakout-board-xiao.meta.json",
+      "bbox_zup_mm": [
+        28.12,
+        18.0,
+        11.9
+      ],
+      "glb_size_kb": 100.8,
+      "glb_tris": 5164,
+      "materials": 7,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "cob-led-driver-board-xiao",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "100079172",
+      "glb": "seeed/cob-led-driver-board-xiao/cob-led-driver-board-xiao.glb",
+      "meta": "seeed/cob-led-driver-board-xiao/cob-led-driver-board-xiao.meta.json",
+      "bbox_zup_mm": [
+        28.77,
+        41.98,
+        12.1
+      ],
+      "glb_size_kb": 385.36,
+      "glb_tris": 19576,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "WARN"
+    },
+    {
+      "id": "epaper-breakout-board-xiao",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "105990172",
+      "glb": "seeed/epaper-breakout-board-xiao/epaper-breakout-board-xiao.glb",
+      "meta": "seeed/epaper-breakout-board-xiao/epaper-breakout-board-xiao.meta.json",
+      "bbox_zup_mm": [
+        41.27,
+        22.23,
+        6.03
+      ],
+      "glb_size_kb": 226.23,
+      "glb_tris": 12394,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "WARN"
+    },
+    {
+      "id": "epaper-driver-board-xiao",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "114993558",
+      "glb": "seeed/epaper-driver-board-xiao/epaper-driver-board-xiao.glb",
+      "meta": "seeed/epaper-driver-board-xiao/epaper-driver-board-xiao.meta.json",
+      "bbox_zup_mm": [
+        25.79,
+        42.0,
+        7.91
+      ],
+      "glb_size_kb": 246.39,
+      "glb_tris": 13556,
+      "materials": 7,
+      "ports": [],
+      "compliance_status": "WARN"
+    },
+    {
+      "id": "expansion-board-xiao",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "",
+      "glb": "seeed/expansion-board-xiao/expansion-board-xiao.glb",
+      "meta": "seeed/expansion-board-xiao/expansion-board-xiao.meta.json",
+      "bbox_zup_mm": [
+        58.0,
+        44.82,
+        14.26
+      ],
+      "glb_size_kb": 186.69,
+      "glb_tris": 10124,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "grove-shield-xiao",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "",
+      "glb": "seeed/grove-shield-xiao/grove-shield-xiao.glb",
+      "meta": "seeed/grove-shield-xiao/grove-shield-xiao.meta.json",
+      "bbox_zup_mm": [
+        60.42,
+        24.93,
+        11.17
+      ],
+      "glb_size_kb": 140.56,
+      "glb_tris": 7296,
+      "materials": 6,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "grove-vision-ai-module-v2",
+      "vendor": "seeed",
+      "category": "grove",
+      "sku": "101021112",
+      "glb": "seeed/grove-vision-ai-module-v2/grove-vision-ai-module-v2.glb",
+      "meta": "seeed/grove-vision-ai-module-v2/grove-vision-ai-module-v2.meta.json",
+      "bbox_zup_mm": [
+        41.72,
+        20.0,
+        9.25
+      ],
+      "glb_size_kb": 270.62,
+      "glb_tris": 13562,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "WARN"
+    },
+    {
+      "id": "l76k-gnss-module-xiao",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "",
+      "glb": "seeed/l76k-gnss-module-xiao/l76k-gnss-module-xiao.glb",
+      "meta": "seeed/l76k-gnss-module-xiao/l76k-gnss-module-xiao.meta.json",
+      "bbox_zup_mm": [
+        37.29,
+        48.74,
+        8.32
+      ],
+      "glb_size_kb": 185.96,
+      "glb_tris": 9613,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "led-driver-board-xiao",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "105100021",
+      "glb": "seeed/led-driver-board-xiao/led-driver-board-xiao.glb",
+      "meta": "seeed/led-driver-board-xiao/led-driver-board-xiao.meta.json",
+      "bbox_zup_mm": [
+        63.09,
+        29.44,
+        13.17
+      ],
+      "glb_size_kb": 157.25,
+      "glb_tris": 7882,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "opendisplay-4-2-6-in-mono-kit-xiao-en05-epaper-board-4-2-6-in-epaper-display",
+      "vendor": "seeed",
+      "category": "kit",
+      "sku": "",
+      "glb": "seeed/opendisplay-4-2-6-in-mono-kit-xiao-en05-epaper-board-4-2-6-in-epaper-display/opendisplay-4-2-6-in-mono-kit-xiao-en05-epaper-board-4-2-6-in-epaper-display.glb",
+      "meta": "seeed/opendisplay-4-2-6-in-mono-kit-xiao-en05-epaper-board-4-2-6-in-epaper-display/opendisplay-4-2-6-in-mono-kit-xiao-en05-epaper-board-4-2-6-in-epaper-display.meta.json",
+      "bbox_zup_mm": [
+        119.08,
+        85.14,
+        47.41
+      ],
+      "glb_size_kb": 804.6,
+      "glb_tris": 41293,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "WARN"
+    },
+    {
+      "id": "opendisplay-7-3-color-kit-casing-xiao-en04-epaper-board-7-3-full-color-epaper-display",
+      "vendor": "seeed",
+      "category": "kit",
+      "sku": "",
+      "glb": "seeed/opendisplay-7-3-color-kit-casing-xiao-en04-epaper-board-7-3-full-color-epaper-display/opendisplay-7-3-color-kit-casing-xiao-en04-epaper-board-7-3-full-color-epaper-display.glb",
+      "meta": "seeed/opendisplay-7-3-color-kit-casing-xiao-en04-epaper-board-7-3-full-color-epaper-display/opendisplay-7-3-color-kit-casing-xiao-en04-epaper-board-7-3-full-color-epaper-display.meta.json",
+      "bbox_zup_mm": [
+        177.6,
+        116.92,
+        49.83
+      ],
+      "glb_size_kb": 1758.99,
+      "glb_tris": 91368,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "WARN"
+    },
+    {
+      "id": "ov5640-camera-xiao-esp32s3-sense",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "114993115",
+      "glb": "seeed/ov5640-camera-xiao-esp32s3-sense/ov5640-camera-xiao-esp32s3-sense.glb",
+      "meta": "seeed/ov5640-camera-xiao-esp32s3-sense/ov5640-camera-xiao-esp32s3-sense.meta.json",
+      "bbox_zup_mm": [
+        28.37,
+        69.6,
+        7.08
+      ],
+      "glb_size_kb": 41.18,
+      "glb_tris": 2186,
+      "materials": 3,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "rs485-breakout-board-xiao",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "113991354",
+      "glb": "seeed/rs485-breakout-board-xiao/rs485-breakout-board-xiao.glb",
+      "meta": "seeed/rs485-breakout-board-xiao/rs485-breakout-board-xiao.meta.json",
+      "bbox_zup_mm": [
+        25.02,
+        42.0,
+        12.13
+      ],
+      "glb_size_kb": 115.56,
+      "glb_tris": 5958,
+      "materials": 7,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "table-stand-for-sticky",
+      "vendor": "seeed",
+      "category": "kit",
+      "sku": "",
+      "glb": "seeed/table-stand-for-sticky/table-stand-for-sticky.glb",
+      "meta": "seeed/table-stand-for-sticky/table-stand-for-sticky.meta.json",
+      "bbox_zup_mm": [
+        65.37,
+        39.49,
+        33.29
+      ],
+      "glb_size_kb": 36.07,
+      "glb_tris": 1996,
+      "materials": 1,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "wi-fi-halow-module-xiao",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "109100041",
+      "glb": "seeed/wi-fi-halow-module-xiao/wi-fi-halow-module-xiao.glb",
+      "meta": "seeed/wi-fi-halow-module-xiao/wi-fi-halow-module-xiao.meta.json",
+      "bbox_zup_mm": [
+        25.0,
+        42.0,
+        7.64
+      ],
+      "glb_size_kb": 124.91,
+      "glb_tris": 6386,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "wio-e5-wireless-module",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "",
+      "glb": "seeed/wio-e5-wireless-module/wio-e5-wireless-module.glb",
+      "meta": "seeed/wio-e5-wireless-module/wio-e5-wireless-module.meta.json",
+      "bbox_zup_mm": [
+        12.0,
+        12.0,
+        2.51
+      ],
+      "glb_size_kb": 133.35,
+      "glb_tris": 7542,
+      "materials": 1,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "wio-sx1262-wireless-module",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "114993390",
+      "glb": "seeed/wio-sx1262-wireless-module/wio-sx1262-wireless-module.glb",
+      "meta": "seeed/wio-sx1262-wireless-module/wio-sx1262-wireless-module.meta.json",
+      "bbox_zup_mm": [
+        11.0,
+        11.6,
+        2.97
+      ],
+      "glb_size_kb": 93.01,
+      "glb_tris": 4456,
+      "materials": 7,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "wio-sx1262-wireless-module-without-ipex",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "",
+      "glb": "seeed/wio-sx1262-wireless-module-without-ipex/wio-sx1262-wireless-module-without-ipex.glb",
+      "meta": "seeed/wio-sx1262-wireless-module-without-ipex/wio-sx1262-wireless-module-without-ipex.meta.json",
+      "bbox_zup_mm": [
+        11.0,
+        11.6,
+        2.97
+      ],
+      "glb_size_kb": 89.68,
+      "glb_tris": 4318,
+      "materials": 5,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "wio-sx1262-xiao",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "113010003",
+      "glb": "seeed/wio-sx1262-xiao/wio-sx1262-xiao.glb",
+      "meta": "seeed/wio-sx1262-xiao/wio-sx1262-xiao.meta.json",
+      "bbox_zup_mm": [
+        17.78,
+        22.32,
+        7.64
+      ],
+      "glb_size_kb": 140.12,
+      "glb_tris": 7032,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-epaper-display-board-esp32-s3-ee04",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "",
+      "glb": "seeed/xiao-epaper-display-board-esp32-s3-ee04/xiao-epaper-display-board-esp32-s3-ee04.glb",
+      "meta": "seeed/xiao-epaper-display-board-esp32-s3-ee04/xiao-epaper-display-board-esp32-s3-ee04.meta.json",
+      "bbox_zup_mm": [
+        43.84,
+        80.0,
+        9.02
+      ],
+      "glb_size_kb": 1515.59,
+      "glb_tris": 78427,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "WARN"
+    },
+    {
+      "id": "xiao-epaper-display-board-esp32-s3-ee05",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "100057220",
+      "glb": "seeed/xiao-epaper-display-board-esp32-s3-ee05/xiao-epaper-display-board-esp32-s3-ee05.glb",
+      "meta": "seeed/xiao-epaper-display-board-esp32-s3-ee05/xiao-epaper-display-board-esp32-s3-ee05.meta.json",
+      "bbox_zup_mm": [
+        53.68,
+        27.18,
+        7.17
+      ],
+      "glb_size_kb": 684.54,
+      "glb_tris": 34509,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "WARN"
+    },
+    {
+      "id": "xiao-esp32-c5",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "100010048",
+      "glb": "seeed/xiao-esp32-c5/xiao-esp32-c5.glb",
+      "meta": "seeed/xiao-esp32-c5/xiao-esp32-c5.meta.json",
+      "bbox_zup_mm": [
+        22.46,
+        17.78,
+        4.21
+      ],
+      "glb_size_kb": 142.08,
+      "glb_tris": 6435,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-esp32c3",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "113991054",
+      "glb": "seeed/xiao-esp32c3/xiao-esp32c3.glb",
+      "meta": "seeed/xiao-esp32c3/xiao-esp32c3.meta.json",
+      "bbox_zup_mm": [
+        22.46,
+        17.78,
+        4.21
+      ],
+      "glb_size_kb": 141.96,
+      "glb_tris": 6429,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-esp32c6",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "",
+      "glb": "seeed/xiao-esp32c6/xiao-esp32c6.glb",
+      "meta": "seeed/xiao-esp32c6/xiao-esp32c6.meta.json",
+      "bbox_zup_mm": [
+        22.48,
+        17.78,
+        4.46
+      ],
+      "glb_size_kb": 143.12,
+      "glb_tris": 6601,
+      "materials": 7,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-esp32s3",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "113991114",
+      "glb": "seeed/xiao-esp32s3/xiao-esp32s3.glb",
+      "meta": "seeed/xiao-esp32s3/xiao-esp32s3.meta.json",
+      "bbox_zup_mm": [
+        22.48,
+        17.78,
+        4.46
+      ],
+      "glb_size_kb": 154.73,
+      "glb_tris": 7338,
+      "materials": 7,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-esp32s3-plus",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "102010671",
+      "glb": "seeed/xiao-esp32s3-plus/xiao-esp32s3-plus.glb",
+      "meta": "seeed/xiao-esp32s3-plus/xiao-esp32s3-plus.meta.json",
+      "bbox_zup_mm": [
+        22.64,
+        17.78,
+        4.42
+      ],
+      "glb_size_kb": 186.77,
+      "glb_tris": 9563,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-esp32s3-sense",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "113991115",
+      "glb": "seeed/xiao-esp32s3-sense/xiao-esp32s3-sense.glb",
+      "meta": "seeed/xiao-esp32s3-sense/xiao-esp32s3-sense.meta.json",
+      "bbox_zup_mm": [
+        24.36,
+        17.78,
+        13.96
+      ],
+      "glb_size_kb": 288.24,
+      "glb_tris": 15058,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "WARN"
+    },
+    {
+      "id": "xiao-logger-hat",
+      "vendor": "seeed",
+      "category": "shield",
+      "sku": "114993446",
+      "glb": "seeed/xiao-logger-hat/xiao-logger-hat.glb",
+      "meta": "seeed/xiao-logger-hat/xiao-logger-hat.meta.json",
+      "bbox_zup_mm": [
+        17.78,
+        20.95,
+        2.99
+      ],
+      "glb_size_kb": 105.01,
+      "glb_tris": 4950,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-mg24",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "",
+      "glb": "seeed/xiao-mg24/xiao-mg24.glb",
+      "meta": "seeed/xiao-mg24/xiao-mg24.meta.json",
+      "bbox_zup_mm": [
+        23.66,
+        17.78,
+        4.21
+      ],
+      "glb_size_kb": 170.98,
+      "glb_tris": 8216,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-mg24-sense",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "102010610",
+      "glb": "seeed/xiao-mg24-sense/xiao-mg24-sense.glb",
+      "meta": "seeed/xiao-mg24-sense/xiao-mg24-sense.meta.json",
+      "bbox_zup_mm": [
+        23.66,
+        17.78,
+        4.21
+      ],
+      "glb_size_kb": 173.89,
+      "glb_tris": 8380,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-nrf52840",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "102010448",
+      "glb": "seeed/xiao-nrf52840/xiao-nrf52840.glb",
+      "meta": "seeed/xiao-nrf52840/xiao-nrf52840.meta.json",
+      "bbox_zup_mm": [
+        22.48,
+        17.78,
+        4.46
+      ],
+      "glb_size_kb": 167.02,
+      "glb_tris": 7880,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-nrf52840-plus",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "102010672",
+      "glb": "seeed/xiao-nrf52840-plus/xiao-nrf52840-plus.glb",
+      "meta": "seeed/xiao-nrf52840-plus/xiao-nrf52840-plus.meta.json",
+      "bbox_zup_mm": [
+        22.64,
+        17.78,
+        4.42
+      ],
+      "glb_size_kb": 137.38,
+      "glb_tris": 6926,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-nrf52840-sense",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "102010469",
+      "glb": "seeed/xiao-nrf52840-sense/xiao-nrf52840-sense.glb",
+      "meta": "seeed/xiao-nrf52840-sense/xiao-nrf52840-sense.meta.json",
+      "bbox_zup_mm": [
+        22.48,
+        17.78,
+        4.46
+      ],
+      "glb_size_kb": 177.03,
+      "glb_tris": 8364,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-nrf52840-sense-plus",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "102010694",
+      "glb": "seeed/xiao-nrf52840-sense-plus/xiao-nrf52840-sense-plus.glb",
+      "meta": "seeed/xiao-nrf52840-sense-plus/xiao-nrf52840-sense-plus.meta.json",
+      "bbox_zup_mm": [
+        22.64,
+        17.78,
+        4.42
+      ],
+      "glb_size_kb": 145.13,
+      "glb_tris": 7282,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-nrf54l15",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "101991421",
+      "glb": "seeed/xiao-nrf54l15/xiao-nrf54l15.glb",
+      "meta": "seeed/xiao-nrf54l15/xiao-nrf54l15.meta.json",
+      "bbox_zup_mm": [
+        17.79,
+        23.28,
+        4.76
+      ],
+      "glb_size_kb": 205.31,
+      "glb_tris": 10954,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-nrf54l15-sense",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "101991422",
+      "glb": "seeed/xiao-nrf54l15-sense/xiao-nrf54l15-sense.glb",
+      "meta": "seeed/xiao-nrf54l15-sense/xiao-nrf54l15-sense.meta.json",
+      "bbox_zup_mm": [
+        17.79,
+        23.28,
+        4.76
+      ],
+      "glb_size_kb": 206.25,
+      "glb_tris": 11018,
+      "materials": 8,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-nrf54lm20a",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "100023651",
+      "glb": "seeed/xiao-nrf54lm20a/xiao-nrf54lm20a.glb",
+      "meta": "seeed/xiao-nrf54lm20a/xiao-nrf54lm20a.meta.json",
+      "bbox_zup_mm": [
+        23.26,
+        17.78,
+        4.42
+      ],
+      "glb_size_kb": 143.12,
+      "glb_tris": 7372,
+      "materials": 7,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-nrf54lm20a-sense",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "",
+      "glb": "seeed/xiao-nrf54lm20a-sense/xiao-nrf54lm20a-sense.glb",
+      "meta": "seeed/xiao-nrf54lm20a-sense/xiao-nrf54lm20a-sense.meta.json",
+      "bbox_zup_mm": [
+        23.26,
+        17.78,
+        4.42
+      ],
+      "glb_size_kb": 145.75,
+      "glb_tris": 7520,
+      "materials": 7,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-ra4m1",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "102010551",
+      "glb": "seeed/xiao-ra4m1/xiao-ra4m1.glb",
+      "meta": "seeed/xiao-ra4m1/xiao-ra4m1.meta.json",
+      "bbox_zup_mm": [
+        22.5,
+        17.78,
+        4.49
+      ],
+      "glb_size_kb": 147.82,
+      "glb_tris": 6906,
+      "materials": 6,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-rp2040",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "102010428",
+      "glb": "seeed/xiao-rp2040/xiao-rp2040.glb",
+      "meta": "seeed/xiao-rp2040/xiao-rp2040.meta.json",
+      "bbox_zup_mm": [
+        17.5,
+        22.0,
+        4.4
+      ],
+      "glb_size_kb": 106.86,
+      "glb_tris": 5612,
+      "materials": 5,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-rp2350",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "",
+      "glb": "seeed/xiao-rp2350/xiao-rp2350.glb",
+      "meta": "seeed/xiao-rp2350/xiao-rp2350.meta.json",
+      "bbox_zup_mm": [
+        23.04,
+        17.78,
+        4.46
+      ],
+      "glb_size_kb": 140.49,
+      "glb_tris": 6570,
+      "materials": 6,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "xiao-samd21-aka-seeeduino-xiao",
+      "vendor": "seeed",
+      "category": "xiao",
+      "sku": "102010328",
+      "glb": "seeed/xiao-samd21-aka-seeeduino-xiao/xiao-samd21-aka-seeeduino-xiao.glb",
+      "meta": "seeed/xiao-samd21-aka-seeeduino-xiao/xiao-samd21-aka-seeeduino-xiao.meta.json",
+      "bbox_zup_mm": [
+        22.6,
+        17.9,
+        4.51
+      ],
+      "glb_size_kb": 140.4,
+      "glb_tris": 6082,
+      "materials": 7,
+      "ports": [],
+      "compliance_status": "PASS"
+    }
+  ]
+}

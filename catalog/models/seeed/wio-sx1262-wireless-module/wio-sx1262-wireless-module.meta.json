@@ -1,0 +1,127 @@
+{
+  "id": "wio-sx1262-wireless-module",
+  "category": "shield",
+  "sku": "114993390",
+  "source_file": "Wio-SX1262_.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:39:50Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "wio-sx1262-wireless-module.glb"
+  },
+  "bbox_zup_mm": [
+    11.0,
+    11.6,
+    2.97
+  ],
+  "bbox_gltf_xyz_mm": [
+    11.0,
+    2.97,
+    11.6
+  ],
+  "glb_size_kb": 93.01,
+  "glb_tris": 4456,
+  "raw_tris": 4525,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 7,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#020202",
+      "rgba": [
+        2,
+        2,
+        2,
+        255
+      ],
+      "tris": 2158
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#F6F4E9",
+      "rgba": [
+        246,
+        244,
+        233,
+        255
+      ],
+      "tris": 798
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#E7C863",
+      "rgba": [
+        231,
+        200,
+        99,
+        255
+      ],
+      "tris": 576
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#FFE070",
+      "rgba": [
+        255,
+        224,
+        112,
+        255
+      ],
+      "tris": 356
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#989898",
+      "rgba": [
+        152,
+        152,
+        152,
+        255
+      ],
+      "tris": 276
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#001598",
+      "rgba": [
+        0,
+        21,
+        152,
+        255
+      ],
+      "tris": 204
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#83807D",
+      "rgba": [
+        131,
+        128,
+        125,
+        255
+      ],
+      "tris": 88
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

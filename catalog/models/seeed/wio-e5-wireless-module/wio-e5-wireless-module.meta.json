@@ -1,0 +1,61 @@
+{
+  "id": "wio-e5-wireless-module",
+  "category": "module",
+  "sku": "",
+  "source_file": "LoRa-E5-HF_3D_File.stp",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:46:44Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "zup_transform": "(x, y, z)_zup = (x, -z, y)_gltf"
+  },
+  "files": {
+    "glb": "wio-e5-wireless-module.glb"
+  },
+  "bbox_zup_mm": [
+    12.0,
+    12.0,
+    2.51
+  ],
+  "bbox_gltf_xyz_mm": [
+    12.0,
+    2.51,
+    12.0
+  ],
+  "glb_size_kb": 133.35,
+  "glb_tris": 7542,
+  "raw_tris": 7568,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 1,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#666666",
+      "rgba": [
+        102,
+        102,
+        102,
+        255
+      ],
+      "tris": 7542
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 39.370078740000004
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

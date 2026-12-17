@@ -1,0 +1,105 @@
+{
+  "id": "wio-sx1262-wireless-module-without-ipex",
+  "category": "shield",
+  "sku": "",
+  "source_file": "Wio-SX1262 Wireless Module without IPEX_.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:39:51Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "wio-sx1262-wireless-module-without-ipex.glb"
+  },
+  "bbox_zup_mm": [
+    11.0,
+    11.6,
+    2.97
+  ],
+  "bbox_gltf_xyz_mm": [
+    11.0,
+    2.97,
+    11.6
+  ],
+  "glb_size_kb": 89.68,
+  "glb_tris": 4318,
+  "raw_tris": 4386,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 5,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#020202",
+      "rgba": [
+        2,
+        2,
+        2,
+        255
+      ],
+      "tris": 2382
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#F6F4E9",
+      "rgba": [
+        246,
+        244,
+        233,
+        255
+      ],
+      "tris": 832
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#E7C863",
+      "rgba": [
+        231,
+        200,
+        99,
+        255
+      ],
+      "tris": 576
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#989898",
+      "rgba": [
+        152,
+        152,
+        152,
+        255
+      ],
+      "tris": 282
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#001598",
+      "rgba": [
+        0,
+        21,
+        152,
+        255
+      ],
+      "tris": 246
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

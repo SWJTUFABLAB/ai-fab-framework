@@ -39,8 +39,11 @@ def _resolve_asset(guide_dir: Path, rel: str) -> tuple[Path, str]:
     return cand, rel
 
 
-def _load_binary_stl_webgl(stl_path: Path, crease_deg: float = 30.0) -> dict[str, Any]:
-    """Read 100% of binary STL triangles into quantized, indexed WebGL buffers with smooth normals & crease edges.
+def _encode_tris_to_webgl(
+    tris: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]],
+    crease_deg: float = 30.0,
+) -> dict[str, Any]:
+    """Encode a list of 3D triangles into quantized, indexed WebGL buffers with smooth normals & crease edges.
 
     Precomputing in Python (zero external dependencies):
       1. Deduplicates vertices & computes crease-angle smooth normals (curved surfaces smooth,
@@ -49,13 +52,7 @@ def _load_binary_stl_webgl(stl_path: Path, crease_deg: float = 30.0) -> dict[str
          and normals to Int8, cutting embedded HTML payload by ~60-75%.
       3. Extracts CAD crease & boundary edge index pairs upfront so browser first-paint is instant.
     """
-    raw = stl_path.read_bytes()
-    if len(raw) < 84:
-        raise ValueError(f"Invalid binary STL: {stl_path}")
-    n_tris = struct.unpack("<I", raw[80:84])[0]
-    if len(raw) != 84 + n_tris * 50:
-        raise ValueError(f"Non-binary or corrupt STL ({len(raw)} B vs {n_tris} tris): {stl_path}")
-
+    n_tris = len(tris)
     cos_thresh = math.cos(math.radians(crease_deg))
     min_x = min_y = min_z = 1e9
     max_x = max_y = max_z = -1e9
@@ -63,9 +60,7 @@ def _load_binary_stl_webgl(stl_path: Path, crease_deg: float = 30.0) -> dict[str
     tris_data: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float], tuple[int, int, int], tuple[int, int, int], tuple[int, int, int], tuple[float, float, float]]] = []
     pos_faces: dict[tuple[int, int, int], list[tuple[float, float, float]]] = {}
 
-    for i in range(n_tris):
-        off = 84 + i * 50
-        x0, y0, z0, x1, y1, z1, x2, y2, z2 = struct.unpack_from("<9f", raw, off + 12)
+    for (x0, y0, z0), (x1, y1, z1), (x2, y2, z2) in tris:
         ux, uy, uz = x1 - x0, y1 - y0, z1 - z0
         vx, vy, vz = x2 - x0, y2 - y0, z2 - z0
         nx = uy * vz - uz * vy
@@ -194,6 +189,229 @@ def _load_binary_stl_webgl(stl_path: Path, crease_deg: float = 30.0) -> dict[str
     }
 
 
+def _load_binary_stl_webgl(stl_path: Path, crease_deg: float = 30.0) -> dict[str, Any]:
+    """Read 100% of binary STL triangles into quantized, indexed WebGL buffers."""
+    raw = stl_path.read_bytes()
+    if len(raw) < 84:
+        raise ValueError(f"Invalid binary STL: {stl_path}")
+    n_tris = struct.unpack("<I", raw[80:84])[0]
+    if len(raw) != 84 + n_tris * 50:
+        raise ValueError(f"Non-binary or corrupt STL ({len(raw)} B vs {n_tris} tris): {stl_path}")
+    tris: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]] = []
+    for i in range(n_tris):
+        off = 84 + i * 50
+        x0, y0, z0, x1, y1, z1, x2, y2, z2 = struct.unpack_from("<9f", raw, off + 12)
+        tris.append(((x0, y0, z0), (x1, y1, z1), (x2, y2, z2)))
+    return _encode_tris_to_webgl(tris, crease_deg=crease_deg)
+
+
+def _expand_context_volumes(raw_ctx: list[dict[str, Any]], guide_dir: Path) -> list[dict[str, Any]]:
+    """Expand `shape: cots_model` (or `model`/`glb`) entries into quantized multi-material WebGL submeshes."""
+    if not raw_ctx:
+        return []
+    repo_root = Path(__file__).resolve().parents[2]
+    tools_dir = str(repo_root / "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    parse_glb_to_zup_submeshes = None
+    resolve_model_glb = None
+    out: list[dict[str, Any]] = []
+    for idx, cv in enumerate(raw_ctx):
+        if not isinstance(cv, dict):
+            continue
+        is_cots_model = str(cv.get("shape", "")).lower() == "cots_model" or bool(cv.get("model")) or bool(cv.get("glb"))
+        if not is_cots_model:
+            out.append(cv)
+            continue
+        if parse_glb_to_zup_submeshes is None:
+            from fab_models.glb_io import parse_glb_to_zup_submeshes as _pglb, resolve_model_glb as _rglb
+            parse_glb_to_zup_submeshes = _pglb
+            resolve_model_glb = _rglb
+        ref = str(cv.get("glb") or cv.get("model") or "")
+        glb_p = resolve_model_glb(ref, base_dir=guide_dir, repo_root=repo_root)
+        if glb_p is None:
+            print(f"[FAB-COCKPIT][WARN] COTS 3D model not found: {ref} (falling back to box)", file=sys.stderr)
+            fallback = dict(cv)
+            fallback["shape"] = "box"
+            out.append(fallback)
+            continue
+        pos = cv.get("position") or cv.get("position_mm") or [0.0, 0.0, 0.0]
+        rot = cv.get("rotation_deg") or [0.0, 0.0, 0.0]
+        sc = float(cv.get("scale", 1.0))
+        submeshes = parse_glb_to_zup_submeshes(glb_p, position=pos, rotation_deg=rot, scale=sc, yup_to_zup=True)
+        encoded_subs = []
+        gmin = [1e9, 1e9, 1e9]
+        gmax = [-1e9, -1e9, -1e9]
+        for sm in submeshes:
+            if not sm["tris"]:
+                continue
+            enc = _encode_tris_to_webgl(sm["tris"], crease_deg=35.0)
+            if enc["sampled_tris"] == 0:
+                continue
+            b = enc["bbox"]
+            gmin = [min(gmin[0], b[0]), min(gmin[1], b[2]), min(gmin[2], b[4])]
+            gmax = [max(gmax[0], b[1]), max(gmax[1], b[3]), max(gmax[2], b[5])]
+            encoded_subs.append((sm, enc))
+        if not encoded_subs:
+            continue
+        base_id = str(cv.get("id") or f"cots-{idx}")
+        base_name = str(cv.get("name") or cv.get("model") or glb_p.stem)
+        group_bbox = [round(gmin[0], 3), round(gmax[0], 3), round(gmin[1], 3), round(gmax[1], 3), round(gmin[2], 3), round(gmax[2], 3)]
+        override_col = str(cv.get("color")) if cv.get("override_color") and cv.get("color") else ""
+        base_alpha = float(cv.get("alpha", 1.0))
+        for s_i, (sm, enc) in enumerate(encoded_subs):
+            out.append({
+                "id": base_id if s_i == 0 else f"{base_id}#m{s_i}",
+                "group_id": base_id,
+                "_submesh": s_i > 0,
+                "shape": "cots_model",
+                "name": base_name,
+                "model": str(cv.get("model") or glb_p.stem),
+                "category": str(cv.get("category") or "electronics"),
+                "process": str(cv.get("process") or "标准件 3D 实模 (GLB)"),
+                "note": str(cv.get("note") or ""),
+                "qty": cv.get("qty", 1),
+                "color": override_col or sm["color"],
+                "alpha": round(min(base_alpha, float(sm.get("alpha", 1.0))), 3),
+                "group_bbox": group_bbox,
+                "bbox": enc["bbox"],
+                "n_tris": enc["n_tris"],
+                "sampled_tris": enc["sampled_tris"],
+                "n_verts": enc["n_verts"],
+                "idx_bits": enc["idx_bits"],
+                "n_edges": enc["n_edges"],
+                "qpos_b64": enc["qpos_b64"],
+                "qnrm_b64": enc["qnrm_b64"],
+                "idx_b64": enc["idx_b64"],
+                "edge_idx_b64": enc["edge_idx_b64"],
+            })
+    return out
+
+
+def _compile_wiring_3d_payload(m: dict[str, Any], guide_dir: Path) -> dict[str, Any] | None:
+    """Compile optional `wiring_manifest` or `wiring_3d` into a self-contained WebGL 3D wiring payload."""
+    wm_rel = m.get("wiring_manifest")
+    w3d_rel = m.get("wiring_3d")
+    if not wm_rel and not w3d_rel:
+        return None
+    repo_root = Path(__file__).resolve().parents[2]
+    tools_dir = str(repo_root / "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    from fab_wiring.wiring_3d import compile_wiring_3d, _tube_tris_along_polyline
+    from fab_models.glb_io import parse_glb_to_zup_submeshes, resolve_model_glb
+
+    if w3d_rel:
+        w3d_p, _ = _resolve_asset(guide_dir, str(w3d_rel))
+        if not w3d_p.exists():
+            return None
+        w3d = json.loads(w3d_p.read_text(encoding="utf-8"))
+    else:
+        wm_p, _ = _resolve_asset(guide_dir, str(wm_rel))
+        if not wm_p.exists():
+            return None
+        w3d = compile_wiring_3d(json.loads(wm_p.read_text(encoding="utf-8")))
+
+    meshes_out: list[dict[str, Any]] = []
+    for mod in w3d.get("modules", []):
+        ref = str(mod.get("glb") or mod.get("model") or "")
+        pos = mod.get("position_mm") or [0.0, 0.0, 0.0]
+        rot = mod.get("rotation_deg") or [0.0, 0.0, 0.0]
+        glb_p = resolve_model_glb(ref, base_dir=guide_dir, repo_root=repo_root) if ref else None
+        if glb_p is not None:
+            for sm in parse_glb_to_zup_submeshes(glb_p, position=pos, rotation_deg=rot, scale=1.0, yup_to_zup=True):
+                if not sm["tris"]:
+                    continue
+                enc = _encode_tris_to_webgl(sm["tris"], crease_deg=35.0)
+                if enc["sampled_tris"] > 0:
+                    meshes_out.append({
+                        "kind": "module",
+                        "id": mod["id"],
+                        "name": mod.get("name", mod["id"]),
+                        "color": sm["color"],
+                        "alpha": float(sm.get("alpha", 1.0)),
+                        "bbox": enc["bbox"],
+                        "n_verts": enc["n_verts"],
+                        "idx_bits": enc["idx_bits"],
+                        "qpos_b64": enc["qpos_b64"],
+                        "qnrm_b64": enc["qnrm_b64"],
+                        "idx_b64": enc["idx_b64"],
+                        "edge_idx_b64": enc["edge_idx_b64"],
+                        "n_edges": enc["n_edges"],
+                    })
+        else:
+            sx, sy, sz = [float(x) for x in (mod.get("size_mm") or [24.0, 20.0, 6.0])]
+            cx, cy, cz = float(pos[0]), float(pos[1]), float(pos[2]) + sz / 2.0
+            hx, hy, hz = sx / 2.0, sy / 2.0, sz / 2.0
+            c = [
+                (cx - hx, cy - hy, cz - hz), (cx + hx, cy - hy, cz - hz),
+                (cx + hx, cy + hy, cz - hz), (cx - hx, cy + hy, cz - hz),
+                (cx - hx, cy - hy, cz + hz), (cx + hx, cy - hy, cz + hz),
+                (cx + hx, cy + hy, cz + hz), (cx - hx, cy + hy, cz + hz),
+            ]
+            box_tris = [
+                (c[0], c[2], c[1]), (c[0], c[3], c[2]), (c[4], c[5], c[6]), (c[4], c[6], c[7]),
+                (c[0], c[1], c[5]), (c[0], c[5], c[4]), (c[2], c[3], c[7]), (c[2], c[7], c[6]),
+                (c[1], c[2], c[6]), (c[1], c[6], c[5]), (c[3], c[0], c[4]), (c[3], c[4], c[7]),
+            ]
+            enc = _encode_tris_to_webgl(box_tris, crease_deg=30.0)
+            meshes_out.append({
+                "kind": "module",
+                "id": mod["id"],
+                "name": mod.get("name", mod["id"]),
+                "color": str(mod.get("color") or "#0F766E"),
+                "alpha": 0.92,
+                "bbox": enc["bbox"],
+                "n_verts": enc["n_verts"],
+                "idx_bits": enc["idx_bits"],
+                "qpos_b64": enc["qpos_b64"],
+                "qnrm_b64": enc["qnrm_b64"],
+                "idx_b64": enc["idx_b64"],
+                "edge_idx_b64": enc["edge_idx_b64"],
+                "n_edges": enc["n_edges"],
+            })
+
+    wires_legend: list[dict[str, Any]] = []
+    for w in w3d.get("wires", []):
+        pts = [tuple(float(v) for v in p) for p in w.get("points_mm", [])]
+        tris = _tube_tris_along_polyline(pts, radius_mm=float(w.get("radius_mm", 0.58)), sides=6)
+        if not tris:
+            continue
+        enc = _encode_tris_to_webgl(tris, crease_deg=45.0)
+        if enc["sampled_tris"] == 0:
+            continue
+        meshes_out.append({
+            "kind": "wire",
+            "id": w["id"],
+            "net": w.get("net", ""),
+            "name": w.get("label", w["id"]),
+            "color": str(w.get("color") or "#18181B"),
+            "alpha": 1.0,
+            "bbox": enc["bbox"],
+            "n_verts": enc["n_verts"],
+            "idx_bits": enc["idx_bits"],
+            "qpos_b64": enc["qpos_b64"],
+            "qnrm_b64": enc["qnrm_b64"],
+            "idx_b64": enc["idx_b64"],
+            "edge_idx_b64": "",
+            "n_edges": 0,
+        })
+        wires_legend.append({
+            "id": w["id"],
+            "net": w.get("net", ""),
+            "label": w.get("label", w["id"]),
+            "color": str(w.get("color") or "#18181B"),
+            "length_mm": w.get("length_mm", 0),
+            "cable_type": w.get("cable_type", "single"),
+        })
+    return {
+        "title": w3d.get("title", "3D 物理接线图"),
+        "summary": w3d.get("summary", {}),
+        "meshes": meshes_out,
+        "wires": wires_legend,
+    }
+
+
 def _read_svg_clean(path: Path) -> str:
     if not path.exists():
         return ""
@@ -308,7 +526,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
     msum = m.get("maker_summary", {})
     pins = m.get("pins", [])
     checklist = m.get("checklist", [])
-    context_volumes = m.get("context_volumes", [])
+    context_volumes = _expand_context_volumes(m.get("context_volumes", []), guide_dir)
     hardware_items = m.get("hardware_items", [])
     assembly_steps = m.get("assembly_steps", [])
 
@@ -422,6 +640,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
             cur_stage = 0
 
     wiring_svg = _read_svg_clean(_resolve_asset(guide_dir, m["wiring_svg"])[0]) if m.get("wiring_svg") else ""
+    wiring_3d_payload = _compile_wiring_3d_payload(m, guide_dir)
     concept_svg = _read_svg_clean(_resolve_asset(guide_dir, m["concept_svg"])[0]) if m.get("concept_svg") else ""
     section_svg = _read_svg_clean(_resolve_asset(guide_dir, m["section_svg"])[0]) if m.get("section_svg") else ""
     section_planes: list[dict[str, str]] = []
@@ -604,6 +823,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
     ctx_json = json.dumps(context_volumes, ensure_ascii=False)
     hw_json = json.dumps(hardware_items, ensure_ascii=False)
     steps_json = json.dumps(assembly_steps, ensure_ascii=False)
+    wiring3d_json = json.dumps(wiring_3d_payload, ensure_ascii=False)
     storage_key = f"fab_cockpit_chk_{case_id or title}"
 
     # 6-Stage Progressive Stepper HTML
@@ -987,15 +1207,41 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
         if is_cots_pcb
         else "板外线束、供电与接插件连接关系，与板内 KiCad 原理图独立分离"
     )
+    has_wiring_2d = bool(wiring_svg)
+    has_wiring_3d = bool(wiring_3d_payload and wiring_3d_payload.get("meshes"))
+    w3d_summary = (wiring_3d_payload or {}).get("summary", {})
+    wiring_toggle_html = (
+        '<div style="display:flex;gap:6px;align-items:center;">'
+        '<button type="button" class="tab-btn active" data-wview="2d">2D 工程接线图</button>'
+        '<button type="button" class="tab-btn" data-wview="3d">3D 物理接线图</button>'
+        '</div>'
+    ) if (has_wiring_2d and has_wiring_3d) else ""
+    wiring_3d_pane = f"""
+    <div id="wiring3dPane" style="display:{'block' if not has_wiring_2d else 'none'};">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:12px;color:var(--muted);">
+        <span>3D 物理线束视图 · {w3d_summary.get('module_count', 0)} 个模块 / {w3d_summary.get('conductor_count', 0)} 根导线（总长约 {w3d_summary.get('total_wire_length_mm', 0)} mm）· 拖拽旋转 / 滚轮缩放</span>
+        <button type="button" id="btnW3dReset" class="tab-btn" style="padding:3px 10px;font-size:12px;">重置视角</button>
+      </div>
+      <div style="position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface-soft);">
+        <canvas id="w3dCanvas" style="width:100%;height:420px;display:block;cursor:grab;"></canvas>
+      </div>
+      <div id="w3dLegend" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"></div>
+    </div>
+    """ if has_wiring_3d else ""
+    wiring_2d_pane = f'<div id="wiring2dPane" class="svg-stage">{wiring_svg}</div>' if has_wiring_2d else ""
     wiring_section_html = f"""
   <section class="sec">
     <div class="sec-h">
       <h2 class="sec-title"><span class="sec-num">04</span> 电子工程标准接线图（板外线束与接插件）</h2>
-      <span style="font-size:12px;color:var(--muted);">{wiring_subtitle}</span>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <span style="font-size:12px;color:var(--muted);">{wiring_subtitle}</span>
+        {wiring_toggle_html}
+      </div>
     </div>
-    <div class="svg-stage">{wiring_svg}</div>
+    {wiring_2d_pane}
+    {wiring_3d_pane}
   </section>
-    """ if wiring_svg else ""
+    """ if (has_wiring_2d or has_wiring_3d) else ""
 
     pcb_sec_title = (
         "COTS 主控 / 板卡接口与焊盘参考（非自制 PCB）"
@@ -1500,6 +1746,8 @@ const PARTS = {parts_json};
 const CTX_VOLS = {ctx_json};
 const HW_ITEMS = {hw_json};
 const STEPS = {steps_json};
+const WIRING_3D = {wiring3d_json};
+const itemGroupId = (it) => (it && it.group_id) ? it.group_id : (it ? it.id : null);
 const canvas = document.getElementById('cad3d');
 const gizmoCanvas = document.getElementById('cadGizmo');
 const gizmoCtx = gizmoCanvas ? gizmoCanvas.getContext('2d') : null;
@@ -1635,14 +1883,21 @@ CTX_VOLS.forEach((v, idx) => {{
   v.name = v.name || ('参考体 #' + (idx + 1));
   v.color = v.color || '#059669';
   v.category = v.category || 'electronics';
-  v.process = '内部参考体 (COTS/PCB)';
+  v.process = v.process || '内部参考体 (COTS/PCB)';
   v.offset = [0, 0, 0];
-  const d = ctxVolumeDims(v);
-  v._dims = d;
-  v.size = [d.sx, d.sy, d.sz];
-  v.span = Math.max(8, Math.hypot(d.sx, d.sy, d.sz));
-  v.center = [d.cx, d.cy, d.cz];
-  v.bbox = [d.cx - d.sx/2, d.cx + d.sx/2, d.cy - d.sy/2, d.cy + d.sy/2, d.cz - d.sz/2, d.cz + d.sz/2];
+  if (v.qpos_b64 && v.bbox) {{
+    const gb = v.group_bbox || v.bbox;
+    v.size = [gb[1] - gb[0], gb[3] - gb[2], gb[5] - gb[4]];
+    v.span = Math.max(8, Math.hypot(v.size[0], v.size[1], v.size[2]));
+    v.center = [(gb[0] + gb[1]) / 2, (gb[2] + gb[3]) / 2, (gb[4] + gb[5]) / 2];
+  }} else {{
+    const d = ctxVolumeDims(v);
+    v._dims = d;
+    v.size = [d.sx, d.sy, d.sz];
+    v.span = Math.max(8, Math.hypot(d.sx, d.sy, d.sz));
+    v.center = [d.cx, d.cy, d.cz];
+    v.bbox = [d.cx - d.sx/2, d.cx + d.sx/2, d.cy - d.sy/2, d.cy + d.sy/2, d.cz - d.sz/2, d.cz + d.sz/2];
+  }}
   gMin[0] = Math.min(gMin[0], v.bbox[0]); gMax[0] = Math.max(gMax[0], v.bbox[1]);
   gMin[1] = Math.min(gMin[1], v.bbox[2]); gMax[1] = Math.max(gMax[1], v.bbox[3]);
   gMin[2] = Math.min(gMin[2], v.bbox[4]); gMax[2] = Math.max(gMax[2], v.bbox[5]);
@@ -1882,15 +2137,32 @@ if (gl) {{
     p.rgb = hexRgb(p.color);
   }});
   CTX_VOLS.forEach(v => {{
-    const d = v._dims;
-    const b = d.isCyl ? makeCylinderBuffers(d.cx,d.cy,d.cz,d.r,d.sz) : makeBoxBuffers(d.cx,d.cy,d.cz,d.sx,d.sy,d.sz);
-    v._mesh = {{ indexed: false, pos: b.pos, nrm: b.nrm, count: b.count }};
-    v.vBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, v.vBuf); gl.bufferData(gl.ARRAY_BUFFER, b.pos, gl.STATIC_DRAW);
-    v.nBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, v.nBuf); gl.bufferData(gl.ARRAY_BUFFER, b.nrm, gl.STATIC_DRAW);
-    v.eBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, v.eBuf); gl.bufferData(gl.ARRAY_BUFFER, b.edges, gl.STATIC_DRAW);
-    v.vCount = b.count; v.eCount = b.edgeCount; v.indexed = false;
-    v.rgb = hexRgb(v.color);
-    v.alpha = v.alpha ?? 0.42;
+    if (v.qpos_b64) {{
+      const m = decodePartMesh(v);
+      v._mesh = m;
+      v.vBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, v.vBuf); gl.bufferData(gl.ARRAY_BUFFER, m.pos, gl.STATIC_DRAW);
+      v.nBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, v.nBuf); gl.bufferData(gl.ARRAY_BUFFER, m.nrm, gl.STATIC_DRAW);
+      if (m.indexed) {{
+        v.iBuf = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, v.iBuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.idx, gl.STATIC_DRAW);
+        v.eiBuf = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, v.eiBuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.eIdx, gl.STATIC_DRAW);
+        v.idxType = m.idxType;
+      }} else {{
+        v.eBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, v.eBuf); gl.bufferData(gl.ARRAY_BUFFER, m.edges, gl.STATIC_DRAW);
+      }}
+      v.vCount = m.count; v.eCount = m.edgeCount; v.indexed = m.indexed;
+      v.rgb = hexRgb(v.color);
+      v.alpha = v.alpha ?? 1.0;
+    }} else {{
+      const d = v._dims;
+      const b = d.isCyl ? makeCylinderBuffers(d.cx,d.cy,d.cz,d.r,d.sz) : makeBoxBuffers(d.cx,d.cy,d.cz,d.sx,d.sy,d.sz);
+      v._mesh = {{ indexed: false, pos: b.pos, nrm: b.nrm, count: b.count }};
+      v.vBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, v.vBuf); gl.bufferData(gl.ARRAY_BUFFER, b.pos, gl.STATIC_DRAW);
+      v.nBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, v.nBuf); gl.bufferData(gl.ARRAY_BUFFER, b.nrm, gl.STATIC_DRAW);
+      v.eBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, v.eBuf); gl.bufferData(gl.ARRAY_BUFFER, b.edges, gl.STATIC_DRAW);
+      v.vCount = b.count; v.eCount = b.edgeCount; v.indexed = false;
+      v.rgb = hexRgb(v.color);
+      v.alpha = v.alpha ?? 0.42;
+    }}
   }});
 
   // Major + Minor Engineering Grid & RGB Origin Trihedron
@@ -2100,8 +2372,9 @@ function renderPickBuffer() {{
 
   ALL_3D.forEach((it, idx) => {{
     if (it._isCtx && !showCtx) return;
-    if (hiddenIds.has(it.id)) return;
-    if (soloId && it.id !== soloId) return;
+    const gid = itemGroupId(it);
+    if (hiddenIds.has(gid)) return;
+    if (soloId && gid !== soloId) return;
     const code = idx + 1;
     const rgba = [(code & 255) / 255, ((code >> 8) & 255) / 255, 0.0, 1.0];
     drawItemSolid(it, getItemShift(it), rgba, true);
@@ -2124,7 +2397,9 @@ function pickItemAt(clientX, clientY) {{
   gl.readPixels(px, py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   const code = pixel[0] + (pixel[1] << 8);
-  return (code >= 1 && code <= ALL_3D.length) ? ALL_3D[code - 1] : null;
+  if (code < 1 || code > ALL_3D.length) return null;
+  const hit = ALL_3D[code - 1];
+  return (hit && hit.group_id && hit.group_id !== hit.id) ? (find3DItem(hit.group_id) || hit) : hit;
 }}
 
 function render3D() {{
@@ -2182,16 +2457,17 @@ function render3D() {{
 
   for (const it of ALL_3D) {{
     if (it._isCtx && !showCtx) continue;
-    if (hiddenIds.has(it.id)) continue;
-    if (soloId && it.id !== soloId) continue;
+    const gid = itemGroupId(it);
+    if (hiddenIds.has(gid)) continue;
+    if (soloId && gid !== soloId) continue;
     const shift = getItemShift(it);
-    const isSel = selectedId && it.id === selectedId;
-    const isHov = hoveredId && it.id === hoveredId && !isSel;
+    const isSel = selectedId && gid === selectedId;
+    const isHov = hoveredId && gid === hoveredId && !isSel;
     let baseAlpha = it._isCtx ? (matrixMode ? Math.max(it.alpha, 0.88) : it.alpha) : ((typeof it.opacity === 'number' && it.opacity >= 0.05) ? it.opacity : 1.0);
     if (!it._isCtx && !isSel) baseAlpha = Math.min(baseAlpha, globalOpacity);
     let alpha = baseAlpha;
 
-    if (soloId === it.id) {{
+    if (soloId === gid) {{
       alpha = baseAlpha;
     }} else if (curStepNum !== null && !matrixMode && !it._isCtx) {{
       const pStep = it.step || 1;
@@ -2314,8 +2590,9 @@ function raycastSurface3D(clientX, clientY) {{
   let bestT = 1e18, bestPt = null;
   for (const it of ALL_3D) {{
     if (it._isCtx && !showCtx) continue;
-    if (hiddenIds.has(it.id)) continue;
-    if (soloId && it.id !== soloId) continue;
+    const gid = itemGroupId(it);
+    if (hiddenIds.has(gid)) continue;
+    if (soloId && gid !== soloId) continue;
     const sh = getItemShift(it), m = it._mesh;
     if (!m || !m.pos) continue;
     const pos = m.pos, idx = m.indexed ? m.idx : null;
@@ -2411,7 +2688,7 @@ function renderPartList() {{
   const curStepNum = (activeStepIdx >= 0 && STEPS[activeStepIdx]) ? (STEPS[activeStepIdx].step ?? (activeStepIdx + 1)) : null;
   const groups = {{ printed: [], pcb: [], electronics: [], fasteners: [] }};
   PARTS.forEach(p => {{ (groups[p.category] || groups.printed).push({{ ...p, _is3d: true }}); }});
-  CTX_VOLS.forEach(v => {{ (groups[v.category || 'electronics'] || groups.electronics).push({{ ...v, _is3d: true }}); }});
+  CTX_VOLS.forEach(v => {{ if (v._submesh) return; (groups[v.category || 'electronics'] || groups.electronics).push({{ ...v, _is3d: true }}); }});
   HW_ITEMS.forEach(h => {{ (groups[h.category || 'fasteners'] || groups.fasteners).push({{ ...h, _is3d: false }}); }});
 
   for (const [cat, rawItems] of Object.entries(groups)) {{
@@ -3034,6 +3311,114 @@ if (PARTS.length) {{
   renderStepPanel();
   render3D();
 }}
+
+// Section 04: 2D / 3D Physical Wiring Toggle & Lightweight Zero-CDN WebGL 1.0 3D Wiring Viewer
+(function initWiring3D() {{
+  const btns = document.querySelectorAll('[data-wview]');
+  const p2 = document.getElementById('wiring2dPane');
+  const p3 = document.getElementById('wiring3dPane');
+  let wglInited = false, wRender = null;
+  btns.forEach(btn => {{
+    btn.onclick = () => {{
+      btns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const is3d = btn.dataset.wview === '3d';
+      if (p2) p2.style.display = is3d ? 'none' : 'block';
+      if (p3) p3.style.display = is3d ? 'block' : 'none';
+      if (is3d) {{ if (!wglInited) bootW3D(); else if (wRender) wRender(); }}
+    }};
+  }});
+  if (!WIRING_3D || !WIRING_3D.meshes || !WIRING_3D.meshes.length) return;
+  if (!p2 && p3) bootW3D();
+
+  function bootW3D() {{
+    if (wglInited) return;
+    wglInited = true;
+    const wCanvas = document.getElementById('w3dCanvas');
+    if (!wCanvas) return;
+    const wgl = wCanvas.getContext('webgl', {{ antialias: true, alpha: true }});
+    if (!wgl) return;
+    const wExtUint = wgl.getExtension('OES_element_index_uint');
+    const vs = 'attribute vec3 aP,aN;uniform mat4 uM;varying vec3 vN;void main(){{vN=aN;gl_Position=uM*vec4(aP,1.0);}}';
+    const fs = 'precision mediump float;varying vec3 vN;uniform vec4 uC;void main(){{vec3 n=normalize(vN);float l=0.42+0.48*max(dot(n,normalize(vec3(0.45,0.6,0.85))),0.0)+0.18*max(dot(n,normalize(vec3(-0.6,-0.4,0.4))),0.0);gl_FragColor=vec4(uC.rgb*min(l,1.15),uC.a);}}';
+    const mkS = (t, s) => {{ const sh = wgl.createShader(t); wgl.shaderSource(sh, s); wgl.compileShader(sh); return sh; }};
+    const prog = wgl.createProgram();
+    wgl.attachShader(prog, mkS(wgl.VERTEX_SHADER, vs));
+    wgl.attachShader(prog, mkS(wgl.FRAGMENT_SHADER, fs));
+    wgl.linkProgram(prog); wgl.useProgram(prog);
+    const locP = wgl.getAttribLocation(prog, 'aP'), locN = wgl.getAttribLocation(prog, 'aN');
+    const uM = wgl.getUniformLocation(prog, 'uM'), uC = wgl.getUniformLocation(prog, 'uC');
+    wgl.enableVertexAttribArray(locP); wgl.enableVertexAttribArray(locN);
+
+    let mn = [1e9,1e9,1e9], mx = [-1e9,-1e9,-1e9];
+    const items = WIRING_3D.meshes.map(m => {{
+      const d = decodePartMesh(m);
+      const b = m.bbox;
+      mn = [Math.min(mn[0], b[0]), Math.min(mn[1], b[2]), Math.min(mn[2], b[4])];
+      mx = [Math.max(mx[0], b[1]), Math.max(mx[1], b[3]), Math.max(mx[2], b[5])];
+      const vb = wgl.createBuffer(); wgl.bindBuffer(wgl.ARRAY_BUFFER, vb); wgl.bufferData(wgl.ARRAY_BUFFER, d.pos, wgl.STATIC_DRAW);
+      const nb = wgl.createBuffer(); wgl.bindBuffer(wgl.ARRAY_BUFFER, nb); wgl.bufferData(wgl.ARRAY_BUFFER, d.nrm, wgl.STATIC_DRAW);
+      const ib = wgl.createBuffer(); wgl.bindBuffer(wgl.ELEMENT_ARRAY_BUFFER, ib); wgl.bufferData(wgl.ELEMENT_ARRAY_BUFFER, d.idx, wgl.STATIC_DRAW);
+      const idxType = (m.idx_bits === 32 && wExtUint) ? wgl.UNSIGNED_INT : wgl.UNSIGNED_SHORT;
+      return {{ ...m, vb, nb, ib, count: d.count, idxType, rgb: hexRgb(m.color || '#334155') }};
+    }});
+    const ctr = [(mn[0]+mx[0])/2, (mn[1]+mx[1])/2, (mn[2]+mx[2])/2];
+    const span = Math.max(25, Math.hypot(mx[0]-mn[0], mx[1]-mn[1], mx[2]-mn[2]));
+    let wYaw = 0.72, wPitch = 0.58, wDist = span * 1.55, hlNet = null;
+
+    const leg = document.getElementById('w3dLegend');
+    if (leg && WIRING_3D.wires) {{
+      WIRING_3D.wires.forEach(w => {{
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'tab-btn';
+        chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:4px 9px;font-size:11.5px;';
+        chip.innerHTML = `<i style="width:10px;height:10px;border-radius:50%;background:${{w.color}};border:1px solid rgba(0,0,0,0.25);display:inline-block;"></i><span>${{w.label}} (${{w.length_mm}}mm)</span>`;
+        chip.onclick = () => {{
+          hlNet = (hlNet === w.net) ? null : w.net;
+          leg.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+          if (hlNet) chip.classList.add('active');
+          wRender();
+        }};
+        leg.appendChild(chip);
+      }});
+    }}
+    const btnReset = document.getElementById('btnW3dReset');
+    if (btnReset) btnReset.onclick = () => {{ wYaw = 0.72; wPitch = 0.58; wDist = span * 1.55; hlNet = null; wRender(); }};
+
+    let drag = false, lx = 0, ly = 0;
+    wCanvas.onpointerdown = e => {{ drag = true; lx = e.clientX; ly = e.clientY; wCanvas.setPointerCapture(e.pointerId); }};
+    wCanvas.onpointermove = e => {{ if (!drag) return; wYaw -= (e.clientX - lx) * 0.008; wPitch = Math.max(-1.45, Math.min(1.45, wPitch + (e.clientY - ly) * 0.008)); lx = e.clientX; ly = e.clientY; wRender(); }};
+    wCanvas.onpointerup = () => {{ drag = false; }};
+    wCanvas.onwheel = e => {{ e.preventDefault(); wDist = Math.max(span * 0.45, Math.min(span * 4.5, wDist * (e.deltaY > 0 ? 1.09 : 0.92))); wRender(); }};
+
+    wRender = function() {{
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = wCanvas.clientWidth || 840, ch = wCanvas.clientHeight || 420;
+      if (wCanvas.width !== Math.floor(cw * dpr) || wCanvas.height !== Math.floor(ch * dpr)) {{
+        wCanvas.width = Math.floor(cw * dpr); wCanvas.height = Math.floor(ch * dpr);
+      }}
+      wgl.viewport(0, 0, wCanvas.width, wCanvas.height);
+      const isDk = document.documentElement.dataset.theme === 'dark';
+      wgl.clearColor(isDk ? 0.075 : 0.975, isDk ? 0.095 : 0.98, isDk ? 0.13 : 0.988, 1.0);
+      wgl.clear(wgl.COLOR_BUFFER_BIT | wgl.DEPTH_BUFFER_BIT);
+      wgl.enable(wgl.DEPTH_TEST);
+      wgl.enable(wgl.BLEND); wgl.blendFunc(wgl.SRC_ALPHA, wgl.ONE_MINUS_SRC_ALPHA);
+      const eye = [ctr[0] + wDist * Math.cos(wPitch) * Math.cos(wYaw), ctr[1] + wDist * Math.cos(wPitch) * Math.sin(wYaw), ctr[2] + wDist * Math.sin(wPitch)];
+      const mvp = mul4(persp(0.62, cw / Math.max(1, ch), 0.5, span * 20), lookAt(eye, ctr, [0, 0, 1]));
+      wgl.uniformMatrix4fv(uM, false, mvp);
+      for (const it of items) {{
+        const dim = hlNet && it.kind === 'wire' && it.net !== hlNet;
+        wgl.uniform4f(uC, it.rgb[0], it.rgb[1], it.rgb[2], dim ? 0.18 : (it.alpha ?? 1.0));
+        wgl.bindBuffer(wgl.ARRAY_BUFFER, it.vb); wgl.vertexAttribPointer(locP, 3, wgl.FLOAT, false, 0, 0);
+        wgl.bindBuffer(wgl.ARRAY_BUFFER, it.nb); wgl.vertexAttribPointer(locN, 3, wgl.FLOAT, false, 0, 0);
+        wgl.bindBuffer(wgl.ELEMENT_ARRAY_BUFFER, it.ib);
+        wgl.drawElements(wgl.TRIANGLES, it.count, it.idxType, 0);
+      }}
+    }};
+    wRender();
+  }}
+}})();
 </script>
 </body>
 </html>

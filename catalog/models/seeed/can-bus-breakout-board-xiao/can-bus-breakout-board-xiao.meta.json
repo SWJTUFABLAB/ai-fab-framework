@@ -1,0 +1,127 @@
+{
+  "id": "can-bus-breakout-board-xiao",
+  "category": "shield",
+  "sku": "",
+  "source_file": "CAN Bus Breakout Board for Seeed Studio XIAO v1.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:34:56Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "can-bus-breakout-board-xiao.glb"
+  },
+  "bbox_zup_mm": [
+    28.12,
+    18.0,
+    11.9
+  ],
+  "bbox_gltf_xyz_mm": [
+    28.12,
+    11.9,
+    18.0
+  ],
+  "glb_size_kb": 100.8,
+  "glb_tris": 5164,
+  "raw_tris": 5164,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 7,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#C8C8C8",
+      "rgba": [
+        200,
+        200,
+        200,
+        255
+      ],
+      "tris": 1752
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#006900",
+      "rgba": [
+        0,
+        105,
+        0,
+        255
+      ],
+      "tris": 1172
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#0B0B0B",
+      "rgba": [
+        11,
+        11,
+        11,
+        255
+      ],
+      "tris": 1100
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#E7C863",
+      "rgba": [
+        231,
+        200,
+        99,
+        255
+      ],
+      "tris": 552
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#C8D4D8",
+      "rgba": [
+        200,
+        212,
+        216,
+        255
+      ],
+      "tris": 280
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#0020FF",
+      "rgba": [
+        0,
+        32,
+        255,
+        255
+      ],
+      "tris": 164
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#5A5A5A",
+      "rgba": [
+        90,
+        90,
+        90,
+        255
+      ],
+      "tris": 144
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

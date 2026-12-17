@@ -33,3 +33,12 @@ kicad_footprint:
   row_spacing_mm: 15.24
   drill_mm: 1.0
   pad_mm: 1.7
+
+model_3d:
+  id: "xiao-esp32s3"
+  glb: "seeed/xiao-esp32s3/xiao-esp32s3.glb"
+  meta: "seeed/xiao-esp32s3/xiao-esp32s3.meta.json"
+  bbox_zup_mm: [22.48, 17.78, 4.46]
+  glb_size_kb: 154.73
+  glb_tris: 7338
+  source: "Seeed Studio Official GrabCAD (normalized Z-Up -> glTF Y-Up)"

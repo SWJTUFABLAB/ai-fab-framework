@@ -1,0 +1,138 @@
+{
+  "id": "xiao-nrf54l15",
+  "category": "xiao",
+  "sku": "101991421",
+  "source_file": "Seeed Studio XIAO nRF54L15.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:39:11Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "xiao-nrf54l15.glb"
+  },
+  "bbox_zup_mm": [
+    17.79,
+    23.28,
+    4.76
+  ],
+  "bbox_gltf_xyz_mm": [
+    17.79,
+    4.76,
+    23.28
+  ],
+  "glb_size_kb": 205.31,
+  "glb_tris": 10954,
+  "raw_tris": 17119,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 8,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#E7C863",
+      "rgba": [
+        231,
+        200,
+        99,
+        255
+      ],
+      "tris": 4795
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#020202",
+      "rgba": [
+        2,
+        2,
+        2,
+        255
+      ],
+      "tris": 2447
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#FFFFFF",
+      "rgba": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "tris": 2607
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#FFFF00",
+      "rgba": [
+        255,
+        255,
+        0,
+        255
+      ],
+      "tris": 694
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#808080",
+      "rgba": [
+        128,
+        128,
+        128,
+        255
+      ],
+      "tris": 140
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#5A5A5A",
+      "rgba": [
+        90,
+        90,
+        90,
+        255
+      ],
+      "tris": 151
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#B1A695",
+      "rgba": [
+        177,
+        166,
+        149,
+        255
+      ],
+      "tris": 108
+    },
+    {
+      "name": "Mat_7",
+      "hex": "#101010",
+      "rgba": [
+        16,
+        16,
+        16,
+        255
+      ],
+      "tris": 12
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

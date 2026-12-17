@@ -4,6 +4,23 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.11.0] - 2026-12-17
+
+### Added
+- **Normalized COTS 3D Hardware Model Library (`catalog/models/seeed/` + `catalog/models/manifest.json`)**:
+  - Batch-converted and audited all **60** official Seeed Studio GrabCAD models (XIAO series, Grove shields/sensors, ePaper driver & display assemblies, 24 GHz mmWave, Wio-E5) into standard multi-material glTF 2.0 `.glb` + `.meta.json` (`PASS=51 / WARN=9 / FAIL=0`, total footprint **12.77 MB**, including inch-to-mm scale correction on `wio-e5-wireless-module`).
+  - Bound `model_3d` metadata to 6 matching `catalog/seeed-cots/*.yaml` cards (`xiao-esp32s3`, `xiao-esp32c3`, `xiao-rp2040`, `xiao-epaper-ee04`, `grove-vision-ai-v2`, `mmwave-24ghz-xiao`) and extended `scripts/validate_catalog.py` to verify optional `model_3d.glb` integrity.
+- **Zero-Dependency GLB I/O & User Model Ingestion Tooling (`tools/fab_models/`, `docs/3d-model-ingestion-guide.md`)**:
+  - `tools/fab_models/glb_io.py`: 100% pure-stdlib GLB 2.0 parser (`parse_glb_to_zup_submeshes`, `inspect_glb_summary`, `glb_to_binary_stl`, `resolve_model_glb`) converting glTF Y-Up to `ai-df` Z-Up coordinates on the fly.
+  - `tools/fab_models/convert_model.py` & `batch_convert.py`: offline STEP/IGES/STL/GLB/ZIP normalizers with adaptive tolerance, `--scale`, `--auto-flat`, compliance audit, and HTML contact sheet generator.
+  - `docs/3d-model-ingestion-guide.md`, `tools/fab_models/README.md`, and `catalog/models/README.md`: complete user-facing specification and CLI guide for importing custom 3D hardware models.
+- **Single-Source 3D Physical Wiring Compiler (`tools/fab_wiring/wiring_3d.py` + `test_wiring_3d.py`)**:
+  - Pure-stdlib 3D harness compiler reading `wiring-manifest.json` (`layout_3d` + `cable_type`) to synthesize twist-free parallel-transport cubic Bezier 3D wiring (`grove_4pin` 4-wire anti-reverse ribbon and `single` conductors) with millimeter length summaries.
+- **Cockpit WebGL 1.0 v2.1 (`tools/fab_cockpit/build_cockpit.py`, `manifest-schema.md`) & Real-GLB 1:1 Section Slicing (`tools/fab_cad/profiles.py`)**:
+  - Extended `context_volumes` with `"shape": "cots_model"` (`model` slug or custom `glb` path), expanding multi-material `.glb` models into 16-bit quantized indexed WebGL submeshes with zero CDN / zero Three.js runtime overhead (inheriting clipping plane, 3D caliper, explode, crease edges, pick FBO, and dark/light theme).
+  - Upgraded Section `04` with a `2D 工程接线图` / `3D 物理接线图` toggle powered by an inline zero-CDN WebGL 1.0 3D wiring viewer with interactive net highlighting.
+  - Added `cots_models` support to `tools/fab_cad/profiles.py` (`slice_stls_to_section_svg`) for direct pure-stdlib `.glb` cross-section slicing over printed enclosures.
+
 ## [0.10.1] - 2026-12-17
 
 ### Added

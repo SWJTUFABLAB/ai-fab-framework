@@ -1,0 +1,127 @@
+{
+  "id": "xiao-esp32s3",
+  "category": "xiao",
+  "sku": "113991114",
+  "source_file": "XIAO-ESP32S3 v3.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:38:07Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "xiao-esp32s3.glb"
+  },
+  "bbox_zup_mm": [
+    22.48,
+    17.78,
+    4.46
+  ],
+  "bbox_gltf_xyz_mm": [
+    22.48,
+    4.46,
+    17.78
+  ],
+  "glb_size_kb": 154.73,
+  "glb_tris": 7338,
+  "raw_tris": 9036,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 7,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#020202",
+      "rgba": [
+        2,
+        2,
+        2,
+        255
+      ],
+      "tris": 2524
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#E7C863",
+      "rgba": [
+        231,
+        200,
+        99,
+        255
+      ],
+      "tris": 1701
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#F6F4E9",
+      "rgba": [
+        246,
+        244,
+        233,
+        255
+      ],
+      "tris": 964
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#0D0D0D",
+      "rgba": [
+        13,
+        13,
+        13,
+        255
+      ],
+      "tris": 805
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#392D1D",
+      "rgba": [
+        57,
+        45,
+        29,
+        255
+      ],
+      "tris": 412
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#5A5A5A",
+      "rgba": [
+        90,
+        90,
+        90,
+        255
+      ],
+      "tris": 836
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#7F8E98",
+      "rgba": [
+        127,
+        142,
+        152,
+        255
+      ],
+      "tris": 96
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

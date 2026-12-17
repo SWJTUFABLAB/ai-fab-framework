@@ -33,3 +33,12 @@ kicad_footprint:
   row_spacing_mm: 15.24
   drill_mm: 1.0
   pad_mm: 1.65
+
+model_3d:
+  id: "xiao-rp2040"
+  glb: "seeed/xiao-rp2040/xiao-rp2040.glb"
+  meta: "seeed/xiao-rp2040/xiao-rp2040.meta.json"
+  bbox_zup_mm: [17.5, 22.0, 4.4]
+  glb_size_kb: 106.86
+  glb_tris: 5612
+  source: "Seeed Studio Official GrabCAD (normalized Z-Up -> glTF Y-Up)"

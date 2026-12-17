@@ -1,0 +1,127 @@
+{
+  "id": "xiao-samd21-aka-seeeduino-xiao",
+  "category": "xiao",
+  "sku": "102010328",
+  "source_file": "Seeeduino XIAO SAMD21 v4.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:39:48Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "xiao-samd21-aka-seeeduino-xiao.glb"
+  },
+  "bbox_zup_mm": [
+    22.6,
+    17.9,
+    4.51
+  ],
+  "bbox_gltf_xyz_mm": [
+    22.6,
+    4.51,
+    17.9
+  ],
+  "glb_size_kb": 140.4,
+  "glb_tris": 6082,
+  "raw_tris": 10864,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 7,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#FFFFFF",
+      "rgba": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "tris": 1753
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#030303",
+      "rgba": [
+        3,
+        3,
+        3,
+        255
+      ],
+      "tris": 1945
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#FF9F37",
+      "rgba": [
+        255,
+        159,
+        55,
+        255
+      ],
+      "tris": 971
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#5A5A5A",
+      "rgba": [
+        90,
+        90,
+        90,
+        255
+      ],
+      "tris": 1084
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#363636",
+      "rgba": [
+        54,
+        54,
+        54,
+        255
+      ],
+      "tris": 189
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#5F5651",
+      "rgba": [
+        95,
+        86,
+        81,
+        255
+      ],
+      "tris": 96
+    },
+    {
+      "name": "Mat_7",
+      "hex": "#9A9D9A",
+      "rgba": [
+        154,
+        157,
+        154,
+        255
+      ],
+      "tris": 44
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "rx=-90",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

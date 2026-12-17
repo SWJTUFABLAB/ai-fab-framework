@@ -1,0 +1,141 @@
+{
+  "id": "cob-led-driver-board-xiao",
+  "category": "shield",
+  "sku": "100079172",
+  "source_file": "COB LED Driver Board for Seeed Studio XIAO.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:35:50Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "cob-led-driver-board-xiao.glb"
+  },
+  "bbox_zup_mm": [
+    28.77,
+    41.98,
+    12.1
+  ],
+  "bbox_gltf_xyz_mm": [
+    28.77,
+    12.1,
+    41.98
+  ],
+  "glb_size_kb": 385.36,
+  "glb_tris": 19576,
+  "raw_tris": 104065,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 8,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#DADA60",
+      "rgba": [
+        218,
+        218,
+        96,
+        255
+      ],
+      "tris": 4315
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#0D0D0D",
+      "rgba": [
+        13,
+        13,
+        13,
+        255
+      ],
+      "tris": 2091
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#A8A8A8",
+      "rgba": [
+        168,
+        168,
+        168,
+        255
+      ],
+      "tris": 6629
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#050505",
+      "rgba": [
+        5,
+        5,
+        5,
+        255
+      ],
+      "tris": 3068
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#4F2E00",
+      "rgba": [
+        79,
+        46,
+        0,
+        255
+      ],
+      "tris": 497
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#868686",
+      "rgba": [
+        134,
+        134,
+        134,
+        255
+      ],
+      "tris": 1266
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#1DBA4E",
+      "rgba": [
+        29,
+        186,
+        78,
+        255
+      ],
+      "tris": 796
+    },
+    {
+      "name": "Mat_7",
+      "hex": "#FFFFFF",
+      "rgba": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "tris": 914
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "rx=-90",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "WARN",
+    "warnings": [
+      "GLB size 385.36 KB exceeds 250 KB soft budget",
+      "Triangle count 19576 exceeds 12000 soft budget"
+    ]
+  }
+}

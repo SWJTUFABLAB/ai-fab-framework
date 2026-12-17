@@ -1,0 +1,105 @@
+{
+  "id": "xiao-rp2040",
+  "category": "xiao",
+  "sku": "102010428",
+  "source_file": "Seeed Studio XIAO RP2040 v26.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:39:37Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "xiao-rp2040.glb"
+  },
+  "bbox_zup_mm": [
+    17.5,
+    22.0,
+    4.4
+  ],
+  "bbox_gltf_xyz_mm": [
+    17.5,
+    4.4,
+    22.0
+  ],
+  "glb_size_kb": 106.86,
+  "glb_tris": 5612,
+  "raw_tris": 7510,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 5,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#020202",
+      "rgba": [
+        2,
+        2,
+        2,
+        255
+      ],
+      "tris": 2213
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#5A5A5A",
+      "rgba": [
+        90,
+        90,
+        90,
+        255
+      ],
+      "tris": 1417
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#E7C863",
+      "rgba": [
+        231,
+        200,
+        99,
+        255
+      ],
+      "tris": 1288
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#EDBE51",
+      "rgba": [
+        237,
+        190,
+        81,
+        255
+      ],
+      "tris": 496
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#EBEBE5",
+      "rgba": [
+        235,
+        235,
+        229,
+        255
+      ],
+      "tris": 198
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "rx=-90",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

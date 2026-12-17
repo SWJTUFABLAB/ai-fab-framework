@@ -1,0 +1,105 @@
+{
+  "id": "1-54-flexible-monochrome-eink-epaper-display-with-152x152-px",
+  "category": "display",
+  "sku": "308030043",
+  "source_file": "1.54 Flexible Monochrome eInk_.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:34:36Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "1-54-flexible-monochrome-eink-epaper-display-with-152x152-px.glb"
+  },
+  "bbox_zup_mm": [
+    31.78,
+    52.16,
+    0.18
+  ],
+  "bbox_gltf_xyz_mm": [
+    31.78,
+    0.18,
+    52.16
+  ],
+  "glb_size_kb": 91.73,
+  "glb_tris": 3992,
+  "raw_tris": 6110,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 5,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#EBEBE5",
+      "rgba": [
+        235,
+        235,
+        229,
+        255
+      ],
+      "tris": 2445
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#2C2C2C",
+      "rgba": [
+        44,
+        44,
+        44,
+        255
+      ],
+      "tris": 1329
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#5A5A5A",
+      "rgba": [
+        90,
+        90,
+        90,
+        255
+      ],
+      "tris": 110
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#1E0700",
+      "rgba": [
+        30,
+        7,
+        0,
+        255
+      ],
+      "tris": 106
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#E7C863",
+      "rgba": [
+        231,
+        200,
+        99,
+        255
+      ],
+      "tris": 2
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

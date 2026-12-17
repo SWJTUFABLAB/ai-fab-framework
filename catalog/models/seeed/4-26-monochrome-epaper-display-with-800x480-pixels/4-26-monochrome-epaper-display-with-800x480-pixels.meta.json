@@ -1,0 +1,116 @@
+{
+  "id": "4-26-monochrome-epaper-display-with-800x480-pixels",
+  "category": "display",
+  "sku": "114993631",
+  "source_file": "4.26in Monochrome ePaper Display with 800x480 Pixels.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:34:45Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "4-26-monochrome-epaper-display-with-800x480-pixels.glb"
+  },
+  "bbox_zup_mm": [
+    62.37,
+    144.48,
+    0.9
+  ],
+  "bbox_gltf_xyz_mm": [
+    62.37,
+    0.9,
+    144.48
+  ],
+  "glb_size_kb": 130.19,
+  "glb_tris": 6074,
+  "raw_tris": 6098,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 6,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#020202",
+      "rgba": [
+        2,
+        2,
+        2,
+        255
+      ],
+      "tris": 4380
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#EBEBE5",
+      "rgba": [
+        235,
+        235,
+        229,
+        255
+      ],
+      "tris": 1614
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#737373",
+      "rgba": [
+        115,
+        115,
+        115,
+        255
+      ],
+      "tris": 58
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#FF3B00",
+      "rgba": [
+        255,
+        59,
+        0,
+        255
+      ],
+      "tris": 18
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#E7C863",
+      "rgba": [
+        231,
+        200,
+        99,
+        255
+      ],
+      "tris": 2
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#5A5A5A",
+      "rgba": [
+        90,
+        90,
+        90,
+        255
+      ],
+      "tris": 2
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "id": "epaper-driver-board-xiao",
+  "category": "shield",
+  "sku": "114993558",
+  "source_file": "ePaper Driver Board for Seeed Studio XIAO v1.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:36:01Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "epaper-driver-board-xiao.glb"
+  },
+  "bbox_zup_mm": [
+    25.79,
+    42.0,
+    7.91
+  ],
+  "bbox_gltf_xyz_mm": [
+    25.79,
+    7.91,
+    42.0
+  ],
+  "glb_size_kb": 246.39,
+  "glb_tris": 13556,
+  "raw_tris": 19100,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 7,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#FFAD00",
+      "rgba": [
+        255,
+        173,
+        0,
+        255
+      ],
+      "tris": 7576
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#D6D6D6",
+      "rgba": [
+        214,
+        214,
+        214,
+        255
+      ],
+      "tris": 3310
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#050505",
+      "rgba": [
+        5,
+        5,
+        5,
+        255
+      ],
+      "tris": 950
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#E7C863",
+      "rgba": [
+        231,
+        200,
+        99,
+        255
+      ],
+      "tris": 588
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#121212",
+      "rgba": [
+        18,
+        18,
+        18,
+        255
+      ],
+      "tris": 448
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#5A5A5A",
+      "rgba": [
+        90,
+        90,
+        90,
+        255
+      ],
+      "tris": 404
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#C8D4D8",
+      "rgba": [
+        200,
+        212,
+        216,
+        255
+      ],
+      "tris": 280
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "WARN",
+    "warnings": [
+      "Triangle count 13556 exceeds 12000 soft budget"
+    ]
+  }
+}

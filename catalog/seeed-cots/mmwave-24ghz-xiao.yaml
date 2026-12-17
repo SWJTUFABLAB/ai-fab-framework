@@ -36,3 +36,12 @@ kicad_footprint:
   name: "Mimosa:XIAO-2x7-2.54mm (stacked)"
   standard_fallback: "2x Connector_PinHeader_2.54mm:PinHeader_1x07_P2.54mm_Vertical (row_pitch=15.24mm)"
   pitch_mm: 2.54
+
+model_3d:
+  id: "24ghz-mmwave-human-static-presence-sensor-xiao"
+  glb: "seeed/24ghz-mmwave-human-static-presence-sensor-xiao/24ghz-mmwave-human-static-presence-sensor-xiao.glb"
+  meta: "seeed/24ghz-mmwave-human-static-presence-sensor-xiao/24ghz-mmwave-human-static-presence-sensor-xiao.meta.json"
+  bbox_zup_mm: [20.95, 17.78, 1.91]
+  glb_size_kb: 81.32
+  glb_tris: 3866
+  source: "Seeed Studio Official GrabCAD (normalized Z-Up -> glTF Y-Up)"

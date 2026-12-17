@@ -1,0 +1,138 @@
+{
+  "id": "wi-fi-halow-module-xiao",
+  "category": "shield",
+  "sku": "109100041",
+  "source_file": "Wi-Fi HaLow Module for Seeed Studio XIAO v3.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:39:49Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "wi-fi-halow-module-xiao.glb"
+  },
+  "bbox_zup_mm": [
+    25.0,
+    42.0,
+    7.64
+  ],
+  "bbox_gltf_xyz_mm": [
+    25.0,
+    7.64,
+    42.0
+  ],
+  "glb_size_kb": 124.91,
+  "glb_tris": 6386,
+  "raw_tris": 6387,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 8,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#090909",
+      "rgba": [
+        9,
+        9,
+        9,
+        255
+      ],
+      "tris": 2244
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#E7C863",
+      "rgba": [
+        231,
+        200,
+        99,
+        255
+      ],
+      "tris": 1344
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#003700",
+      "rgba": [
+        0,
+        55,
+        0,
+        255
+      ],
+      "tris": 672
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#97A3DA",
+      "rgba": [
+        151,
+        163,
+        218,
+        255
+      ],
+      "tris": 546
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#FF9F37",
+      "rgba": [
+        255,
+        159,
+        55,
+        255
+      ],
+      "tris": 484
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#0D0D0D",
+      "rgba": [
+        13,
+        13,
+        13,
+        255
+      ],
+      "tris": 460
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#FFE070",
+      "rgba": [
+        255,
+        224,
+        112,
+        255
+      ],
+      "tris": 356
+    },
+    {
+      "name": "Mat_7",
+      "hex": "#C8D4D8",
+      "rgba": [
+        200,
+        212,
+        216,
+        255
+      ],
+      "tris": 280
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

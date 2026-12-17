@@ -1,0 +1,141 @@
+{
+  "id": "xiao-epaper-display-board-esp32-s3-ee05",
+  "category": "display",
+  "sku": "100057220",
+  "source_file": "XIAO ePaper Display Board EE05.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:41:15Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "xiao-epaper-display-board-esp32-s3-ee05.glb"
+  },
+  "bbox_zup_mm": [
+    53.68,
+    27.18,
+    7.17
+  ],
+  "bbox_gltf_xyz_mm": [
+    53.68,
+    7.17,
+    27.18
+  ],
+  "glb_size_kb": 684.54,
+  "glb_tris": 34509,
+  "raw_tris": 66671,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 8,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#737373",
+      "rgba": [
+        115,
+        115,
+        115,
+        255
+      ],
+      "tris": 8892
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#FFFFFF",
+      "rgba": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "tris": 8509
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#5A5A5A",
+      "rgba": [
+        90,
+        90,
+        90,
+        255
+      ],
+      "tris": 1626
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#A4A392",
+      "rgba": [
+        164,
+        163,
+        146,
+        255
+      ],
+      "tris": 2263
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#020202",
+      "rgba": [
+        2,
+        2,
+        2,
+        255
+      ],
+      "tris": 3792
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#131313",
+      "rgba": [
+        19,
+        19,
+        19,
+        255
+      ],
+      "tris": 2539
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#E59833",
+      "rgba": [
+        229,
+        152,
+        51,
+        255
+      ],
+      "tris": 4213
+    },
+    {
+      "name": "Mat_7",
+      "hex": "#F6F4E9",
+      "rgba": [
+        246,
+        244,
+        233,
+        255
+      ],
+      "tris": 2675
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "rx=-90",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "WARN",
+    "warnings": [
+      "GLB size 684.54 KB exceeds 250 KB soft budget",
+      "Triangle count 34509 exceeds 12000 soft budget"
+    ]
+  }
+}

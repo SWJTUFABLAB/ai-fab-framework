@@ -452,24 +452,33 @@ def assert_proportion_budget(
     }
 
 
-def _slice_stl_segments(
-    stl_path: Path,
+def _transform_vertex_xyz(
+    v: tuple[float, float, float],
+    offset: Sequence[float] = (0.0, 0.0, 0.0),
+    rotation_deg: Sequence[float] = (0.0, 0.0, 0.0),
+    scale: float = 1.0,
+) -> tuple[float, float, float]:
+    """Apply scale -> intrinsic XYZ Euler rotation (Rz @ Ry @ Rx) -> translation in Z-Up mm."""
+    x, y, z = v[0] * scale, v[1] * scale, v[2] * scale
+    rx, ry, rz = math.radians(rotation_deg[0]), math.radians(rotation_deg[1]), math.radians(rotation_deg[2])
+    if rx:
+        cx, sx = math.cos(rx), math.sin(rx)
+        y, z = y * cx - z * sx, y * sx + z * cx
+    if ry:
+        cy, sy = math.cos(ry), math.sin(ry)
+        x, z = x * cy + z * sy, -x * sy + z * cy
+    if rz:
+        cz, sz = math.cos(rz), math.sin(rz)
+        x, y = x * cz - y * sz, x * sz + y * cz
+    return (x + offset[0], y + offset[1], z + offset[2])
+
+
+def _slice_tris_segments(
+    tris: Sequence[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]],
     plane: str = "yz",
     plane_offset: float = 0.0,
 ) -> list[tuple[tuple[float, float], tuple[float, float]]]:
-    """Intersect every triangle of a binary STL with plane X=offset ('yz') or Y=offset ('xz').
-
-    Returns 2D line segments `((u0, z0), (u1, z1))` in millimeters.
-    """
-    import struct
-
-    data = stl_path.read_bytes()
-    if len(data) < 84:
-        raise ValueError(f"Invalid binary STL: {stl_path}")
-    n_tris = struct.unpack_from("<I", data, 80)[0]
-    if len(data) != 84 + n_tris * 50:
-        raise ValueError(f"Non-binary or corrupt STL: {stl_path}")
-
+    """Intersect a list of 3D Z-Up triangles with plane X=offset ('yz') or Y=offset ('xz')."""
     p = plane.lower()
     if p not in ("yz", "xz"):
         raise ValueError(f"plane must be 'yz' (X=const) or 'xz' (Y=const), got {plane!r}")
@@ -478,15 +487,7 @@ def _slice_stl_segments(
     eps = 1e-6
 
     segs: list[tuple[tuple[float, float], tuple[float, float]]] = []
-    off = 84
-    for _ in range(n_tris):
-        vals = struct.unpack_from("<9f", data, off + 12)
-        off += 50
-        verts = (
-            (vals[0], vals[1], vals[2]),
-            (vals[3], vals[4], vals[5]),
-            (vals[6], vals[7], vals[8]),
-        )
+    for verts in tris:
         d = [v[axis_idx] - plane_offset for v in verts]
         if (d[0] > eps and d[1] > eps and d[2] > eps) or (d[0] < -eps and d[1] < -eps and d[2] < -eps):
             continue
@@ -511,6 +512,75 @@ def _slice_stl_segments(
         if len(uniq) == 2:
             segs.append((uniq[0], uniq[1]))
     return segs
+
+
+def _slice_stl_segments(
+    stl_path: Path,
+    plane: str = "yz",
+    plane_offset: float = 0.0,
+    offset: Sequence[float] = (0.0, 0.0, 0.0),
+    rotation_deg: Sequence[float] = (0.0, 0.0, 0.0),
+    scale: float = 1.0,
+) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """Intersect every triangle of a binary STL with plane X=offset ('yz') or Y=offset ('xz').
+
+    Returns 2D line segments `((u0, z0), (u1, z1))` in millimeters.
+    """
+    import struct
+
+    data = stl_path.read_bytes()
+    if len(data) < 84:
+        raise ValueError(f"Invalid binary STL: {stl_path}")
+    n_tris = struct.unpack_from("<I", data, 80)[0]
+    if len(data) != 84 + n_tris * 50:
+        raise ValueError(f"Non-binary or corrupt STL: {stl_path}")
+
+    has_xf = (
+        any(abs(c) > 1e-9 for c in offset)
+        or any(abs(c) > 1e-9 for c in rotation_deg)
+        or abs(scale - 1.0) > 1e-9
+    )
+    tris: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]] = []
+    off = 84
+    for _ in range(n_tris):
+        vals = struct.unpack_from("<9f", data, off + 12)
+        off += 50
+        v0 = (vals[0], vals[1], vals[2])
+        v1 = (vals[3], vals[4], vals[5])
+        v2 = (vals[6], vals[7], vals[8])
+        if has_xf:
+            v0 = _transform_vertex_xyz(v0, offset, rotation_deg, scale)
+            v1 = _transform_vertex_xyz(v1, offset, rotation_deg, scale)
+            v2 = _transform_vertex_xyz(v2, offset, rotation_deg, scale)
+        tris.append((v0, v1, v2))
+    return _slice_tris_segments(tris, plane=plane, plane_offset=plane_offset)
+
+
+def _slice_glb_segments(
+    glb_path: Path,
+    plane: str = "yz",
+    plane_offset: float = 0.0,
+    offset: Sequence[float] = (0.0, 0.0, 0.0),
+    rotation_deg: Sequence[float] = (0.0, 0.0, 0.0),
+    scale: float = 1.0,
+) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """Slice a standard glTF `.glb` COTS model directly in Z-Up engineering coordinates (pure stdlib)."""
+    import sys
+
+    tools_dir = str(Path(__file__).resolve().parents[1])
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    from fab_models.glb_io import parse_glb_to_zup_submeshes
+
+    submeshes = parse_glb_to_zup_submeshes(
+        glb_path,
+        position=offset,
+        rotation_deg=rotation_deg,
+        scale=scale,
+        yup_to_zup=True,
+    )
+    all_tris = [tri for sm in submeshes for tri in sm["tris"]]
+    return _slice_tris_segments(all_tris, plane=plane, plane_offset=plane_offset)
 
 
 def _text_width_px(text: str, font_size: float = 10.5) -> float:
@@ -645,14 +715,17 @@ def slice_stls_to_section_svg(
     plane: str = "yz",
     plane_offset: float = 0.0,
     cots_boxes: Sequence[dict[str, Any]] | None = None,
+    cots_models: Sequence[dict[str, Any]] | None = None,
     rays: Sequence[dict[str, Any]] | None = None,
     title: str | None = None,
     scale_px_per_mm: float = 6.0,
 ) -> Path:
-    """Slice real exported binary STLs along X=0 ('yz') or Y=0 ('xz') into a 1:1 SVG cross-section.
+    """Slice real exported binary STLs (and optional COTS `.glb`/`.stl` models) along X=0 ('yz') or Y=0 ('xz') into a 1:1 SVG cross-section.
 
-    Features (v0.9.1):
+    Features (v0.11.0):
       - Stitches slice segments into closed loops with 45-deg CAD section hatching (evenodd cavities)
+      - Overlays real COTS 3D models (`cots_models`: `.glb` or `.stl` with `position`/`rotation_deg`/`scale`)
+        directly on top of printed enclosures for 1:1 true internal clearance verification
       - Embeds millimeter coordinate metadata (`data-plane`, `data-vu0`, `data-vz1`, `data-scale`)
         for interactive cursor readout & 2D caliper measurement in the cockpit
       - Automatic outer span/height dimension lines + Z/U axis ticks
@@ -661,6 +734,7 @@ def slice_stls_to_section_svg(
     """
     palette = ["#C2631A", "#2563EB", "#0F766E", "#D97706", "#7C3AED", "#DC2626", "#0891B2", "#16A34A"]
     cots_boxes = list(cots_boxes or [])
+    cots_models = list(cots_models or [])
     rays = list(rays or [])
     p_lower = plane.lower()
     p_upper = plane.upper()
@@ -686,11 +760,46 @@ def slice_stls_to_section_svg(
             stl_p = Path(spec["path"])
             name = str(spec.get("name") or stl_p.stem)
             col = str(spec.get("color") or palette[idx % len(palette)])
+            pos = tuple(spec.get("position", (0.0, 0.0, 0.0)))
+            rot = tuple(spec.get("rotation_deg", (0.0, 0.0, 0.0)))
+            scl = float(spec.get("scale", 1.0))
         else:
             stl_p = Path(spec)
             name = stl_p.stem
             col = palette[idx % len(palette)]
-        segs = _slice_stl_segments(stl_p, plane=plane, plane_offset=plane_offset)
+            pos, rot, scl = (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), 1.0
+        if stl_p.suffix.lower() == ".glb":
+            segs = _slice_glb_segments(stl_p, plane=plane, plane_offset=plane_offset, offset=pos, rotation_deg=rot, scale=scl)
+        else:
+            segs = _slice_stl_segments(stl_p, plane=plane, plane_offset=plane_offset, offset=pos, rotation_deg=rot, scale=scl)
+        for (u0, z0), (u1, z1) in segs:
+            _acc(u0, z0)
+            _acc(u1, z1)
+        loops, open_segs = _stitch_segments_to_loops(segs)
+        sliced_parts.append({"name": name, "color": col, "segments": segs, "loops": loops, "open_segs": open_segs})
+
+    for idx, cm in enumerate(cots_models):
+        raw_ref = str(cm.get("path") or cm.get("glb") or cm.get("model") or "")
+        mp = Path(raw_ref)
+        if not mp.is_file():
+            import sys as _sys
+            _tools_dir = str(Path(__file__).resolve().parents[1])
+            if _tools_dir not in _sys.path:
+                _sys.path.insert(0, _tools_dir)
+            from fab_models.glb_io import resolve_model_glb as _resolve_glb
+            resolved = _resolve_glb(raw_ref)
+            if resolved is None:
+                raise FileNotFoundError(f"COTS model not found for section slice: {raw_ref}")
+            mp = resolved
+        name = str(cm.get("name") or f"COTS: {mp.stem}")
+        col = str(cm.get("color") or "#059669")
+        pos = tuple(cm.get("position", (0.0, 0.0, 0.0)))
+        rot = tuple(cm.get("rotation_deg", (0.0, 0.0, 0.0)))
+        scl = float(cm.get("scale", 1.0))
+        if mp.suffix.lower() == ".glb":
+            segs = _slice_glb_segments(mp, plane=plane, plane_offset=plane_offset, offset=pos, rotation_deg=rot, scale=scl)
+        else:
+            segs = _slice_stl_segments(mp, plane=plane, plane_offset=plane_offset, offset=pos, rotation_deg=rot, scale=scl)
         for (u0, z0), (u1, z1) in segs:
             _acc(u0, z0)
             _acc(u1, z1)

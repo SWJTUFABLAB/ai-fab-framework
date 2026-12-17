@@ -1,0 +1,141 @@
+{
+  "id": "opendisplay-7-3-color-kit-casing-xiao-en04-epaper-board-7-3-full-color-epaper-display",
+  "category": "kit",
+  "sku": "",
+  "source_file": "EN04_7.3inch.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:37:52Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "opendisplay-7-3-color-kit-casing-xiao-en04-epaper-board-7-3-full-color-epaper-display.glb"
+  },
+  "bbox_zup_mm": [
+    177.6,
+    116.92,
+    49.83
+  ],
+  "bbox_gltf_xyz_mm": [
+    177.6,
+    49.83,
+    116.92
+  ],
+  "glb_size_kb": 1758.99,
+  "glb_tris": 91368,
+  "raw_tris": 144244,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 8,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#727272",
+      "rgba": [
+        114,
+        114,
+        114,
+        255
+      ],
+      "tris": 24921
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#A4A392",
+      "rgba": [
+        164,
+        163,
+        146,
+        255
+      ],
+      "tris": 11242
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#EDEDED",
+      "rgba": [
+        237,
+        237,
+        237,
+        255
+      ],
+      "tris": 14791
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#5A5A5A",
+      "rgba": [
+        90,
+        90,
+        90,
+        255
+      ],
+      "tris": 10653
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#030303",
+      "rgba": [
+        3,
+        3,
+        3,
+        255
+      ],
+      "tris": 7971
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#FFFF00",
+      "rgba": [
+        255,
+        255,
+        0,
+        255
+      ],
+      "tris": 6249
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#FFFFFF",
+      "rgba": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "tris": 8244
+    },
+    {
+      "name": "Mat_7",
+      "hex": "#143324",
+      "rgba": [
+        20,
+        51,
+        36,
+        255
+      ],
+      "tris": 7297
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "WARN",
+    "warnings": [
+      "GLB size 1758.99 KB exceeds 250 KB soft budget",
+      "Triangle count 91368 exceeds 12000 soft budget"
+    ]
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "id": "2-13-quadruple-color-eink-epaper-display-with-122x250-px",
+  "category": "display",
+  "sku": "104990846",
+  "source_file": "2.13 in Quadruple Color eInk_.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:34:39Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "2-13-quadruple-color-eink-epaper-display-with-122x250-px.glb"
+  },
+  "bbox_zup_mm": [
+    73.41,
+    29.33,
+    1.1
+  ],
+  "bbox_gltf_xyz_mm": [
+    73.41,
+    1.1,
+    29.33
+  ],
+  "glb_size_kb": 126.15,
+  "glb_tris": 5964,
+  "raw_tris": 6012,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 4,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#020202",
+      "rgba": [
+        2,
+        2,
+        2,
+        255
+      ],
+      "tris": 4354
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#EFE9E9",
+      "rgba": [
+        239,
+        233,
+        233,
+        255
+      ],
+      "tris": 1590
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#D22300",
+      "rgba": [
+        210,
+        35,
+        0,
+        255
+      ],
+      "tris": 18
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#E7C863",
+      "rgba": [
+        231,
+        200,
+        99,
+        255
+      ],
+      "tris": 2
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

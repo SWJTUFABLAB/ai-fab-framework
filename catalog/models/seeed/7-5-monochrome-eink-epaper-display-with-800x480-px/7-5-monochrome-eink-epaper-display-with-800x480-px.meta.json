@@ -1,0 +1,138 @@
+{
+  "id": "7-5-monochrome-eink-epaper-display-with-800x480-px",
+  "category": "display",
+  "sku": "308030054",
+  "source_file": "7.5 in Monochrome eInk  Display with 800x480 Pixels_.step",
+  "source_format": "step",
+  "source_url": "https://grabcad.com/seeed.studio-2/models",
+  "generated_at": "2026-12-17T23:34:50Z",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "files": {
+    "glb": "7-5-monochrome-eink-epaper-display-with-800x480-px.glb"
+  },
+  "bbox_zup_mm": [
+    135.47,
+    170.4,
+    1.19
+  ],
+  "bbox_gltf_xyz_mm": [
+    135.47,
+    1.19,
+    170.4
+  ],
+  "glb_size_kb": 92.14,
+  "glb_tris": 3358,
+  "raw_tris": 6356,
+  "envelope_stl_kb": 0.0,
+  "envelope_stl_tris": 0,
+  "materials": 8,
+  "has_native_color": true,
+  "material_breakdown": [
+    {
+      "name": "Mat_0",
+      "hex": "#5A5A5A",
+      "rgba": [
+        90,
+        90,
+        90,
+        255
+      ],
+      "tris": 638
+    },
+    {
+      "name": "Mat_1",
+      "hex": "#080808",
+      "rgba": [
+        8,
+        8,
+        8,
+        255
+      ],
+      "tris": 1052
+    },
+    {
+      "name": "Mat_2",
+      "hex": "#C0C8C0",
+      "rgba": [
+        192,
+        200,
+        192,
+        255
+      ],
+      "tris": 819
+    },
+    {
+      "name": "Mat_3",
+      "hex": "#6F240A",
+      "rgba": [
+        111,
+        36,
+        10,
+        255
+      ],
+      "tris": 332
+    },
+    {
+      "name": "Mat_4",
+      "hex": "#E2E2E2",
+      "rgba": [
+        226,
+        226,
+        226,
+        255
+      ],
+      "tris": 269
+    },
+    {
+      "name": "Mat_5",
+      "hex": "#D4E9D4",
+      "rgba": [
+        212,
+        233,
+        212,
+        255
+      ],
+      "tris": 151
+    },
+    {
+      "name": "Mat_6",
+      "hex": "#FFFFFF",
+      "rgba": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "tris": 57
+    },
+    {
+      "name": "Mat_7",
+      "hex": "#383F43",
+      "rgba": [
+        56,
+        63,
+        67,
+        255
+      ],
+      "tris": 40
+    }
+  ],
+  "orientation": {
+    "auto_flat": true,
+    "auto_flat_rot": "rx=-90",
+    "rotate_deg": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "unit_scale_applied": 1000.0
+  },
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "warnings": []
+  }
+}

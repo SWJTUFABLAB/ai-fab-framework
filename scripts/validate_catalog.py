@@ -88,6 +88,18 @@ def validate_catalog() -> tuple[int, list[str], list[str]]:
         elif ev == "E0_unverified":
             warnings.append(f"[CATALOG] {rel} is E0_unverified — tight-fit 3D brackets are blocked until verified.")
 
+        # Optional 3D model link verification (catalog/models/...)
+        if "model_3d" in data:
+            raw_text = yf.read_text(encoding="utf-8")
+            m_glb = re.search(r"(?m)^\s+glb:\s*[\"']?([^\"'\n#]+?)[\"']?\s*$", raw_text)
+            if not m_glb:
+                errors.append(f"[CATALOG] {rel} declares model_3d but is missing model_3d.glb path")
+            else:
+                glb_rel = m_glb.group(1).strip()
+                glb_path = (CATALOG_ROOT / "models" / glb_rel).resolve()
+                if not glb_path.is_file():
+                    errors.append(f"[CATALOG] {rel} references missing 3D model: catalog/models/{glb_rel}")
+
     return len(yaml_files), errors, warnings
 
 
