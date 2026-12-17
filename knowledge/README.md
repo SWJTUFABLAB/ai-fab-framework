@@ -167,11 +167,11 @@ inbox → triaged → queued → testing → validated → distilled
 3. 再把重复、稳定的公开来源监测与索引步骤自动化。
 4. 只有当条目和关联明显增加后，才考虑数据库、全文索引或向量检索；首版仍以 Markdown、结构化字段和链接为准。
 
-## 11. 当前文件与知识资产总览（截至 2026-12-12）
+## 11. 当前文件与知识资产总览（截至 2026-12-17）
 
 - **制度与模板**：[AI Agent 协作契约](../AGENTS.md) ｜ [正交三视图定妆板提示词模板](../templates/ortho-3view-prompt-template.md) ｜ [来源注册表](source-registry.md) ｜ [研究队列](research-queue.md) ｜ [经验卡模板](../templates/lesson-card.md) ｜ [阶段复盘模板](../templates/knowledge-review.md) ｜ [人机对标模板](../templates/diff-report.md) ｜ [仓库校验脚本](../scripts/validate_repo.py)
 - **垂类领域知识包（`knowledge/domains/` + `catalog/`）**：[微型多旋翼领域工程规范（Micro-UAV Domain Pack）](domains/micro-uav.md) ｜ [微型无人机 COTS 参数库](../catalog/micro-uav/README.md)（8 张 E1 卡 + `tools/fab_gates/uav_gate.py`）
-- **前沿技术研究卡（`research/RES-0001` ~ `RES-0017`，共 17 篇）**：最新新增 [RES-0017｜微型多旋翼重量、推重比与 FDM 工艺红线基准调研](../research/RES-0017-micro-uav-benchmarks-and-thrust-data.md)、[RES-0016｜效果图 → 正交三视图 → 参数化 CAD 模型的 2026 成熟管线与确定性裁判调研](../research/RES-0016-render-to-ortho-to-parametric-cad-pipeline.md)
+- **前沿技术研究卡（`research/RES-0001` ~ `RES-0018`，共 18 篇）**：最新新增 [RES-0018｜Sculta 纯 Rust 无头 3D/B-Rep 引擎调研与引入可行性评估](../research/RES-0018-sculta-pure-rust-cad-engine-evaluation.md)（配套评估方案 [EXP-0103](../experiments/EXP-0103-sculta-vs-manifold3d-enclosure-ab.md)）、[RES-0017｜微型多旋翼重量、推重比与 FDM 工艺红线基准调研](../research/RES-0017-micro-uav-benchmarks-and-thrust-data.md)、[RES-0016｜效果图 → 正交三视图 → 参数化 CAD 模型的 2026 成熟管线与确定性裁判调研](../research/RES-0016-render-to-ortho-to-parametric-cad-pipeline.md)
 - **阶段工程复盘（5 篇）**：
   - [REVIEW-0001｜Project 01 设计完成态复盘](reviews/REVIEW-0001-project01-design-complete.md)
   - [REVIEW-0002｜Project 01 机械 DFMA 迭代复盘](reviews/REVIEW-0002-project01-mechanical-dfma-iteration.md)
