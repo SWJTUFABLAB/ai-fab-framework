@@ -27,3 +27,13 @@
    - 依据 [RES-0016](../../research/RES-0016-render-to-ortho-to-parametric-cad-pipeline.md)（VISTA-CAD 2026 范式：VLM 提修改建议，确定性算法当裁判，杜绝 VLM 自夸自判）：
      - `python3 tools/fab_cad/ortho_measure.py analyze design/concept-ortho-3view.png --outer-d 78.0`：自动切分 `FRONT | SIDE | TOP` 三视图（自动过滤底部文字标签），校验跨视图高/宽一致性，并输出精确 `H/D`、`bottom_taper_ratio`、`top_slope_deg` 与 16 段缩放后 `(r, z)` 外轮廓。
      - `python3 tools/fab_cad/ortho_measure.py compare design/concept-ortho-3view.png guide/_qa_shots/dfm-multiview.png --ref-grid 3x1 --ref-cell 1 --cad-grid 2x2 --cad-cell 2`：计算确定性 **Silhouette IoU**（目标 `≥ 0.85`）、**Boundary F1** 与 `hd_error`，仅当客观得分提升时接受 CAD 修订。
+
+5. **`sculta_bridge.py`（v0.10.1 新增：可选外部 Sculta 纯 Rust 3D/B-Rep 进程桥接）**
+   - 依据 [RES-0018](../../research/RES-0018-sculta-pure-rust-cad-engine-evaluation.md) 与 [EXP-0103](../../experiments/EXP-0103-sculta-vs-manifold3d-enclosure-ab.md)（G1–G6 全部通过，E2）：纯标准库 MIT 包装器，仅通过 `subprocess` 调用用户本机独立安装的 `sculta` CLI（GPL-3.0 隔离边界，不合入任何 GPL 源码或 WASM），默认强制 `units("mm")` + `--unit mm --strict`，并同步导出 `.stl` / `.3mf` / 解析 `.step` 及 ISO-10303-21 实体审计。
+   - **硬约束**：`sculta lint` 不替代本仓制造门禁，所有导出的 `print/*.stl` 仍必须通过 `tools/fab_gates/dfm_gate.py` 与 `tools/fab_gates/assembly_gate.py`；保留 Python + `manifold3d` 作为零外置二进制兜底内核。
+   - 常用命令：
+     ```bash
+     python3 tools/fab_cad/sculta_bridge.py check --allow-npx
+     python3 tools/fab_cad/sculta_bridge.py eval model.sculta --out model.stl --out model.step
+     python3 tools/fab_cad/sculta_bridge.py audit-step design/exports/step/base.step
+     ```

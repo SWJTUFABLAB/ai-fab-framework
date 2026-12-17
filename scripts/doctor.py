@@ -69,6 +69,7 @@ def _install_hint(tool_id: str, sys_name: str) -> str:
         "mcu_compiler": "pip install platformio  (或安装 arduino-cli: https://arduino.github.io/arduino-cli/)",
         "manifold3d": "pip install manifold3d",
         "build123d": "pip install build123d  (可选，仅导出 ISO STEP 需要)",
+        "sculta": "下载原生二进制 https://github.com/wrong-nebula/sculta/releases 至 ~/.local/bin/sculta，或使用 npx -y sculta-3d@0.4.7（GPL-3.0 仅外部子进程调用）",
         "playwright": "pip install playwright && python3 -m playwright install chromium",
     }
     return hints.get(tool_id, "")
@@ -116,6 +117,14 @@ def run_diagnostics() -> dict[str, Any]:
     has_manifold = _has_py_module("manifold3d")
     has_build123d = _has_py_module("build123d")
     has_playwright = _has_py_module("playwright")
+
+    sculta_env = os.environ.get("SCULTA_BIN")
+    sculta_extra = [str(Path.home() / ".local/bin/sculta")]
+    if sculta_env:
+        sculta_extra.insert(0, sculta_env)
+    sculta_bin = _find_binary(["sculta"], sculta_extra)
+    sculta_ver = _run_ver([sculta_bin, "--version"]) if sculta_bin else None
+    npx_bin = _find_binary(["npx"])
 
     checks = [
         {
@@ -191,6 +200,15 @@ def run_diagnostics() -> dict[str, Any]:
             "hint": "" if has_build123d else _install_hint("build123d", sys_name),
         },
         {
+            "id": "sculta",
+            "name": "Sculta CLI (Optional External B-Rep STEP/3MF, GPL-3.0 Isolated)",
+            "tier": "optional",
+            "ok": bool(sculta_bin),
+            "path": sculta_bin or "",
+            "version": sculta_ver or ("npx available (use --allow-npx)" if npx_bin else ""),
+            "hint": "" if sculta_bin else _install_hint("sculta", sys_name),
+        },
+        {
             "id": "playwright",
             "name": "Playwright (visual_gate.py Screenshots)",
             "tier": "optional",
@@ -205,6 +223,11 @@ def run_diagnostics() -> dict[str, Any]:
         "validate_repo & validate_catalog": "READY" if py_ok else "BLOCKED",
         "fab_cockpit (3D WebGL Living Cockpit)": "READY" if py_ok else "BLOCKED",
         "dfm_gate (2-Manifold STL & Z-Buffer PNG)": "READY" if py_ok else "BLOCKED",
+        "sculta_bridge (Optional External B-Rep STEP/3MF)": (
+            "READY (native CLI)" if sculta_bin
+            else "AVAILABLE (via npx sculta-3d)" if npx_bin
+            else "OPTIONAL (fallback: manifold3d)"
+        ),
         "fab_pcb (2-Layer PCB Compiler)": (
             "READY" if (py_ok and kicad_cli and kicad_py)
             else "DEGRADED (--skip-kicad only)" if py_ok
