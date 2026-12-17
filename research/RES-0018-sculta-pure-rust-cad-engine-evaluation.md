@@ -9,16 +9,16 @@ skills:
   - FA-03
   - AI-04
 projects: []
-lifecycle: triaged
-maturity: M1
-evidence: E1
+lifecycle: validated
+maturity: M2
+evidence: E2
 created: 2026-12-17
 last_verified: 2026-12-17
 ---
 
 # RES-0018｜Sculta 纯 Rust 无头 3D/B-Rep 引擎调研与引入可行性评估
 
-> **本地研判结论（`triaged` · E1）**：**建议作为「可选外部几何后端（CLI / MCP）」进入 A/B 实测（见 [EXP-0103](../experiments/EXP-0103-sculta-vs-manifold3d-enclosure-ab.md)），不替代现有 `tools/fab_cad/` 单源参数契约与 `tools/fab_gates/` 硬件制造门禁。**
+> **本地研判结论（`validated` · M2 · E2）**：**已完成 [EXP-0103](../experiments/EXP-0103-sculta-vs-manifold3d-enclosure-ab.md) 真实五件套外壳 A/B 实测（G1–G6 全部 PASS：`dfm_gate.py` PASS、`assembly_gate.py` 5/5 PASS、`ortho_measure.py` `iou=0.9866`、全量构建 `227 ms`、导出 47× `CYLINDRICAL_SURFACE` + 2× `CONICAL_SURFACE` 毫米级 STEP）。批准作为「可选外部几何后端（CLI / MCP）」进入 Phase 2 桥接开发，不替代现有 `tools/fab_cad/` 单源参数契约与 `tools/fab_gates/` 硬件制造门禁。**
 
 ## 1. 仓库快照与许可证红线
 
