@@ -5,9 +5,9 @@ Zero-dependency pure-stdlib companion to `tools/fab_wiring/render_wiring.py`.
 Consumes the exact same `wiring-manifest.json` (augmented with optional `layout_3d`
 and per-net `cable_type`) to synthesize:
   1. Calibrated 3D placement of COTS hardware modules (resolved from `catalog/models/manifest.json`
-     or custom `.glb` paths).
-  2. Smooth, twist-free 3D cubic Bezier harness centerlines with parallel-transport ribbon frames:
-     - `grove_4pin`: 4-wire anti-reverse ribbon (`#18181B` GND, `#DC2626` VCC, `#F8FAFC` SIG1, `#EAB308` SIG2)
+     or custom `.glb` paths), automatically inheriting calibrated `ports` from each model's `.meta.json`.
+  2. Smooth, twist-free 3D cubic Bezier harness centerlines with pin-axis-aligned ribbon frames:
+     - `grove_4pin`: 4-wire anti-reverse ribbon (`#18181B` GND, `#DC2626` VCC, `#F1F5F9` SIG1, `#EAB308` SIG2)
      - `twisted_pair`: 2-wire signal/power pair
      - `single` (default): single-conductor colored wire matching 2D `render_wiring.py` net colors
   3. Compact WebGL-ready 3D wiring payload (tubular ribbon meshes + connector housings + module refs)
@@ -134,7 +134,6 @@ def _parallel_transport_frames(
     for i in range(1, n):
         ti = _v_norm(_v_sub(pts[min(n - 1, i + 1)], pts[max(0, i - 1)]))
         prev_t, prev_side, prev_up = frames[-1]
-        # Project previous side perpendicular to new tangent to avoid sudden twist flips
         proj = _v_sub(prev_side, _v_scale(ti, _v_dot(prev_side, ti)))
         if math.sqrt(_v_dot(proj, proj)) < 1e-5:
             proj = _v_cross(prev_up, ti)
@@ -176,53 +175,92 @@ def _tube_tris_along_polyline(
     return tris
 
 
+def _load_catalog_meta_ports(mod_layout: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Auto-load calibrated `ports` from a model's `.meta.json` in `catalog/models/`."""
+    model_slug = str(mod_layout.get("model") or "").strip()
+    glb_path_str = str(mod_layout.get("glb") or "").strip()
+    meta_candidates: list[Path] = []
+    if glb_path_str:
+        meta_candidates.append(Path(glb_path_str).with_suffix(".meta.json"))
+    if model_slug:
+        repo_root = Path(__file__).resolve().parents[2]
+        meta_candidates.append(repo_root / "catalog" / "models" / "seeed" / model_slug / f"{model_slug}.meta.json")
+        meta_candidates.append(repo_root / "catalog" / "models" / model_slug / f"{model_slug}.meta.json")
+
+    for mp in meta_candidates:
+        if mp.is_file():
+            try:
+                data = json.loads(mp.read_text(encoding="utf-8"))
+                raw_ports = data.get("ports")
+                out: dict[str, dict[str, Any]] = {}
+                if isinstance(raw_ports, dict):
+                    for k, v in raw_ports.items():
+                        if isinstance(v, dict):
+                            out[str(k)] = v
+                elif isinstance(raw_ports, list):
+                    for item in raw_ports:
+                        if isinstance(item, dict) and item.get("id"):
+                            out[str(item["id"])] = item
+                if out:
+                    return out
+            except Exception:
+                pass
+    return {}
+
+
 def _resolve_port_world(
     mod_layout: dict[str, Any],
     port_id: str,
     pin_index: int,
-) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
-    """Compute world-space `(pos_mm, exit_dir)` for a module's port or pin."""
+) -> tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float] | None]:
+    """Compute world-space `(pos_mm, exit_dir, pin_spread_dir)` for a module's port or pin."""
     pos = mod_layout.get("position_mm") or mod_layout.get("position") or [0.0, 0.0, 0.0]
     rot = mod_layout.get("rotation_deg") or [0.0, 0.0, 0.0]
-    ports = mod_layout.get("ports") or {}
+    explicit_ports = mod_layout.get("ports") or {}
+    meta_ports = mod_layout.get("_meta_ports") or {}
+
+    def _lookup_port(ports_obj: Any, pid: str) -> dict[str, Any] | None:
+        pid_low = pid.lower()
+        if isinstance(ports_obj, dict):
+            if pid in ports_obj and isinstance(ports_obj[pid], dict):
+                return ports_obj[pid]
+            for k, v in ports_obj.items():
+                if str(k).lower() == pid_low and isinstance(v, dict):
+                    return v
+        elif isinstance(ports_obj, list):
+            for pdef in ports_obj:
+                if isinstance(pdef, dict) and str(pdef.get("id", "")).lower() == pid_low:
+                    return pdef
+        return None
+
+    pdef = _lookup_port(explicit_ports, port_id) or _lookup_port(meta_ports, port_id)
 
     local_pt = None
     local_dir = (0.0, 0.0, 1.0)
-    if isinstance(ports, dict) and port_id in ports:
-        pdef = ports[port_id]
+    local_pin_dir: tuple[float, float, float] | None = None
+    if pdef is not None:
         local_pt = pdef.get("pos_mm") or pdef.get("port_mm") or [0.0, 0.0, 4.0]
         ax = str(pdef.get("axis", "+z")).lower()
         local_dir = AXIS_VECTORS.get(ax, (0.0, 0.0, 1.0))
-    elif isinstance(ports, list):
-        for pdef in ports:
-            if str(pdef.get("id", "")) == port_id:
-                local_pt = pdef.get("pos_mm") or pdef.get("port_mm") or [0.0, 0.0, 4.0]
-                ax = str(pdef.get("axis", "+z")).lower()
-                local_dir = AXIS_VECTORS.get(ax, (0.0, 0.0, 1.0))
-                break
+        pax = pdef.get("pin_axis")
+        if pax:
+            local_pin_dir = AXIS_VECTORS.get(str(pax).lower())
 
     if local_pt is None:
-        # Sensible automatic pin header spacing fallback along local Y
         local_pt = [0.0, (pin_index - 1.5) * 2.54, 4.0]
         local_dir = (0.0, 0.0, 1.0)
 
     w_off = _rot_xyz_vec(local_pt, rot)
     w_dir = _v_norm(_rot_xyz_vec(local_dir, rot))
-    return (pos[0] + w_off[0], pos[1] + w_off[1], pos[2] + w_off[2]), w_dir
+    w_pin_dir = _v_norm(_rot_xyz_vec(local_pin_dir, rot)) if local_pin_dir is not None else None
+    return (pos[0] + w_off[0], pos[1] + w_off[1], pos[2] + w_off[2]), w_dir, w_pin_dir
 
 
 def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
-    """Compile a `wiring-manifest.json` dict into a 3D physical wiring scene payload.
-
-    Returns a dictionary containing:
-      - `modules`: list of positioned 3D COTS modules (`id`, `name`, `model`, `glb`, `position_mm`, `rotation_deg`, `size_mm`, `color`)
-      - `wires`: list of rendered 3D conductor descriptors (`id`, `net`, `label`, `color`, `cable_type`, `points_mm`, `radius_mm`, `length_mm`)
-      - `summary`: aggregate counts (modules, harnesses, conductors, total wire length)
-    """
+    """Compile a `wiring-manifest.json` dict into a 3D physical wiring scene payload."""
     layout_3d = manifest.get("layout_3d") or {}
     raw_mods = layout_3d.get("modules") or {}
 
-    # Collect all modules declared in 2D manifest so 3D layout works even with partial overrides
     all_mods: dict[str, dict[str, Any]] = {}
     if manifest.get("mcu"):
         m = manifest["mcu"]
@@ -249,6 +287,7 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
             else:
                 ldef["position_mm"] = [55.0, (idx - 0.5) * 42.0, 0.0]
         ldef.setdefault("rotation_deg", [0.0, 0.0, 0.0])
+        ldef["_meta_ports"] = _load_catalog_meta_ports(ldef)
         mod_layout_map[mid] = ldef
         modules_out.append({
             "id": mid,
@@ -261,7 +300,6 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
             "color": ldef.get("color") or ("#1E293B" if info["side"] == "center" else "#0F766E"),
         })
 
-    # Build 3D conductor trajectories from either explicit `harnesses_3d` or standard `nets`
     wires_out: list[dict[str, Any]] = []
     pin_counter: dict[str, int] = {}
     lift_mm = float(layout_3d.get("cable_lift_mm", 18.0))
@@ -282,14 +320,13 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
         idx2 = pin_counter.get(m2, 0)
         pin_counter[m2] = idx2 + 1
 
-        pt0, dir0 = _resolve_port_world(mod_layout_map[m1], p1, idx1)
-        pt3, dir3 = _resolve_port_world(mod_layout_map[m2], p2, idx2)
+        pt0, dir0, pin_dir0 = _resolve_port_world(mod_layout_map[m1], p1, idx1)
+        pt3, dir3, pin_dir3 = _resolve_port_world(mod_layout_map[m2], p2, idx2)
         span = math.sqrt(sum((pt3[i] - pt0[i]) ** 2 for i in range(3)))
         lead = max(8.0, min(26.0, span * 0.28))
 
         ctrl1 = _v_add(pt0, _v_scale(dir0, lead))
         ctrl2 = _v_add(pt3, _v_scale(dir3, lead))
-        # Gently lift mid-controls so cables arch cleanly above PCBs without piercing boards
         z_arch = max(pt0[2], pt3[2]) + lift_mm + (n_idx % 4) * 1.4
         ctrl1 = (ctrl1[0], ctrl1[1], max(ctrl1[2], z_arch * 0.72))
         ctrl2 = (ctrl2[0], ctrl2[1], max(ctrl2[2], z_arch * 0.72))
@@ -302,16 +339,35 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
 
         if cable_type == "grove_4pin":
             frames = _parallel_transport_frames(center_pts)
-            pitch_mm = 1.6
+            pitch_mm = 1.65
+            if pin_dir0 is not None or pin_dir3 is not None:
+                s_ax = pin_dir0 if pin_dir0 is not None else frames[0][1]
+                e_ax = pin_dir3 if pin_dir3 is not None else frames[-1][1]
+                if _v_dot(s_ax, e_ax) < 0.0:
+                    e_ax = (-e_ax[0], -e_ax[1], -e_ax[2])
+                n_pts = len(center_pts)
+                spread_dirs: list[tuple[float, float, float]] = []
+                for k in range(n_pts):
+                    t = k / max(1, n_pts - 1)
+                    w = t * t * (3.0 - 2.0 * t)
+                    blended = (
+                        s_ax[0] * (1.0 - w) + e_ax[0] * w,
+                        s_ax[1] * (1.0 - w) + e_ax[1] * w,
+                        s_ax[2] * (1.0 - w) + e_ax[2] * w,
+                    )
+                    spread_dirs.append(_v_norm(blended) if _v_dot(blended, blended) > 1e-6 else s_ax)
+            else:
+                spread_dirs = [side for (_t, side, _u) in frames]
+
             for w_i, w_col in enumerate(GROVE_4PIN_COLORS):
                 off = (w_i - 1.5) * pitch_mm
                 w_pts = [
                     (
-                        round(pt[0] + side[0] * off, 2),
-                        round(pt[1] + side[1] * off, 2),
-                        round(pt[2] + side[2] * off, 2),
+                        round(pt[0] + sdir[0] * off, 2),
+                        round(pt[1] + sdir[1] * off, 2),
+                        round(pt[2] + sdir[2] * off, 2),
                     )
-                    for pt, (_t, side, _u) in zip(center_pts, frames)
+                    for pt, sdir in zip(center_pts, spread_dirs)
                 ]
                 length = sum(
                     math.sqrt(sum((w_pts[k + 1][j] - w_pts[k][j]) ** 2 for j in range(3)))
@@ -323,7 +379,7 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
                     "label": f"{label} [Pin {w_i + 1}]",
                     "color": w_col,
                     "cable_type": "grove_4pin",
-                    "radius_mm": 0.58,
+                    "radius_mm": 0.56,
                     "points_mm": w_pts,
                     "length_mm": round(length, 1),
                 })

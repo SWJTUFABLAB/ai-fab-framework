@@ -67,7 +67,6 @@ class TestWiring3D(unittest.TestCase):
         }
         res = compile_wiring_3d(manifest)
         self.assertEqual(res["summary"]["module_count"], 2)
-        # 4 conductors for grove_4pin + 1 conductor for single
         self.assertEqual(res["summary"]["conductor_count"], 5)
         self.assertGreater(res["summary"]["total_wire_length_mm"], 150.0)
 
@@ -75,7 +74,6 @@ class TestWiring3D(unittest.TestCase):
         self.assertEqual(len(grove_wires), 4)
         self.assertEqual([w["color"] for w in grove_wires], GROVE_4PIN_COLORS)
 
-        # Verify tubular triangle mesh generation
         tris = _tube_tris_along_polyline(grove_wires[0]["points_mm"], radius_mm=0.58, sides=6)
         self.assertEqual(len(tris), (len(grove_wires[0]["points_mm"]) - 1) * 6 * 2)
 
@@ -90,6 +88,36 @@ class TestWiring3D(unittest.TestCase):
         self.assertEqual(res["summary"]["module_count"], 2)
         self.assertEqual(res["summary"]["conductor_count"], 1)
         self.assertGreater(res["wires"][0]["length_mm"], 20.0)
+
+    def test_autoload_catalog_meta_ports_and_pin_axis(self) -> None:
+        manifest = {
+            "title": "Shield Calibrated Ports Test",
+            "mcu": {"id": "shield", "name": "Grove Shield for XIAO"},
+            "right_modules": [{"id": "btn", "name": "Grove Button"}],
+            "nets": [
+                {
+                    "from": "shield.D0",
+                    "to": "btn.grove",
+                    "kind": "gpio",
+                    "cable_type": "grove_4pin",
+                    "label": "D0 -> Button",
+                }
+            ],
+            "layout_3d": {
+                "modules": {
+                    "shield": {"model": "grove-shield-xiao", "position_mm": [0, 0, 0]},
+                    "btn": {"model": "grove-button", "position_mm": [0, -45, 0], "rotation_deg": [0, 0, 90]},
+                }
+            },
+        }
+        res = compile_wiring_3d(manifest)
+        self.assertEqual(res["summary"]["conductor_count"], 4)
+        start_xs = [w["points_mm"][0][0] for w in res["wires"]]
+        start_ys = [w["points_mm"][0][1] for w in res["wires"]]
+        for sx in start_xs:
+            self.assertAlmostEqual(sx, 1.61, places=1)
+        self.assertAlmostEqual(sum(start_ys) / 4.0, -6.97, places=1)
+        self.assertGreater(max(start_ys) - min(start_ys), 4.5)
 
 
 if __name__ == "__main__":

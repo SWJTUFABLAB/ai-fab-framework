@@ -31,7 +31,19 @@
     "#000000",
     "#FFFF37"
   ],
-  "ports": [],
+  "ports": [
+    {
+      "id": "grove",
+      "label": "Grove 4-Pin (SIG)",
+      "pos_mm": [
+        -5.9,
+        0.0,
+        10.4
+      ],
+      "axis": "+z",
+      "pin_axis": "y"
+    }
+  ],
   "compliance": {
     "status": "PASS",
     "errors": [],

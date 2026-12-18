@@ -1,7 +1,7 @@
 {
   "id": "grove-shield-xiao",
   "category": "shield",
-  "sku": "",
+  "sku": "103020312",
   "source_file": "Grove Shield for Seeeduino XIAO v1.step",
   "source_format": "step",
   "source_url": "https://grabcad.com/seeed.studio-2/models",
@@ -108,7 +108,96 @@
     ],
     "unit_scale_applied": 1000.0
   },
-  "ports": [],
+  "ports": [
+    {
+      "id": "D0",
+      "label": "A0/D0 (GPIO/ADC)",
+      "pos_mm": [
+        1.61,
+        -6.97,
+        10.4
+      ],
+      "axis": "+z",
+      "pin_axis": "y"
+    },
+    {
+      "id": "D1",
+      "label": "A1/D1 (GPIO/ADC)",
+      "pos_mm": [
+        -6.67,
+        -6.97,
+        10.4
+      ],
+      "axis": "+z",
+      "pin_axis": "y"
+    },
+    {
+      "id": "D2",
+      "label": "A2/D2 (GPIO/ADC)",
+      "pos_mm": [
+        -16.51,
+        -6.97,
+        10.4
+      ],
+      "axis": "+z",
+      "pin_axis": "y"
+    },
+    {
+      "id": "I2C_2",
+      "label": "I2C (D4/D5)",
+      "pos_mm": [
+        -24.8,
+        -6.97,
+        10.4
+      ],
+      "axis": "+z",
+      "pin_axis": "y"
+    },
+    {
+      "id": "I2C_1",
+      "label": "I2C (D4/D5)",
+      "pos_mm": [
+        1.61,
+        7.1,
+        10.4
+      ],
+      "axis": "+z",
+      "pin_axis": "y"
+    },
+    {
+      "id": "UART",
+      "label": "UART (D6/D7)",
+      "pos_mm": [
+        -6.67,
+        7.1,
+        10.4
+      ],
+      "axis": "+z",
+      "pin_axis": "y"
+    },
+    {
+      "id": "D8",
+      "label": "A8/D8 (GPIO/SCK)",
+      "pos_mm": [
+        -16.51,
+        7.1,
+        10.4
+      ],
+      "axis": "+z",
+      "pin_axis": "y"
+    },
+    {
+      "id": "D9",
+      "label": "A9/D9 (GPIO/MISO)",
+      "pos_mm": [
+        -24.8,
+        7.1,
+        10.4
+      ],
+      "axis": "+z",
+      "pin_axis": "y"
+    }
+  ],
   "compliance": {
     "status": "PASS",
     "warnings": []

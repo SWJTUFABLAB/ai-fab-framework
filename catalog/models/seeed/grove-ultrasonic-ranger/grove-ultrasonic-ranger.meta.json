@@ -33,7 +33,19 @@
     "#5D676B",
     "#858585"
   ],
-  "ports": [],
+  "ports": [
+    {
+      "id": "grove",
+      "label": "Grove 4-Pin (SIG)",
+      "pos_mm": [
+        12.5,
+        0.0,
+        4.2
+      ],
+      "axis": "+x",
+      "pin_axis": "y"
+    }
+  ],
   "compliance": {
     "status": "WARN",
     "errors": [],
