@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "id": "round-display-xiao",
+  "vendor": "seeed",
+  "category": "display",
+  "sku": "104030087",
+  "source": "Seeed Studio Official 3D CAD (normalized glTF 2.0 Y-Up, mm)",
+  "glb": "round-display-xiao.glb",
+  "bbox_zup_mm": [
+    42.94,
+    43.0,
+    10.0
+  ],
+  "bounds_zup_min_mm": [
+    -21.47,
+    -21.5,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    21.47,
+    21.5,
+    10.0
+  ],
+  "glb_size_kb": 53.0,
+  "glb_tris": 2972,
+  "materials": 1,
+  "colors": [
+    "#97A3DA"
+  ],
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "errors": [],
+    "warnings": []
+  }
+}

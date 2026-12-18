@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0",
+  "id": "grove-resistive-soil-moisture",
+  "vendor": "seeed",
+  "category": "grove",
+  "sku": "101020008",
+  "source": "Seeed Studio Official 3D CAD (normalized glTF 2.0 Y-Up, mm)",
+  "glb": "grove-resistive-soil-moisture.glb",
+  "bbox_zup_mm": [
+    51.23,
+    23.94,
+    6.6
+  ],
+  "bounds_zup_min_mm": [
+    -25.62,
+    -11.97,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    25.62,
+    11.97,
+    6.6
+  ],
+  "glb_size_kb": 57.55,
+  "glb_tris": 2872,
+  "materials": 6,
+  "colors": [
+    "#98520B",
+    "#0205EF",
+    "#858585",
+    "#E2E2FF",
+    "#392D11",
+    "#D4D4D4"
+  ],
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "errors": [],
+    "warnings": []
+  }
+}

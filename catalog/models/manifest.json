@@ -3,10 +3,11 @@
   "generated_by": "tools/fab_models/batch_convert.py",
   "coordinate_system": "glb: glTF 2.0 Y-Up bottom-center mm; ai-df Z-Up via (x, -z, y)",
   "summary": {
-    "total": 60,
-    "pass": 51,
-    "warn": 9,
-    "fail": 0
+    "total": 68,
+    "pass": 58,
+    "warn": 10,
+    "fail": 0,
+    "total_glb_mb": 13.74
   },
   "models": [
     {
@@ -424,6 +425,114 @@
       "compliance_status": "PASS"
     },
     {
+      "id": "grove-button",
+      "vendor": "seeed",
+      "category": "grove",
+      "sku": "101020003",
+      "glb": "seeed/grove-button/grove-button.glb",
+      "meta": "seeed/grove-button/grove-button.meta.json",
+      "bbox_zup_mm": [
+        20.0,
+        23.57,
+        9.55
+      ],
+      "glb_size_kb": 57.49,
+      "glb_tris": 2792,
+      "materials": 4,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "grove-buzzer",
+      "vendor": "seeed",
+      "category": "grove",
+      "sku": "107020000",
+      "glb": "seeed/grove-buzzer/grove-buzzer.glb",
+      "meta": "seeed/grove-buzzer/grove-buzzer.meta.json",
+      "bbox_zup_mm": [
+        20.0,
+        23.57,
+        11.0
+      ],
+      "glb_size_kb": 33.13,
+      "glb_tris": 1468,
+      "materials": 5,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "grove-capacitive-soil-moisture",
+      "vendor": "seeed",
+      "category": "grove",
+      "sku": "101020614",
+      "glb": "seeed/grove-capacitive-soil-moisture/grove-capacitive-soil-moisture.glb",
+      "meta": "seeed/grove-capacitive-soil-moisture/grove-capacitive-soil-moisture.meta.json",
+      "bbox_zup_mm": [
+        23.0,
+        100.5,
+        9.22
+      ],
+      "glb_size_kb": 143.76,
+      "glb_tris": 7814,
+      "materials": 5,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "grove-resistive-soil-moisture",
+      "vendor": "seeed",
+      "category": "grove",
+      "sku": "101020008",
+      "glb": "seeed/grove-resistive-soil-moisture/grove-resistive-soil-moisture.glb",
+      "meta": "seeed/grove-resistive-soil-moisture/grove-resistive-soil-moisture.meta.json",
+      "bbox_zup_mm": [
+        51.23,
+        23.94,
+        6.6
+      ],
+      "glb_size_kb": 57.55,
+      "glb_tris": 2872,
+      "materials": 6,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "grove-rgb-led-stick",
+      "vendor": "seeed",
+      "category": "grove",
+      "sku": "104020131",
+      "glb": "seeed/grove-rgb-led-stick/grove-rgb-led-stick.glb",
+      "meta": "seeed/grove-rgb-led-stick/grove-rgb-led-stick.meta.json",
+      "bbox_zup_mm": [
+        82.0,
+        10.0,
+        10.3
+      ],
+      "glb_size_kb": 122.32,
+      "glb_tris": 6126,
+      "materials": 1,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "grove-rotary-angle-sensor",
+      "vendor": "seeed",
+      "category": "grove",
+      "sku": "101020017",
+      "glb": "seeed/grove-rotary-angle-sensor/grove-rotary-angle-sensor.glb",
+      "meta": "seeed/grove-rotary-angle-sensor/grove-rotary-angle-sensor.meta.json",
+      "bbox_zup_mm": [
+        25.32,
+        20.5,
+        23.0
+      ],
+      "glb_size_kb": 59.66,
+      "glb_tris": 2962,
+      "materials": 1,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
       "id": "grove-shield-xiao",
       "vendor": "seeed",
       "category": "shield",
@@ -440,6 +549,24 @@
       "materials": 6,
       "ports": [],
       "compliance_status": "PASS"
+    },
+    {
+      "id": "grove-ultrasonic-ranger",
+      "vendor": "seeed",
+      "category": "grove",
+      "sku": "101020010",
+      "glb": "seeed/grove-ultrasonic-ranger/grove-ultrasonic-ranger.glb",
+      "meta": "seeed/grove-ultrasonic-ranger/grove-ultrasonic-ranger.meta.json",
+      "bbox_zup_mm": [
+        26.0,
+        50.0,
+        13.5
+      ],
+      "glb_size_kb": 611.82,
+      "glb_tris": 36052,
+      "materials": 7,
+      "ports": [],
+      "compliance_status": "WARN"
     },
     {
       "id": "grove-vision-ai-module-v2",
@@ -546,6 +673,24 @@
       "glb_size_kb": 41.18,
       "glb_tris": 2186,
       "materials": 3,
+      "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "round-display-xiao",
+      "vendor": "seeed",
+      "category": "display",
+      "sku": "104030087",
+      "glb": "seeed/round-display-xiao/round-display-xiao.glb",
+      "meta": "seeed/round-display-xiao/round-display-xiao.meta.json",
+      "bbox_zup_mm": [
+        42.94,
+        43.0,
+        10.0
+      ],
+      "glb_size_kb": 53.0,
+      "glb_tris": 2972,
+      "materials": 1,
       "ports": [],
       "compliance_status": "PASS"
     },

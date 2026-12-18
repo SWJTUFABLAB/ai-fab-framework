@@ -8,8 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 - **Normalized COTS 3D Hardware Model Library (`catalog/models/seeed/` + `catalog/models/manifest.json`)**:
-  - Batch-converted and audited all **60** official Seeed Studio GrabCAD models (XIAO series, Grove shields/sensors, ePaper driver & display assemblies, 24 GHz mmWave, Wio-E5) into standard multi-material glTF 2.0 `.glb` + `.meta.json` (`PASS=51 / WARN=9 / FAIL=0`, total footprint **12.77 MB**, including inch-to-mm scale correction on `wio-e5-wireless-module`).
-  - Bound `model_3d` metadata to 6 matching `catalog/seeed-cots/*.yaml` cards (`xiao-esp32s3`, `xiao-esp32c3`, `xiao-rp2040`, `xiao-epaper-ee04`, `grove-vision-ai-v2`, `mmwave-24ghz-xiao`) and extended `scripts/validate_catalog.py` to verify optional `model_3d.glb` integrity.
+  - Batch-converted and audited **68** official Seeed Studio 3D CAD models (XIAO series, Grove Shield, Grove Button / Buzzer / Ultrasonic Ranger / Rotary Angle / RGB LED Stick / Soil Moisture / Vision AI V2, Round Display, ePaper driver & display assemblies, 24 GHz mmWave, Wio-E5) into standard multi-material glTF 2.0 `.glb` + `.meta.json` (`PASS=58 / WARN=10 / FAIL=0`, total footprint **13.74 MB**, including inch-to-mm scale correction on `wio-e5-wireless-module`).
+  - Bound `model_3d` metadata to 7 matching `catalog/seeed-cots/*.yaml` cards (`xiao-esp32s3`, `xiao-esp32c3`, `xiao-rp2040`, `xiao-epaper-ee04`, `xiao-round-display`, `grove-vision-ai-v2`, `mmwave-24ghz-xiao`) and extended `scripts/validate_catalog.py` to verify optional `model_3d.glb` integrity.
 - **Zero-Dependency GLB I/O & User Model Ingestion Tooling (`tools/fab_models/`, `docs/3d-model-ingestion-guide.md`)**:
   - `tools/fab_models/glb_io.py`: 100% pure-stdlib GLB 2.0 parser (`parse_glb_to_zup_submeshes`, `inspect_glb_summary`, `glb_to_binary_stl`, `resolve_model_glb`) converting glTF Y-Up to `ai-df` Z-Up coordinates on the fly.
   - `tools/fab_models/convert_model.py` & `batch_convert.py`: offline STEP/IGES/STL/GLB/ZIP normalizers with adaptive tolerance, `--scale`, `--auto-flat`, compliance audit, and HTML contact sheet generator.

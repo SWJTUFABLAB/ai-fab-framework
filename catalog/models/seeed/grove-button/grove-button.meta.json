@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0",
+  "id": "grove-button",
+  "vendor": "seeed",
+  "category": "grove",
+  "sku": "101020003",
+  "source": "Seeed Studio Official 3D CAD (normalized glTF 2.0 Y-Up, mm)",
+  "glb": "grove-button.glb",
+  "bbox_zup_mm": [
+    20.0,
+    23.57,
+    9.55
+  ],
+  "bounds_zup_min_mm": [
+    -10.0,
+    -11.79,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    10.0,
+    11.79,
+    9.55
+  ],
+  "glb_size_kb": 57.49,
+  "glb_tris": 2792,
+  "materials": 4,
+  "colors": [
+    "#97A3DA",
+    "#0D0D0D",
+    "#FFFFFF",
+    "#003786"
+  ],
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "errors": [],
+    "warnings": []
+  }
+}

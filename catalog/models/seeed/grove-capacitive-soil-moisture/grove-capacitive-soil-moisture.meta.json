@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "id": "grove-capacitive-soil-moisture",
+  "vendor": "seeed",
+  "category": "grove",
+  "sku": "101020614",
+  "source": "Seeed Studio Official 3D CAD (normalized glTF 2.0 Y-Up, mm)",
+  "glb": "grove-capacitive-soil-moisture.glb",
+  "bbox_zup_mm": [
+    23.0,
+    100.5,
+    9.22
+  ],
+  "bounds_zup_min_mm": [
+    -11.5,
+    -50.25,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    11.5,
+    50.25,
+    9.22
+  ],
+  "glb_size_kb": 143.76,
+  "glb_tris": 7814,
+  "materials": 5,
+  "colors": [
+    "#5A5A5A",
+    "#FFFFFF",
+    "#E59833",
+    "#020202",
+    "#8D0905"
+  ],
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "errors": [],
+    "warnings": []
+  }
+}

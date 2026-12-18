@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "id": "grove-buzzer",
+  "vendor": "seeed",
+  "category": "grove",
+  "sku": "107020000",
+  "source": "Seeed Studio Official 3D CAD (normalized glTF 2.0 Y-Up, mm)",
+  "glb": "grove-buzzer.glb",
+  "bbox_zup_mm": [
+    20.0,
+    23.57,
+    11.0
+  ],
+  "bounds_zup_min_mm": [
+    -10.0,
+    -11.79,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    10.0,
+    11.79,
+    11.0
+  ],
+  "glb_size_kb": 33.13,
+  "glb_tris": 1468,
+  "materials": 5,
+  "colors": [
+    "#97A3DA",
+    "#FFFFFF",
+    "#003786",
+    "#000000",
+    "#FFFF37"
+  ],
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "errors": [],
+    "warnings": []
+  }
+}

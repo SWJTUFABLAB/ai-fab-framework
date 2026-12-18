@@ -9,7 +9,7 @@
 ## 当前内置库统计
 
 - **索引文件**：`catalog/models/manifest.json`
-- **Seeed Studio 官方开源模型**（`catalog/models/seeed/`）：共 **60** 款（覆盖 XIAO 系列主控、Grove 扩展板与传感器、ePaper 电子纸驱动与显示模组、24GHz mmWave、Wio-E5 等，全部经 Seeed 官方 GrabCAD 模型授权规范化入库；总磁盘占用约 **12.77 MB**，体检 `PASS=51 / WARN=9 / FAIL=0`）。
+- **Seeed Studio 官方开源模型**（`catalog/models/seeed/`）：共 **68** 款（覆盖 XIAO 系列主控、Grove Shield 与 8 款常用 Grove 传感器/执行器、Round Display、ePaper 电子纸驱动与显示模组、24GHz mmWave、Wio-E5 等，全部经 Seeed 官方 3D CAD 规范化入库；总磁盘占用约 **13.74 MB**，体检 `PASS=58 / WARN=10 / FAIL=0`）。
 
 ## 目录结构
 

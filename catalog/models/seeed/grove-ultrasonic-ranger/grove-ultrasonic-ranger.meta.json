@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "id": "grove-ultrasonic-ranger",
+  "vendor": "seeed",
+  "category": "grove",
+  "sku": "101020010",
+  "source": "Seeed Studio Official 3D CAD (normalized glTF 2.0 Y-Up, mm)",
+  "glb": "grove-ultrasonic-ranger.glb",
+  "bbox_zup_mm": [
+    26.0,
+    50.0,
+    13.5
+  ],
+  "bounds_zup_min_mm": [
+    -13.0,
+    -25.0,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    13.0,
+    25.0,
+    13.5
+  ],
+  "glb_size_kb": 611.82,
+  "glb_tris": 36052,
+  "materials": 7,
+  "colors": [
+    "#000000",
+    "#E7E7E7",
+    "#97A3DA",
+    "#FFFFFF",
+    "#011168",
+    "#5D676B",
+    "#858585"
+  ],
+  "ports": [],
+  "compliance": {
+    "status": "WARN",
+    "errors": [],
+    "warnings": [
+      "GLB size 611.82 KB exceeds soft budget 250 KB",
+      "Triangle count 36052 exceeds soft budget 12000"
+    ]
+  }
+}

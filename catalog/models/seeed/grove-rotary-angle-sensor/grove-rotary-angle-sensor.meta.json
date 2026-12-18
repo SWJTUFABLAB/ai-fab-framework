@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "id": "grove-rotary-angle-sensor",
+  "vendor": "seeed",
+  "category": "grove",
+  "sku": "101020017",
+  "source": "Seeed Studio Official 3D CAD (normalized glTF 2.0 Y-Up, mm)",
+  "glb": "grove-rotary-angle-sensor.glb",
+  "bbox_zup_mm": [
+    25.32,
+    20.5,
+    23.0
+  ],
+  "bounds_zup_min_mm": [
+    -12.66,
+    -10.25,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    12.66,
+    10.25,
+    23.0
+  ],
+  "glb_size_kb": 59.66,
+  "glb_tris": 2962,
+  "materials": 1,
+  "colors": [
+    "#666666"
+  ],
+  "ports": [],
+  "compliance": {
+    "status": "PASS",
+    "errors": [],
+    "warnings": []
+  }
+}

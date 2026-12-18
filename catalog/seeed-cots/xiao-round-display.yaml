@@ -39,3 +39,12 @@ kicad_footprint:
   name: "Mimosa:XIAO-2x7-2.54mm (plugged onto rear of Round Display)"
   standard_fallback: "2x Connector_PinHeader_2.54mm:PinHeader_1x07_P2.54mm_Vertical (row_pitch=15.24mm)"
   pitch_mm: 2.54
+
+model_3d:
+  id: "round-display-xiao"
+  glb: "seeed/round-display-xiao/round-display-xiao.glb"
+  meta: "seeed/round-display-xiao/round-display-xiao.meta.json"
+  bbox_zup_mm: [42.94, 43.0, 10.0]
+  glb_size_kb: 53.0
+  glb_tris: 2972
+  source: "Seeed Studio Official 3D CAD (normalized glTF 2.0 Y-Up, mm)"

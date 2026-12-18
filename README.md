@@ -5,7 +5,7 @@
 [![Version](https://img.shields.io/badge/version-v0.10.1-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-11_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
 
 > **柴火创客空间 × Seeed Studio 开源共创计划（v0.11.0）**  
-> 让人类创客、一线教师与 AI Agent 协同打造**真实可制造的开源硬件**——从想法直出可打印的 3D 结构、可投板的 PCB 工程、可烧录的固件，以及集成 60 款真实 COTS 3D 实模与 2D/3D 物理接线图的离线交互驾驶舱（支持[自定义 3D 模型引入规范](docs/3d-model-ingestion-guide.md)）。
+> 让人类创客、一线教师与 AI Agent 协同打造**真实可制造的开源硬件**——从想法直出可打印的 3D 结构、可投板的 PCB 工程、可烧录的固件，以及集成 68 款真实 COTS 3D 实模与 2D/3D 物理接线图的离线交互驾驶舱（支持[自定义 3D 模型引入规范](docs/3d-model-ingestion-guide.md)）。
 
 ---
 
