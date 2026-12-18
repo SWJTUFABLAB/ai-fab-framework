@@ -42,6 +42,7 @@ def _resolve_asset(guide_dir: Path, rel: str) -> tuple[Path, str]:
 def _encode_tris_to_webgl(
     tris: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]],
     crease_deg: float = 30.0,
+    include_edges: bool = True,
 ) -> dict[str, Any]:
     """Encode a list of 3D triangles into quantized, indexed WebGL buffers with smooth normals & crease edges.
 
@@ -155,20 +156,22 @@ def _encode_tris_to_webgl(
         i2 = _get_vert_idx(p2, k2, fn)
         tri_indices.extend((i0, i1, i2))
 
-        for (ka, ia), (kb, ib) in (((k0, i0), (k1, i1)), ((k1, i1), (k2, i2)), ((k2, i2), (k0, i0))):
-            ek = (ka, kb) if ka < kb else (kb, ka)
-            prev = edge_map.get(ek)
-            if prev is None:
-                edge_map[ek] = [fn[0], fn[1], fn[2], ia, ib, 1]
-            else:
-                prev[5] += 1
-                if prev[5] < 99 and (prev[0] * fn[0] + prev[1] * fn[1] + prev[2] * fn[2]) < cos_thresh:
-                    crease_edges.extend((ia, ib))
-                    prev[5] = 99
+        if include_edges:
+            for (ka, ia), (kb, ib) in (((k0, i0), (k1, i1)), ((k1, i1), (k2, i2)), ((k2, i2), (k0, i0))):
+                ek = (ka, kb) if ka < kb else (kb, ka)
+                prev = edge_map.get(ek)
+                if prev is None:
+                    edge_map[ek] = [fn[0], fn[1], fn[2], ia, ib, 1]
+                else:
+                    prev[5] += 1
+                    if prev[5] < 99 and (prev[0] * fn[0] + prev[1] * fn[1] + prev[2] * fn[2]) < cos_thresh:
+                        crease_edges.extend((ia, ib))
+                        prev[5] = 99
 
-    for ev in edge_map.values():
-        if ev[5] == 1:
-            crease_edges.extend((ev[3], ev[4]))
+    if include_edges:
+        for ev in edge_map.values():
+            if ev[5] == 1:
+                crease_edges.extend((ev[3], ev[4]))
 
     n_verts = len(vert_map)
     idx_bits = 16 if n_verts <= 65535 else 32
@@ -245,7 +248,7 @@ def _expand_context_volumes(raw_ctx: list[dict[str, Any]], guide_dir: Path) -> l
         for sm in submeshes:
             if not sm["tris"]:
                 continue
-            enc = _encode_tris_to_webgl(sm["tris"], crease_deg=35.0)
+            enc = _encode_tris_to_webgl(sm["tris"], crease_deg=35.0, include_edges=False)
             if enc["sampled_tris"] == 0:
                 continue
             b = enc["bbox"]
@@ -322,7 +325,7 @@ def _compile_wiring_3d_payload(m: dict[str, Any], guide_dir: Path) -> dict[str, 
             for sm in parse_glb_to_zup_submeshes(glb_p, position=pos, rotation_deg=rot, scale=1.0, yup_to_zup=True):
                 if not sm["tris"]:
                     continue
-                enc = _encode_tris_to_webgl(sm["tris"], crease_deg=35.0)
+                enc = _encode_tris_to_webgl(sm["tris"], crease_deg=35.0, include_edges=False)
                 if enc["sampled_tris"] > 0:
                     meshes_out.append({
                         "kind": "module",
@@ -377,7 +380,7 @@ def _compile_wiring_3d_payload(m: dict[str, Any], guide_dir: Path) -> dict[str, 
         tris = _tube_tris_along_polyline(pts, radius_mm=float(w.get("radius_mm", 0.58)), sides=6)
         if not tris:
             continue
-        enc = _encode_tris_to_webgl(tris, crease_deg=45.0)
+        enc = _encode_tris_to_webgl(tris, crease_deg=45.0, include_edges=False)
         if enc["sampled_tris"] == 0:
             continue
         meshes_out.append({
@@ -2221,14 +2224,15 @@ function getProjView(cw, ch) {{
   const curSpan = Math.max(8, getActiveSpan());
   const eye = getCameraEye();
   const asp = cw / Math.max(1, ch);
-  const farD = Math.max(gSpan, matrixSpan) * 25;
+  const farD = Math.max(gSpan, matrixSpan) * 10 + dist * 4;
   let proj;
   if (orthoMode) {{
     const halfH = dist * Math.tan(0.66 / 2);
     const halfW = halfH * asp;
     proj = ortho(-halfW, halfW, -halfH, halfH, -farD, farD);
   }} else {{
-    proj = perspective(0.66, asp, Math.max(0.2, curSpan * 0.01), farD);
+    const nearD = Math.max(0.5, Math.min(dist * 0.05, curSpan * 0.05));
+    proj = perspective(0.66, asp, nearD, farD);
   }}
   const view = lookAt(eye, target, [0, 0, 1]);
   return {{ eye, proj, view, mvp: mul4(proj, view) }};
@@ -2484,6 +2488,8 @@ function render3D() {{
       const d2 = (wc[0]-eye[0])**2 + (wc[1]-eye[1])**2 + (wc[2]-eye[2])**2;
       transparent.push({{ it, shift, alpha, isSel, isHov, d2 }});
     }} else {{
+      if (it.shape === 'cots_model') gl.disable(gl.POLYGON_OFFSET_FILL);
+      else gl.enable(gl.POLYGON_OFFSET_FILL);
       drawItemSolid(it, shift, [it.rgb[0], it.rgb[1], it.rgb[2], 1.0], false, isSel ? 1.0 : (isHov ? 0.55 : 0.0));
       if (showEdges && it.eCount) {{
         drawItemEdges(it, shift, isSel ? [0.06, 0.46, 0.43, 0.72] : (isHov ? [0.85, 0.47, 0.02, 0.70] : [0.09, 0.09, 0.11, 0.34]));
@@ -3405,7 +3411,7 @@ if (PARTS.length) {{
       wgl.enable(wgl.DEPTH_TEST);
       wgl.enable(wgl.BLEND); wgl.blendFunc(wgl.SRC_ALPHA, wgl.ONE_MINUS_SRC_ALPHA);
       const eye = [ctr[0] + wDist * Math.cos(wPitch) * Math.cos(wYaw), ctr[1] + wDist * Math.cos(wPitch) * Math.sin(wYaw), ctr[2] + wDist * Math.sin(wPitch)];
-      const mvp = mul4(persp(0.62, cw / Math.max(1, ch), 0.5, span * 20), lookAt(eye, ctr, [0, 0, 1]));
+      const mvp = mul4(perspective(0.62, cw / Math.max(1, ch), Math.max(0.5, wDist * 0.05), span * 12 + wDist * 4), lookAt(eye, ctr, [0, 0, 1]));
       wgl.uniformMatrix4fv(uM, false, mvp);
       for (const it of items) {{
         const dim = hlNet && it.kind === 'wire' && it.net !== hlNet;
