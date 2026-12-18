@@ -1,8 +1,16 @@
 # 工业设计正交三视图定妆板提示词模板（Stage 1B · 外观冻结）
 
-> **适用时机**：人类在 Stage 1 从 2–3 套单张 3/4 氛围效果图中**拍板选定 1 套方案之后**，写第一行 3D CAD 代码之前。  
+> **v0.12.0 优先路线（单主干灰模直出，推荐）**：自 v0.12.0 起，Stage 1A 已先建立轻量参数化体块 STL，因此 Stage 1B **优先直接运行确定性正交导出器**，零比例畸变直出 `design/concept-ortho-3view.png` 与 JSON 尺寸账本（详见 [LSN-0032](../knowledge/lessons/LSN-0032-massing-first-guided-concept-rendering-and-clay-fallback.md)）：
+> ```bash
+> python3 tools/fab_render/greybox_render.py \
+>   --stl-dir projects/<slug>/design/massing/<chosen> \
+>   --out-ortho projects/<slug>/design/concept-ortho-3view.png \
+>   --out-metrics projects/<slug>/design/massing/metrics.json
+> ```
+> 下方 AI 正交三视图提示词模板仅作为**无灰模体块时的兼容回退方案**保留。
+>
 > **核心分工（见 [RES-0016](../research/RES-0016-render-to-ortho-to-parametric-cad-pipeline.md)）**：  
-> - 本模板生成的正交三视图用于**锁定外部轮廓、高径比 `H/D`、收底弧线、倾角、上下材质分界与控制件位置**；  
+> - 正交三视图用于**锁定外部轮廓、高径比 `H/D`、收底弧线、倾角、上下材质分界与控制件位置**；  
 > - **严禁**把文生图生成的“内部透视/剖面图”当作毫米级内部施工蓝图（内部 PCB/轴长/壁厚一律交由 `tools/fab_cad/profiles.py` 输出 1:1 `design/section-xz.svg` 工程剖面图锁定）。
 
 ---

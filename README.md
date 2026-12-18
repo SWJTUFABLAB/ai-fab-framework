@@ -2,10 +2,10 @@
 
 **简体中文** ｜ [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-v0.10.1-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-11_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
+[![Version](https://img.shields.io/badge/version-v0.12.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-11_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
 
-> **柴火创客空间 × Seeed Studio 开源共创计划（v0.11.0）**  
-> 让人类创客、一线教师与 AI Agent 协同打造**真实可制造的开源硬件**——从想法直出可打印的 3D 结构、可投板的 PCB 工程、可烧录的固件，以及集成 68 款真实 COTS 3D 实模与 2D/3D 物理接线图的离线交互驾驶舱（支持[自定义 3D 模型引入规范](docs/3d-model-ingestion-guide.md)）。
+> **柴火创客空间 × Seeed Studio 开源共创计划（v0.12.0）**  
+> 让人类创客、一线教师与 AI Agent 协同打造**真实可制造的开源硬件**——从单主干灰模优先概念渲染（支持无生图 API 自动降级），到可打印的 3D 结构、可投板的 PCB 工程、可烧录的固件，以及集成 68 款真实 COTS 3D 实模与 2D/3D 物理接线图的离线交互驾驶舱（支持[自定义 3D 模型引入规范](docs/3d-model-ingestion-guide.md)）。
 
 ---
 
@@ -53,7 +53,20 @@
 
 ---
 
-## 3. 怎么用？（按你的角色选一条路）
+## 3. 我们沉淀的专有工程知识体系（为什么 AI 不再“瞎画”？）
+
+通用大模型并不缺写代码的能力，真正缺的是**经过实验室与工厂实测验证的硬件专有知识**。本仓库把柴火创客空间 × Seeed Studio 一线工程经验、Fab Academy 教学实录与多轮 AI 盲测踩坑，系统化沉淀为四层可直接被 Agent 检索和门禁脚本执行的专有知识资产（详见 [knowledge/README.md](knowledge/README.md)）：
+
+| 知识资产层 | 规模与目录 | 解决的核心工程问题 |
+|---|---|---|
+| **10 套垂类工程域包** | `knowledge/domains/` + `catalog/<domain>/` + 专用门禁 | 覆盖 **电源锂电、激光护罩、桌面 IoT、微型无人机、传动机构、声学音频、光学透光、户外防雨、CNC 铣削夹具、高功率散热**，将领域物理红线（如推重比、干湿围堰、透波窗厚、散热通道）编码为可执行规则 |
+| **32 张实证避坑经验卡 & 5 篇阶段复盘** | `knowledge/lessons/LSN-0001~0032`、`knowledge/reviews/REVIEW-0001~0005` | 全部源于真实项目与人机盲测对标（如 KiCad 9 `ZONE_FILLER` 防段错误、非凸环形放样防封盘、旋钮轴入盲孔深度、单主干灰模优先渲染与无生图降级 `LSN-0032`），并配套项目级 `log/pitfalls.yaml` 活体账本持续回流 |
+| **18 篇前沿调研卡 & Fab Academy 三届案例收割** | `research/RES-0001~0018`、`knowledge/harvest/`（2024–2026） | 跟踪并本地实测 AI+CAD/EDA 前沿管线（轮廓保真、Sculta Rust B-Rep、双引擎 PCB），同时拆解 Fab Academy 2024–2026 人类学员真实作品，把“人类作者赢在哪”转化为硬门禁 |
+| **116 张实测 COTS 卡 & 68 款 3D 实模** | `catalog/seeed-cots/`、`catalog/models/seeed/`、`catalog/tolerances.yaml` | 标注 `E0–E3` 证据等级、真实孔距与实验室 3D 打印/激光公差基线；68 款归一化多材质 `.glb` 实模含官方标定接口坐标，支撑 3D 装配与 2D/3D 物理接线同源生成 |
+
+---
+
+## 4. 怎么用？（按你的角色选一条路）
 
 ### 角色 A｜创客教师 / 课堂展示（0 代码，1 分钟上手）
 
@@ -147,7 +160,7 @@ python3 tools/fab_cockpit/build_cockpit.py <你的项目>/guide/cockpit-manifest
 
 ---
 
-## 4. 邀请创客教师与开源伙伴一起共创
+## 5. 邀请创客教师与开源伙伴一起共创
 
 AI 时代最稀缺的不是“更会聊天的模型”，而是**一线教师用游标卡尺量出来的真实孔距、在课堂踩过的真实机电坑，以及贴近学生的真实题目**。
 
@@ -161,7 +174,7 @@ AI 时代最稀缺的不是“更会聊天的模型”，而是**一线教师用
 
 ---
 
-## 5. 仓库结构与文档索引
+## 6. 仓库结构与文档索引
 
 <details>
 <summary>点击展开完整目录结构与核心文档索引</summary>
@@ -171,14 +184,15 @@ AI 时代最稀缺的不是“更会聊天的模型”，而是**一线教师用
 ├── AGENTS.md             # 面向 AI Agent 的统一工程契约与安全红线（AI 入口）
 ├── CONTRIBUTING.md       # 创客教师与开源伙伴共创指南（含零代码与通用 AI 参与法）
 ├── showcase/             # 精选离线/在线交互式 3D 驾驶舱成果陈列馆（11 个项目）
-├── catalog/              # 116 张实测 Seeed 与域包 COTS YAML 卡 + 实验室公差表
+├── catalog/              # 116 张实测 Seeed 与域包 COTS YAML 卡 + 68 款 3D 实模 + 实验室公差表
 │   ├── seeed-cots/       #   Seeed XIAO / Grove 基线卡
+│   ├── models/           #   68 款归一化多材质 .glb 实模与标定接口坐标
 │   └── <domain>/         #   power-battery · laser-enclosure · desktop-iot · micro-uav · motion-mechanism · acoustic-audio · optics-light · outdoor-weatherproof · cnc-milling-fixture · thermal-highpower
-├── tools/                # 确定性工具链（fab_gates / fab_cockpit v1.5 / fab_pcb / fab_sch / fab_cad / fab_wiring）
+├── tools/                # 确定性工具链（fab_render / fab_gates / fab_cockpit v2.1 / fab_pcb / fab_sch / fab_cad / fab_wiring / fab_models）
 ├── evals/                # Fab Academy 影子盲测题库与自动评分裁判脚本
 ├── projects/             # 端到端数字制造标杆项目（Project 01 机械含羞草全套日志与制造包）
-├── knowledge/            # 31 条实证经验卡（LSN-0001~0031）、5 篇阶段工程复盘（REVIEW-0001~0005）与域规则包
-├── research/             # 前沿 AI + EDA/CAD 调研证据卡（RES-0001~0017）
+├── knowledge/            # 32 条实证经验卡（LSN-0001~0032）、5 篇阶段复盘（REVIEW-0001~0005）、10 套域包与 Fab Academy 2024–2026 收割
+├── research/             # 前沿 AI + EDA/CAD 调研证据卡（RES-0001~0018）
 ├── skills/               # Fab Academy 2026 能力骨架与技能点卡片
 ├── context/              # 柴火实验室设备、材料与板厂工艺基线（Lab Profile）
 ├── docs/                 # 上手指南、教师演示节奏卡与系统架构文档（ARCH v0.3）
@@ -195,14 +209,14 @@ AI 时代最稀缺的不是“更会聊天的模型”，而是**一线教师用
 
 ---
 
-## 6. 适用边界与安全声明
+## 7. 适用边界与安全声明
 
 - **当前生态重心**：实测器件库优先覆盖 **Seeed Studio XIAO + Grove** 教学常用生态，结构工艺聚焦桌面 **FDM 3D 打印、激光切割与 2 层 FR-4 PCB**；非常欢迎社区扩展 ESP32/RP2040/Arduino/树莓派等其他生态器件卡。
 - **物理安全红线**：自动化门禁能大幅消灭几何破面、短路、漏连与尺寸臆造，但**不能替代人类实物核验**。投板打样、首件试装、限流通电、散热测试与所有涉及市电/锂电安全的操作，必须由人类在实验室按规程亲自确认。
 
 ---
 
-## 7. 开源协议（License）
+## 8. 开源协议（License）
 
 本项目采用**代码与内容双协议**，方便个人创客、学校课堂与开源社区放心使用、修改与再分发：
 

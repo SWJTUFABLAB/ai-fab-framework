@@ -47,12 +47,20 @@
     "in_scope": ["核心交互与关键硬件功能"],
     "out_of_scope": ["本期不做的过度设计边界"]
   },
+  "concept_render": {
+    "mode": "guided_i2i",
+    "provider": "gemini",
+    "upgrade_command": "python3 tools/fab_render/concept_render.py --upgrade-project projects/<slug>",
+    "note": "可选：mode 支持 guided_i2i（灰模引导写实渲染）或 clay_fallback（1:1 灰模降级，Section 01 顶部自动显示非阻塞升级横幅）"
+  },
   "concept_options": [
     {
       "title": "方案 A · 极简桌面旋钮",
       "style": "Dieter Rams 极简",
       "summary": "低矮圆柱旋钮 + 隐藏底光漫射环",
-      "image": "../design/concept-a.png",
+      "clay_image": "../design/assets/concept-a-clay.png",
+      "image": "../design/assets/concept-a-render.png",
+      "render_prompt": "Matte warm-white PLA diffuser, walnut wood base, soft 2700K desk glow, industrial studio product photo",
       "pros": ["纯旋转体零支撑打印", "极简耐看"],
       "cons": ["远距离辨识度依赖底光"],
       "print_time": "~1.8h · 42g PLA",

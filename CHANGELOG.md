@@ -4,6 +4,20 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.12.0] - 2026-12-17
+
+### Added
+- **Single-Backbone Massing-First Concept Rendering & Graceful Degradation (`tools/fab_render/`)**:
+  - `tools/fab_render/greybox_render.py`: pure-Python (NumPy + Pillow, zero Blender/Chromium dependency) 3/4 industrial-design clay renderer (~1.5 s) + deterministic uniform-scale 1:1 parallel orthographic 3-view exporter (`FRONT | SIDE | TOP`) + machine-readable bbox/`H/D`/Z-band metrics JSON, eliminating AI orthographic proportion drift (`LSN-0030`).
+  - `tools/fab_render/concept_render.py`: startup image-generation capability probe (`--check`, checking `GEMINI_API_KEY` / `OPENAI_API_KEY` / `FAB_IMAGE_API_KEY`+`FAB_IMAGE_API_BASE` / `FAL_KEY`), greybox-guided image-to-image photoreal rendering (`guided_i2i`, Method D), zero-blocking `clay_fallback` degradation when no API key is configured, and one-command in-place project upgrade (`--upgrade-project projects/<slug>`).
+  - `tools/fab_render/README.md`: usage guide and CLI quick reference.
+- **Startup Capability Probe in `scripts/doctor.py`**: added `concept_image_gen` toolchain check and `fab_render (Stage 1 Massing-First Concept Render)` readiness gate status.
+- **Cockpit Non-Blocking Clay Fallback Banner (`tools/fab_cockpit/build_cockpit.py`, `manifest-schema.md`)**: added `concept_render` (`mode: "guided_i2i" | "clay_fallback"`, `provider`, `upgrade_command`, `note`) and `concept_options[].clay_image` / `render_prompt` support; Section `01` now displays a mode badge and a non-blocking upgrade banner (light & dark themes) with the exact one-line upgrade command when running in `clay_fallback` mode.
+- **Empirical Lesson & Documentation (`LSN-0032`, `README.md`, `README.en.md`, `AGENTS.md`, `templates/ortho-3view-prompt-template.md`)**:
+  - Authored `knowledge/lessons/LSN-0032-massing-first-guided-concept-rendering-and-clay-fallback.md` (distilling the `DS-test6` Blender Cycles finding and the 4-way visual/geometric benchmark on `09-ambient-presence-status-lamp`) and indexed it in `knowledge/README.md` (32 lessons).
+  - Updated `AGENTS.md` Stage 1 to enforce the single-backbone Massing-First workflow, explicit `clay_fallback` degradation, deterministic Stage 1B orthographic export, and a strict ban on ad-hoc Stage 1 Blender/Cycles rendering scripts.
+  - Added a dedicated **Proprietary Domain Engineering Knowledge** section in `README.md` and `README.en.md` highlighting the repository's 10 domain packs, 32 empirical lessons, 18 research cards, 5 engineering reviews, Fab Academy 2024–2026 harvest, and 116 COTS cards + 68 normalized 3D models.
+
 ## [0.11.0] - 2026-12-17
 
 ### Added

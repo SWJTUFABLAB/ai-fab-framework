@@ -2,10 +2,10 @@
 
 [简体中文](README.md) ｜ **English**
 
-[![Version](https://img.shields.io/badge/version-v0.10.1-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-11_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
+[![Version](https://img.shields.io/badge/version-v0.12.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-11_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
 
-> **Chaihuo Makerspace × Seeed Studio Open Co-Creation Initiative (v0.11.0)**  
-> An open-source engineering foundation that lets human makers, educators, and AI Agents build **real, printable, manufacturable, and inspectable hardware** together—from a single idea to 3D-printable STLs, KiCad 9 schematics & 2-layer PCBs, compiled firmware, and an interactive offline 3D cockpit featuring 68 normalized COTS 3D models, 2D/3D physical wiring, and a [3D Model Ingestion Guide](docs/3d-model-ingestion-guide.md).
+> **Chaihuo Makerspace × Seeed Studio Open Co-Creation Initiative (v0.12.0)**  
+> An open-source engineering foundation that lets human makers, educators, and AI Agents build **real, printable, manufacturable, and inspectable hardware** together—from single-backbone massing-first concept rendering (with graceful clay fallback) to 3D-printable STLs, KiCad 9 schematics & 2-layer PCBs, compiled firmware, and an interactive offline 3D cockpit featuring 68 normalized COTS 3D models, 2D/3D physical wiring, and a [3D Model Ingestion Guide](docs/3d-model-ingestion-guide.md).
 
 ---
 
@@ -62,7 +62,20 @@ No installation required. Click any link below to **orbit the 3D assembly, toggl
 > |---|---|---|
 > | ![Concept Sketch](docs/assets/concept-pilot04.png) | ![KiCad 9 2L PCB](docs/assets/pcb-fcu-pilot04.png) | ![Engineering Wiring](docs/assets/wiring-pilot04.png) |
 
-## 3. How to Use This Repository
+## 3. Proprietary Domain Engineering Knowledge (Our Core Moat)
+
+What general-purpose AI lacks is not code generation—it is **lab-verified, manufacturable hardware domain knowledge**. This repository distills Chaihuo Makerspace × Seeed Studio engineering practice, Fab Academy 2024–2026 project audits, and multi-wave blind evals into four machine-readable, gate-enforced knowledge layers (see [`knowledge/README.md`](knowledge/README.md)):
+
+| Knowledge Layer | Scale & Location | Engineering Value |
+|---|---|---|
+| **10 Engineering Domain Packs** | `knowledge/domains/` + `catalog/<domain>/` + dedicated gates | Covers **power-battery, laser-enclosure, desktop-iot, micro-uav, motion-mechanism, acoustic-audio, optics-light, outdoor-weatherproof, cnc-milling-fixture, and thermal-highpower**—encoding physical redlines into executable checks |
+| **32 Empirical Lessons & 5 Reviews** | `knowledge/lessons/LSN-0001~0032`, `knowledge/reviews/REVIEW-0001~0005` | Harvested from real builds & human-vs-agent diffs (KiCad 9 `ZONE_FILLER` guards, non-convex loft traps, shaft engagement, single-backbone massing-first rendering `LSN-0032`), paired with per-project `log/pitfalls.yaml` regression ledgers |
+| **18 Frontier Research Cards & Fab Academy Harvest** | `research/RES-0001~0018`, `knowledge/harvest/` (2024–2026) | Benchmarks AI+CAD/EDA pipelines locally (VISTA-CAD silhouette IoU, Sculta Rust B-Rep, dual-engine PCB) and distills 3 years of real Fab Academy human-authored hardware projects |
+| **116 Measured COTS Cards & 68 3D Models** | `catalog/seeed-cots/`, `catalog/models/seeed/`, `catalog/tolerances.yaml` | Tagged with `E0–E3` evidence levels, lab tolerances, and calibrated connector `ports` in `.meta.json` for 1:1 3D assemblies and 2D/3D physical wiring |
+
+---
+
+## 4. How to Use This Repository
 
 ### Path A｜For Educators & Classroom Demos (Zero Code · 1 Minute)
 
@@ -153,7 +166,7 @@ python3 tools/fab_cockpit/build_cockpit.py <project>/guide/cockpit-manifest.json
 
 ---
 
-## 4. Co-Create with Us
+## 5. Co-Create with Us
 
 What AI hardware design lacks most is not better chat—it is **real caliper measurements, workshop tolerances, authentic classroom briefs, and hard-won fabrication lessons** from makers and educators.
 
@@ -167,7 +180,7 @@ You can contribute in **15 minutes with zero coding** via GitHub Issues (see [`C
 
 ---
 
-## 5. Repository Map
+## 6. Repository Map
 
 <details>
 <summary>Expand full directory tree and documentation links</summary>
@@ -177,14 +190,15 @@ You can contribute in **15 minutes with zero coding** via GitHub Issues (see [`C
 ├── AGENTS.md             # Unified AI Agent engineering contract & safety redlines
 ├── CONTRIBUTING.en.md    # Educator & community co-creation guide (zero-code & general-AI paths)
 ├── showcase/             # Offline/online interactive 3D cockpit gallery (11 projects)
-├── catalog/              # 116 measured Seeed & domain-pack COTS YAML cards + lab tolerance tables
+├── catalog/              # 116 measured Seeed & domain-pack COTS YAML cards + 68 3D models + lab tolerance tables
 │   ├── seeed-cots/       #   Seeed XIAO / Grove baseline cards
+│   ├── models/           #   68 normalized multi-material .glb models with calibrated port metadata
 │   └── <domain>/         #   power-battery · laser-enclosure · desktop-iot · micro-uav · motion-mechanism · acoustic-audio · optics-light · outdoor-weatherproof · cnc-milling-fixture · thermal-highpower
-├── tools/                # Deterministic toolchain (fab_gates / fab_cockpit v1.5 / fab_pcb / fab_sch / fab_cad / fab_wiring)
+├── tools/                # Deterministic toolchain (fab_render / fab_gates / fab_cockpit v2.1 / fab_pcb / fab_sch / fab_cad / fab_wiring / fab_models)
 ├── evals/                # Fab Academy shadow evaluation suite & automated grading harness
 ├── projects/             # End-to-end benchmark project (Project 01 Mechanical Mimosa)
-├── knowledge/            # 31 empirical lessons (LSN-0001~0031), 5 engineering reviews (REVIEW-0001~0005) & domain rule packs
-├── research/             # AI + EDA/CAD landscape evidence cards (RES-0001~0017)
+├── knowledge/            # 32 empirical lessons (LSN-0001~0032), 5 reviews (REVIEW-0001~0005), 10 domain packs & Fab Academy 2024–2026 harvest
+├── research/             # AI + EDA/CAD landscape evidence cards (RES-0001~0018)
 ├── skills/               # Fab Academy 2026 skill tree & competency cards
 ├── context/              # Chaihuo Makerspace lab profile & manufacturing baselines
 ├── docs/                 # Quick-start guide, 15-min teacher demo script & architecture (ARCH v0.3)
@@ -201,14 +215,14 @@ You can contribute in **15 minutes with zero coding** via GitHub Issues (see [`C
 
 ---
 
-## 6. Scope & Safety Notice
+## 7. Scope & Safety Notice
 
 - **Current Hardware Focus**: Measured COTS cards currently center on **Seeed Studio XIAO + Grove** modules, with fabrication pipelines tuned for desktop **FDM 3D printing, laser cutting, and 2-layer FR-4 PCBs**. Community PRs for ESP32, RP2040, Arduino, and Raspberry Pi modules are warmly welcome.
 - **Physical Safety Redline**: Automated gates dramatically reduce bad geometry, PCB shorts, and dimension hallucinations, but **never replace human engineering sign-off**. Always inspect Gerbers before ordering, check fit on first-article prints, use current-limited bench power for first bring-up, and follow proper electrical safety for mains or LiPo batteries.
 
 ---
 
-## 7. License
+## 8. License
 
 This repository uses a **dual-license model** so makers, schools, and developers can reuse code and educational hardware designs with clarity:
 

@@ -119,6 +119,24 @@ def run_diagnostics() -> dict[str, Any]:
     has_playwright = _has_py_module("playwright")
     has_trimesh = _has_py_module("trimesh")
 
+    # Stage 1 concept image-generation capability probe (v0.12.0)
+    render_cap: dict[str, Any] = {
+        "available": False,
+        "mode": "clay_fallback",
+        "provider": None,
+        "model": None,
+        "reason": "未检测到生图 API Key，自动降级为 1:1 工业灰模（clay_fallback）",
+        "setup_hint": "配置 GEMINI_API_KEY / OPENAI_API_KEY 后可启用 guided_i2i 材质写实效果图",
+    }
+    try:
+        tools_dir = str(Path(__file__).resolve().parent.parent / "tools")
+        if tools_dir not in sys.path:
+            sys.path.insert(0, tools_dir)
+        from fab_render.concept_render import detect_image_capability  # type: ignore
+        render_cap = detect_image_capability()
+    except Exception:
+        pass
+
     repo_root = Path(__file__).resolve().parent.parent
     models_manifest = repo_root / "catalog" / "models" / "manifest.json"
     cots_3d_count = 0
@@ -253,10 +271,28 @@ def run_diagnostics() -> dict[str, Any]:
             "version": "installed" if has_playwright else "",
             "hint": "" if has_playwright else _install_hint("playwright", sys_name),
         },
+        {
+            "id": "concept_image_gen",
+            "name": "Concept Image Gen API (Stage 1 guided_i2i / clay_fallback)",
+            "tier": "optional",
+            "ok": bool(render_cap.get("available")),
+            "path": str(render_cap.get("env_var") or ""),
+            "version": (
+                f"guided_i2i ({render_cap.get('provider')}: {render_cap.get('model')})"
+                if render_cap.get("available")
+                else "clay_fallback (1:1 CAD 灰模，不阻塞制造流程)"
+            ),
+            "hint": "" if render_cap.get("available") else str(render_cap.get("setup_hint") or ""),
+        },
     ]
 
     gates = {
         "validate_repo & validate_catalog (+3D models)": "READY" if (py_ok and cots_3d_count > 0) else "BLOCKED",
+        "fab_render (Stage 1 Massing-First Concept Render)": (
+            f"READY (guided_i2i via {render_cap.get('provider')})"
+            if render_cap.get("available")
+            else "READY_CLAY_FALLBACK (1:1 灰模直出，配置 API Key 可原地升级)"
+        ),
         "fab_cockpit (v2.1 WebGL + COTS 3D + 2D/3D Wiring)": "READY" if py_ok else "BLOCKED",
         "fab_wiring (Single-Source 2D SVG + 3D Harness)": "READY" if py_ok else "BLOCKED",
         "fab_models (Custom STEP/STL -> GLB Ingestion)": (

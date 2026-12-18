@@ -626,6 +626,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
     has_pcb = any(b["fcu_svg"] or b["bcu_svg"] for b in pcb_boards)
     # v1.4 Progressive Living Cockpit: allow Stage 0/1/2 manifests without fcu_svg or STLs yet
     concept_options = m.get("concept_options", [])
+    concept_render = m.get("concept_render") or {}
     prd_summary = m.get("prd_summary", {})
     if "stage" in m and m["stage"] is not None:
         try:
@@ -1063,7 +1064,36 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
             f'{meta_foot}'
             f'</div></article>'
         )
+    render_mode = str(concept_render.get("mode", "")).strip().lower()
+    render_provider = str(concept_render.get("provider", "")).strip()
+    render_upgrade_cmd = str(
+        concept_render.get("upgrade_command")
+        or f"python3 tools/fab_render/concept_render.py --upgrade-project projects/{guide_dir.parent.name}"
+    ).strip()
+    render_badge_html = ""
+    if render_mode == "clay_fallback":
+        render_badge_html = '<span class="badge badge-warn">灰模降级模式 · 1:1 几何无损</span>'
+    elif render_mode == "guided_i2i":
+        prov_lbl = f" ({render_provider})" if render_provider else ""
+        render_badge_html = f'<span class="badge badge-ok">灰模引导写实渲染{html.escape(prov_lbl)}</span>'
+
+    render_fallback_banner = ""
+    if render_mode == "clay_fallback":
+        render_note = str(
+            concept_render.get("note")
+            or "当前环境未检测到生图 API Key，已自动启用 1:1 工业设计灰模视图（clay_fallback）。下游正交三视图、尺寸约束与 3D 打印精度完全不受影响。"
+        )
+        render_fallback_banner = (
+            f'<div class="render-fallback-banner" role="note">'
+            f'<div class="rfb-title">💡 当前为 1:1 工业灰模预览模式（不影响后续 CAD / PCB 制造精度）</div>'
+            f'<p class="rfb-desc">{html.escape(render_note)}</p>'
+            f'<div class="rfb-cmd">如需升级为材质级写实效果图，配置 <code>GEMINI_API_KEY</code> 或 <code>OPENAI_API_KEY</code> 后运行：<code>{html.escape(render_upgrade_cmd)}</code></div>'
+            f'</div>'
+        )
+
     id_subblocks = []
+    if render_fallback_banner:
+        id_subblocks.append(render_fallback_banner)
     if concept_cards:
         id_subblocks.append(f'<div class="concept-grid">{"".join(concept_cards)}</div>')
     if ortho_uri:
@@ -1085,7 +1115,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
     id_section_html = (
         f'<section class="sec"><div class="sec-h">'
         f'<h2 class="sec-title"><span class="sec-num">01</span> 外观与工业设计定型（概念方案 + 正交三视图）</h2>'
-        f'<span style="font-size:12px;color:var(--muted);">Stage 1 外观方案对比与正交三视图标定，拍板后进入参数化 3D 建模</span></div>'
+        f'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">{render_badge_html}<span style="font-size:12px;color:var(--muted);">Stage 1 单主干灰模优先方案对比与 1:1 正交标定</span></div></div>'
         f'{"".join(id_subblocks)}</section>'
     ) if id_subblocks else ""
 
@@ -1327,6 +1357,10 @@ html[data-theme="dark"] .act-item {{ background: var(--surface-soft); border-col
 .prd-box h4 {{ margin: 0 0 6px; font-size: 12.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }}
 .prd-box p, .prd-box ul {{ margin: 0; padding-left: 16px; }}
 .prd-box p {{ padding-left: 0; }}
+.render-fallback-banner {{ background: var(--accent-soft); border: 1px solid var(--accent); border-left: 4px solid var(--accent); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; font-size: 13px; }}
+.rfb-title {{ font-weight: 800; color: var(--ink); margin-bottom: 4px; }}
+.rfb-desc {{ margin: 0 0 6px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }}
+.rfb-cmd {{ font-size: 12px; color: var(--ink); line-height: 1.5; word-break: break-all; }}
 .concept-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }}
 .concept-card {{ background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; transition: border-color .15s, transform .15s; cursor: pointer; }}
 .concept-card:hover {{ transform: translateY(-2px); border-color: var(--accent); }}
@@ -1524,6 +1558,7 @@ code {{ background: #F4F4F5; padding: 1px 5px; border-radius: 4px; font-size: 12
 .dl-btn-page:hover {{ opacity: 0.92; background: var(--teal); color: #FFFFFF; }}
 /* Studio Dark Mode Overrides (v1.4.1 — placed after base rules for guaranteed contrast) */
 html[data-theme="dark"] .hero, html[data-theme="dark"] .sec {{ border-color: #30363D; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }}
+html[data-theme="dark"] .render-fallback-banner {{ background: #261D0D; border-color: var(--accent); }}
 html[data-theme="dark"] .meta-box, html[data-theme="dark"] .part-list-wrap, html[data-theme="dark"] .step-panel, html[data-theme="dark"] .pcb-pane, html[data-theme="dark"] .prd-box, html[data-theme="dark"] .concept-card, html[data-theme="dark"] .pending-stage, html[data-theme="dark"] .doc-fold {{ background: var(--surface-soft); border-color: var(--line); }}
 html[data-theme="dark"] .part-item, html[data-theme="dark"] .step-chip, html[data-theme="dark"] .step-nav button, html[data-theme="dark"] .dl-chip, html[data-theme="dark"] .chk-row {{ background: var(--card); color: var(--ink); border-color: var(--line); }}
 html[data-theme="dark"] .part-item:hover, html[data-theme="dark"] .dl-chip:hover, html[data-theme="dark"] .step-chip:hover, html[data-theme="dark"] .step-nav button:hover {{ background: #21262D; border-color: var(--accent); }}
