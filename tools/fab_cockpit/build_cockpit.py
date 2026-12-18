@@ -2488,14 +2488,20 @@ function render3D() {{
       const d2 = (wc[0]-eye[0])**2 + (wc[1]-eye[1])**2 + (wc[2]-eye[2])**2;
       transparent.push({{ it, shift, alpha, isSel, isHov, d2 }});
     }} else {{
-      if (it.shape === 'cots_model') gl.disable(gl.POLYGON_OFFSET_FILL);
-      else gl.enable(gl.POLYGON_OFFSET_FILL);
+      if (it.shape === 'cots_model') {{
+        gl.disable(gl.POLYGON_OFFSET_FILL);
+        if (!clipEnabled) {{ gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }} else gl.disable(gl.CULL_FACE);
+      }} else {{
+        gl.disable(gl.CULL_FACE);
+        gl.enable(gl.POLYGON_OFFSET_FILL);
+      }}
       drawItemSolid(it, shift, [it.rgb[0], it.rgb[1], it.rgb[2], 1.0], false, isSel ? 1.0 : (isHov ? 0.55 : 0.0));
       if (showEdges && it.eCount) {{
         drawItemEdges(it, shift, isSel ? [0.06, 0.46, 0.43, 0.72] : (isHov ? [0.85, 0.47, 0.02, 0.70] : [0.09, 0.09, 0.11, 0.34]));
       }}
     }}
   }}
+  gl.disable(gl.CULL_FACE);
   gl.disable(gl.POLYGON_OFFSET_FILL);
 
   // Back-to-front depth-sorted transparency (eliminates alpha order artifacts)
@@ -3409,6 +3415,7 @@ if (PARTS.length) {{
       wgl.clearColor(isDk ? 0.075 : 0.975, isDk ? 0.095 : 0.98, isDk ? 0.13 : 0.988, 1.0);
       wgl.clear(wgl.COLOR_BUFFER_BIT | wgl.DEPTH_BUFFER_BIT);
       wgl.enable(wgl.DEPTH_TEST);
+      wgl.enable(wgl.CULL_FACE); wgl.cullFace(wgl.BACK);
       wgl.enable(wgl.BLEND); wgl.blendFunc(wgl.SRC_ALPHA, wgl.ONE_MINUS_SRC_ALPHA);
       const eye = [ctr[0] + wDist * Math.cos(wPitch) * Math.cos(wYaw), ctr[1] + wDist * Math.cos(wPitch) * Math.sin(wYaw), ctr[2] + wDist * Math.sin(wPitch)];
       const mvp = mul4(perspective(0.62, cw / Math.max(1, ch), Math.max(0.5, wDist * 0.05), span * 12 + wDist * 4), lookAt(eye, ctr, [0, 0, 1]));
