@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""Unit tests for tools/fab_gates/cots_clearance_gate.py using real Seeed XIAO .glb models."""
+
+from __future__ import annotations
+
+import json
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.fab_gates.cots_clearance_gate import run_gate  # noqa: E402
+
+
+def _box_tris(
+    x0: float, x1: float, y0: float, y1: float, z0: float, z1: float
+) -> list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]]:
+    """Return 12 outward-oriented triangles for an axis-aligned box."""
+    v = [
+        (x0, y0, z0),  # 0
+        (x1, y0, z0),  # 1
+        (x1, y1, z0),  # 2
+        (x0, y1, z0),  # 3
+        (x0, y0, z1),  # 4
+        (x1, y0, z1),  # 5
+        (x1, y1, z1),  # 6
+        (x0, y1, z1),  # 7
+    ]
+    faces = [
+        (0, 2, 1), (0, 3, 2),  # -Z
+        (4, 5, 6), (4, 6, 7),  # +Z
+        (0, 1, 5), (0, 5, 4),  # -Y
+        (2, 3, 7), (2, 7, 6),  # +Y
+        (0, 4, 7), (0, 7, 3),  # -X
+        (1, 2, 6), (1, 6, 5),  # +X
+    ]
+    return [(v[a], v[b], v[c]) for a, b, c in faces]
+
+
+def _write_binary_stl(
+    path: Path,
+    tris: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]],
+) -> None:
+    buf = bytearray(80)
+    buf.extend(struct.pack("<I", len(tris)))
+    for a, b, c in tris:
+        buf.extend(
+            struct.pack(
+                "<12fH",
+                0.0, 0.0, 0.0,
+                a[0], a[1], a[2],
+                b[0], b[1], b[2],
+                c[0], c[1], c[2],
+                0,
+            )
+        )
+    path.write_bytes(bytes(buf))
+
+
+def _make_tray_tris(
+    *,
+    close_plus_x: bool = False,
+    add_top_lip: bool = False,
+    plus_y_wall_x_inner: float = 10.5,
+) -> list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]]:
+    """Build an open-top tray around XIAO ESP32-S3 (bbox ~[-11.24,11.24] x [-8.89,8.89] x [0,4.46])."""
+    tris: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]] = []
+    # Floor below z=0 (XIAO sits at z=0.5 -> 0.5mm standoff clearance)
+    tris.extend(_box_tris(-15.0, 15.0, -13.0, 13.0, -2.0, 0.0))
+    # -X wall
+    tris.extend(_box_tris(-15.0, -13.0, -13.0, 13.0, 0.0, 8.0))
+    # -Y wall
+    tris.extend(_box_tris(-15.0, 15.0, -13.0, -10.5, 0.0, 8.0))
+    # +Y wall
+    tris.extend(_box_tris(-15.0, 15.0, plus_y_wall_x_inner, plus_y_wall_x_inner + 2.5, 0.0, 8.0))
+    # +X wall: either solid (blocks USB-C) or split with a generous USB-C cutout
+    if close_plus_x:
+        tris.extend(_box_tris(13.0, 15.0, -13.0, 13.0, 0.0, 8.0))
+    else:
+        # Leave y in [-7.0, +7.0] completely open for the 11.0x6.5mm USB-C plug corridor
+        tris.extend(_box_tris(13.0, 15.0, -13.0, -7.0, 0.0, 8.0))
+        tris.extend(_box_tris(13.0, 15.0, 7.0, 13.0, 0.0, 8.0))
+    if add_top_lip:
+        # Inward lip overhanging XIAO at z=[6.5, 8.0] (static clearance >= 1.5mm, but blocks +Z drop-in!)
+        tris.extend(_box_tris(-15.0, -5.0, -13.0, 13.0, 6.5, 8.0))
+    return tris
+
+
+class TestCotsClearanceGate(unittest.TestCase):
+    def test_pass_with_cutout_and_later_step_lid(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            _write_binary_stl(tdir / "base.stl", _make_tray_tris(close_plus_x=False))
+            # Lid installed at step 3 (after XIAO at step 2), sitting cleanly above at z=[7.0, 9.0]
+            _write_binary_stl(tdir / "lid.stl", _box_tris(-15.0, 15.0, -13.0, 13.0, 7.0, 9.0))
+            manifest = {
+                "title": "XIAO Pass Fixture",
+                "parts": [
+                    {"id": "base", "name": "Base Tray", "stl": "base.stl", "step": 1},
+                    {"id": "lid", "name": "Top Lid", "stl": "lid.stl", "step": 3},
+                ],
+                "context_volumes": [
+                    {
+                        "name": "XIAO ESP32-S3",
+                        "shape": "cots_model",
+                        "model": "xiao-esp32s3",
+                        "position": [0.0, 0.0, 0.5],
+                        "rotation_deg": [0.0, 0.0, 0.0],
+                        "step": 2,
+                    }
+                ],
+            }
+            mpath = tdir / "cockpit-manifest.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            report = run_gate(mpath, min_clearance=0.3)
+            self.assertEqual(report["overall"], "PASS", json.dumps(report, indent=2))
+            ids = {c["id"] for c in report["checks"]}
+            self.assertEqual(ids, {"COTS-COLL-01", "COTS-PORT-01", "COTS-INS-01"})
+
+    def test_fail_collision_penetration(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            # Solid block directly intersecting XIAO ESP32-S3
+            _write_binary_stl(tdir / "bad_wall.stl", _box_tris(-5.0, 5.0, -5.0, 5.0, 0.0, 6.0))
+            manifest = {
+                "title": "Collision Fixture",
+                "parts": [{"id": "wall", "name": "Colliding Wall", "stl": "bad_wall.stl", "step": 1}],
+                "context_volumes": [
+                    {
+                        "name": "XIAO ESP32-S3",
+                        "shape": "cots_model",
+                        "model": "xiao-esp32s3",
+                        "position": [0.0, 0.0, 0.5],
+                        "insert_dir": False,
+                        "port_checks": False,
+                    }
+                ],
+            }
+            mpath = tdir / "cockpit-manifest.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            report = run_gate(mpath, min_clearance=0.3)
+            self.assertEqual(report["overall"], "FAIL")
+            coll = [c for c in report["checks"] if c["id"] == "COTS-COLL-01"][0]
+            self.assertEqual(coll["status"], "FAIL")
+            self.assertEqual(coll["measured_mm"], 0.0)
+
+    def test_fail_insufficient_clearance(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            # XIAO +Y edge is at 8.89mm; wall at 9.00mm leaves only 0.11mm < 0.30mm
+            _write_binary_stl(tdir / "tight.stl", _make_tray_tris(plus_y_wall_x_inner=9.00))
+            manifest = {
+                "title": "Tight Clearance Fixture",
+                "parts": [{"id": "base", "name": "Tight Tray", "stl": "tight.stl", "step": 1}],
+                "context_volumes": [
+                    {
+                        "name": "XIAO ESP32-S3",
+                        "shape": "cots_model",
+                        "model": "xiao-esp32s3",
+                        "position": [0.0, 0.0, 0.5],
+                    }
+                ],
+            }
+            mpath = tdir / "cockpit-manifest.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            report = run_gate(mpath, min_clearance=0.3)
+            self.assertEqual(report["overall"], "FAIL")
+            coll = [c for c in report["checks"] if c["id"] == "COTS-COLL-01"][0]
+            self.assertEqual(coll["status"], "FAIL")
+            self.assertGreater(coll["measured_mm"], 0.05)
+            self.assertLess(coll["measured_mm"], 0.3)
+
+    def test_fail_blocked_usb_c_port(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            _write_binary_stl(tdir / "no_cutout.stl", _make_tray_tris(close_plus_x=True))
+            manifest = {
+                "title": "Blocked Port Fixture",
+                "parts": [{"id": "base", "name": "Solid Wall Tray", "stl": "no_cutout.stl", "step": 1}],
+                "context_volumes": [
+                    {
+                        "name": "XIAO ESP32-S3",
+                        "shape": "cots_model",
+                        "model": "xiao-esp32s3",
+                        "position": [0.0, 0.0, 0.5],
+                    }
+                ],
+            }
+            mpath = tdir / "cockpit-manifest.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            report = run_gate(mpath, min_clearance=0.3)
+            self.assertEqual(report["overall"], "FAIL")
+            by_id = {c["id"]: c for c in report["checks"]}
+            self.assertEqual(by_id["COTS-COLL-01"]["status"], "PASS")
+            self.assertEqual(by_id["COTS-INS-01"]["status"], "PASS")
+            self.assertEqual(by_id["COTS-PORT-01"]["status"], "FAIL")
+            self.assertEqual(by_id["COTS-PORT-01"]["blocking_part"], "Solid Wall Tray")
+
+    def test_fail_insertion_undercut(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            _write_binary_stl(tdir / "undercut.stl", _make_tray_tris(close_plus_x=False, add_top_lip=True))
+            manifest = {
+                "title": "Undercut Fixture",
+                "parts": [{"id": "base", "name": "Undercut Tray", "stl": "undercut.stl", "step": 1}],
+                "context_volumes": [
+                    {
+                        "name": "XIAO ESP32-S3",
+                        "shape": "cots_model",
+                        "model": "xiao-esp32s3",
+                        "position": [0.0, 0.0, 0.5],
+                        "step": 2,
+                    }
+                ],
+            }
+            mpath = tdir / "cockpit-manifest.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            report = run_gate(mpath, min_clearance=0.3)
+            self.assertEqual(report["overall"], "FAIL")
+            by_id = {c["id"]: c for c in report["checks"]}
+            self.assertEqual(by_id["COTS-COLL-01"]["status"], "PASS")
+            self.assertEqual(by_id["COTS-PORT-01"]["status"], "PASS")
+            self.assertEqual(by_id["COTS-INS-01"]["status"], "FAIL")
+
+    def test_rotated_xiao_rp2040_port_transform(self) -> None:
+        """XIAO RP2040 native USB-C is +Y; rotating -90 deg around Z aligns it to +X cutout."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            _write_binary_stl(tdir / "base.stl", _make_tray_tris(close_plus_x=False))
+            manifest = {
+                "title": "Rotated RP2040 Fixture",
+                "parts": [{"id": "base", "name": "Base Tray", "stl": "base.stl", "step": 1}],
+                "context_volumes": [
+                    {
+                        "name": "XIAO RP2040",
+                        "shape": "cots_model",
+                        "model": "xiao-rp2040",
+                        "position": [0.0, 0.0, 0.5],
+                        "rotation_deg": [0.0, 0.0, -90.0],
+                    }
+                ],
+            }
+            mpath = tdir / "cockpit-manifest.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            report = run_gate(mpath, min_clearance=0.3)
+            self.assertEqual(report["overall"], "PASS", json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -300,6 +300,9 @@ def run_diagnostics() -> dict[str, Any]:
             else "RUNTIME_READY (install trimesh/cadquery for new STEP ingestion)"
         ),
         "dfm_gate (2-Manifold STL & Z-Buffer PNG)": "READY" if py_ok else "BLOCKED",
+        "cots_clearance_gate (Real-Mesh GLB Collision, Port Corridor & Insertion)": (
+            "READY" if (py_ok and cots_3d_count > 0) else "BLOCKED"
+        ),
         "sculta_bridge (Optional External B-Rep STEP/3MF)": (
             "READY (native CLI)" if sculta_bin
             else "AVAILABLE (via npx sculta-3d)" if npx_bin

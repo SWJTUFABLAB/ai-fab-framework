@@ -119,7 +119,25 @@
     ],
     "unit_scale_applied": 1000.0
   },
-  "ports": [],
+  "ports": [
+    {
+      "id": "USB_C",
+      "label": "USB Type-C Receptacle",
+      "kind": "usb_c",
+      "pos_mm": [
+        11.24,
+        0.01,
+        2.86
+      ],
+      "axis": "+x",
+      "pin_axis": "y",
+      "plug_size_mm": [
+        11.0,
+        6.5
+      ],
+      "corridor_mm": 18.0
+    }
+  ],
   "compliance": {
     "status": "PASS",
     "warnings": []

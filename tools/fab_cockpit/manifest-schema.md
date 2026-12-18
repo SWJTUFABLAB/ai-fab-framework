@@ -99,7 +99,7 @@
   ],
   "context_volumes": [
     {"name": "2 层圆形主控 PCB（圆柱参考板卡）", "shape": "cylinder", "center": [0, 0, 12], "diameter_mm": 60, "height_mm": 1.6, "color": "#059669", "alpha": 0.55},
-    {"name": "XIAO ESP32-S3 实模", "shape": "cots_model", "model": "xiao-esp32s3", "position": [-12, 0, 14], "rotation_deg": [0, 0, 0], "category": "electronics", "note": "自动从 catalog/models/manifest.json 解析多材质 GLB，也可直接传 glb 路径"},
+    {"name": "XIAO ESP32-S3 实模", "shape": "cots_model", "model": "xiao-esp32s3", "position": [-12, 0, 14], "rotation_deg": [0, 0, 0], "step": 2, "clearance_mm": 0.3, "insert_dir": [0, 0, 1], "category": "electronics", "note": "自动从 catalog/models/manifest.json 解析多材质 GLB，也可直接传 glb 路径；可选 step/clearance_mm/insert_dir/port_checks 供 cots_clearance_gate.py 执行实模防穿模、USB-C/Grove 插头通道与装入路径门禁"},
     {"name": "M2.5 紧固螺柱 #1", "shape": "cylinder", "center": [24, 0, 9], "diameter_mm": 4.5, "height_mm": 10, "color": "#94A3B8", "alpha": 0.75}
   ],
   "assembly_json": "../design/assembly.json",

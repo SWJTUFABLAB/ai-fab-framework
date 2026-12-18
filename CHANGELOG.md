@@ -4,6 +4,18 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.12.1] - 2026-12-18
+
+### Added
+- **COTS 3D Real-Mesh Clearance, Port Access Corridor & Insertion-Path Hard Gate (`tools/fab_gates/cots_clearance_gate.py` + `test_cots_clearance_gate.py`)**:
+  - `COTS-COLL-01`: loads real Z-Up transformed `.glb` meshes from `context_volumes` (`shape: "cots_model"`) via `tools/fab_models/glb_io.py` and checks exact triangle-triangle penetration, vertex containment, and minimum assembly clearance (`>= 0.3 mm` default, configurable per module via `clearance_mm`) against all printed STL enclosures with zero heavy CAD dependencies (pure Python + NumPy).
+  - `COTS-PORT-01`: reads calibrated `ports` from `<model>.meta.json`, transforms port origin and outward axis via the module's `position`/`rotation_deg`/`scale`, and casts a 9-ray plug corridor bundle (`11.0×6.5×18.0 mm` for USB-C, `9.5×6.0×12.0 mm` for Grove) to catch enclosure walls blocking plugs or cables.
+  - `COTS-INS-01`: sweeps COTS surface points along `insert_dir` (default `[0, 0, 1]`, automatically excluding later-step parts such as top lids) to catch assembly undercuts where a module fits statically but cannot be physically dropped in.
+  - Verified with 6 real-mesh unit tests against `xiao-esp32s3.glb` and rotated `xiao-rp2040.glb` (passing in ~0.29 s).
+- **Calibrated USB-C `ports` Metadata on 6 Core Seeed XIAO Boards (`catalog/models/seeed/`)**:
+  - Measured directly from `.glb` Z-Up geometry (zero guesswork) and added calibrated `USB_C` port entries (`pos_mm`, `axis`, `pin_axis`, `plug_size_mm`, `corridor_mm`) to `xiao-esp32s3`, `xiao-esp32c3`, `xiao-rp2040` (native `+y` USB-C), `xiao-esp32c6`, `xiao-nrf52840`, and `xiao-samd21-aka-seeeduino-xiao` (raising calibrated models from 10 to 16).
+- **Toolchain & Contract Integration**: registered `cots_clearance_gate` in `scripts/doctor.py`, added it to Stage 4 in `AGENTS.md`, and documented optional `step` / `clearance_mm` / `insert_dir` / `port_checks` fields in `tools/fab_cockpit/manifest-schema.md`.
+
 ## [0.12.0] - 2026-12-17
 
 ### Added
