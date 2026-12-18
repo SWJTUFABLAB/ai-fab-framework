@@ -27,7 +27,19 @@
   "colors": [
     "#666666"
   ],
-  "ports": [],
+  "ports": [
+    {
+      "id": "grove",
+      "label": "Grove 4-Pin (DIN)",
+      "pos_mm": [
+        0.0,
+        0.0,
+        5.5
+      ],
+      "axis": "+z",
+      "pin_axis": "y"
+    }
+  ],
   "compliance": {
     "status": "PASS",
     "errors": [],

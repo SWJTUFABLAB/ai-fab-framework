@@ -117,6 +117,24 @@ def run_diagnostics() -> dict[str, Any]:
     has_manifold = _has_py_module("manifold3d")
     has_build123d = _has_py_module("build123d")
     has_playwright = _has_py_module("playwright")
+    has_trimesh = _has_py_module("trimesh")
+
+    repo_root = Path(__file__).resolve().parent.parent
+    models_manifest = repo_root / "catalog" / "models" / "manifest.json"
+    cots_3d_count = 0
+    cots_3d_calibrated = 0
+    if models_manifest.is_file():
+        try:
+            mdata = json.loads(models_manifest.read_text(encoding="utf-8"))
+            mlist = mdata.get("models") or []
+            cots_3d_count = len(mlist)
+            for item in mlist:
+                mp = repo_root / "catalog" / "models" / str(item.get("meta") or "")
+                if mp.is_file():
+                    if json.loads(mp.read_text(encoding="utf-8")).get("ports"):
+                        cots_3d_calibrated += 1
+        except Exception:
+            pass
 
     sculta_env = os.environ.get("SCULTA_BIN")
     sculta_extra = [str(Path.home() / ".local/bin/sculta")]
@@ -144,6 +162,15 @@ def run_diagnostics() -> dict[str, Any]:
             "path": git_bin or "",
             "version": git_ver or "",
             "hint": "" if git_bin else "请安装 Git",
+        },
+        {
+            "id": "cots_3d_library",
+            "name": "COTS 3D Model Library (catalog/models/manifest.json)",
+            "tier": "required",
+            "ok": cots_3d_count > 0,
+            "path": str(models_manifest) if cots_3d_count > 0 else "",
+            "version": f"{cots_3d_count} GLB models ({cots_3d_calibrated} calibrated ports)" if cots_3d_count > 0 else "",
+            "hint": "" if cots_3d_count > 0 else "请检查 catalog/models/manifest.json",
         },
         {
             "id": "kicad_cli",
@@ -200,6 +227,15 @@ def run_diagnostics() -> dict[str, Any]:
             "hint": "" if has_build123d else _install_hint("build123d", sys_name),
         },
         {
+            "id": "trimesh",
+            "name": "trimesh (Optional 3D Model Ingestion via fab_models/ingest_model.py)",
+            "tier": "optional",
+            "ok": has_trimesh,
+            "path": "python-module" if has_trimesh else "",
+            "version": "installed" if has_trimesh else "",
+            "hint": "" if has_trimesh else "pip install trimesh  (仅自行导入新 STEP/STL 模型时需要)",
+        },
+        {
             "id": "sculta",
             "name": "Sculta CLI (Optional External B-Rep STEP/3MF, GPL-3.0 Isolated)",
             "tier": "optional",
@@ -220,8 +256,13 @@ def run_diagnostics() -> dict[str, Any]:
     ]
 
     gates = {
-        "validate_repo & validate_catalog": "READY" if py_ok else "BLOCKED",
-        "fab_cockpit (3D WebGL Living Cockpit)": "READY" if py_ok else "BLOCKED",
+        "validate_repo & validate_catalog (+3D models)": "READY" if (py_ok and cots_3d_count > 0) else "BLOCKED",
+        "fab_cockpit (v2.1 WebGL + COTS 3D + 2D/3D Wiring)": "READY" if py_ok else "BLOCKED",
+        "fab_wiring (Single-Source 2D SVG + 3D Harness)": "READY" if py_ok else "BLOCKED",
+        "fab_models (Custom STEP/STL -> GLB Ingestion)": (
+            "READY (runtime stdlib + trimesh ingestion)" if has_trimesh
+            else "RUNTIME_READY (install trimesh/cadquery for new STEP ingestion)"
+        ),
         "dfm_gate (2-Manifold STL & Z-Buffer PNG)": "READY" if py_ok else "BLOCKED",
         "sculta_bridge (Optional External B-Rep STEP/3MF)": (
             "READY (native CLI)" if sculta_bin

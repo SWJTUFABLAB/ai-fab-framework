@@ -27,7 +27,19 @@
   "colors": [
     "#97A3DA"
   ],
-  "ports": [],
+  "ports": [
+    {
+      "id": "xiao_header",
+      "label": "XIAO 2x7 Socket",
+      "pos_mm": [
+        0.0,
+        0.0,
+        5.5
+      ],
+      "axis": "+z",
+      "pin_axis": "x"
+    }
+  ],
   "compliance": {
     "status": "PASS",
     "errors": [],

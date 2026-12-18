@@ -31,7 +31,19 @@
     "#020202",
     "#8D0905"
   ],
-  "ports": [],
+  "ports": [
+    {
+      "id": "grove",
+      "label": "Grove 4-Pin (Analog)",
+      "pos_mm": [
+        0.0,
+        50.0,
+        6.2
+      ],
+      "axis": "+y",
+      "pin_axis": "x"
+    }
+  ],
   "compliance": {
     "status": "PASS",
     "errors": [],

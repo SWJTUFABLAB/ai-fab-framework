@@ -1,4 +1,4 @@
-# 统一驾驶舱数据契约（`guide/cockpit-manifest.json` · v1.5）
+# 统一驾驶舱数据契约（`guide/cockpit-manifest.json` · v2.1）
 
 > **核心原则**：Builder Agent **不再从零手写前端 HTML / CSS / 3D / PCB 渲染器**。  
 > Agent 只需产出标准化工程资产 + 本 JSON 清单，然后执行：
@@ -156,7 +156,7 @@
 }
 ```
 
-## 统一章节序列（v1.5 · 制造就绪门控 + `00`→`06` + 独立离线子页）
+## 统一章节序列（v2.1 · 制造就绪门控 + COTS 3D 实模 + 2D/3D 物理接线 + 独立离线子页）
 
 | 编号 | 章节名称 | 绑定 Manifest 字段 | 渲染策略 |
 | :--- | :--- | :--- | :--- |
@@ -166,7 +166,7 @@
 | **`01`** | 外观与工业设计定型（概念方案 + 正交三视图） | `concept_options`、`ortho_image`、`concept_svg` | 任一存在即显示；三视图标定卡紧接概念方案下方展开 |
 | **`02`** | 3D 机械结构装配与 1:1 工程剖面 | `parts`、`context_volumes`、`assembly_steps`、`section_svg` / `section_svgs` | Stage 3 前显示占位；WebGL v2.0 支持量化索引网格、实时 3D 剖切、3D 测距、正交/透视、6 面视图、Gizmo 与全屏；`section_svgs`（兼容单图 `section_svg`）支持交互缩放/平移、坐标读数与 2D 卡尺测距 |
 | **`03`** | 电路原理图与双面覆铜 PCB 蓝图（或 COTS 板卡接口参考） | `pcb.mode`、`pcb.schematic_svg`、`pcb.fcu_svg`、`pcb.bcu_svg`、`pcb.boards` | 默认 `mode: "kicad"` 渲染板内原理图与 F.Cu/B.Cu 蓝图；若项目仅用 COTS 现成板卡（无自制 PCB），设 `pcb.mode: "cots_reference"` 自动切换章节标题、Tab 与交付标签，无需事后 patch |
-| **`04`** | 电子工程标准接线图（板外线束与接插件） | `wiring_svg`、`wiring_manifest`（或 `wiring_3d`） | 支持 2D 工程接线图与 3D 物理接线图（零 CDN WebGL 1.0 真实 COTS 模块 + 3D 线束）同源切换 |
+| **`04`** | 电子工程标准接线图（板外线束与接插件） | `wiring_svg`、`wiring_manifest`（或 `wiring_3d`） | 支持 2D 工程接线图与 3D 物理接线图（零 CDN WebGL 1.0 真实 COTS 模块 + 3D 线束）同源切换；`layout_3d.modules[id].model` 自动继承 `catalog/models/seeed/<slug>/<slug>.meta.json` 中标定的 `ports` 与 `pin_axis` |
 | **`05`** | 引脚映射表与 1:1 物料清单（BOM） | `pins`、`bom_csv` | 始终保留 |
 | **`06`** | G1–G5 现场制造验收单与分类交付清单 | `checklist`、`downloads`（支持可选 `group` / `role`） | 按路径去重并自动分为 6 大工艺组（3D 打印 STL / Gerber / KiCad 源码 / 固件 / BOM 与参考模型 / 文档子页），附相对路径、用途与文件大小 |
 

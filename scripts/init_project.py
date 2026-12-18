@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""One-click project scaffold generator for ai-digital-fabrication (v0.8.5).
+"""One-click project scaffold generator for ai-digital-fabrication (v0.11.0).
 
 Creates a standardized Fab Academy + AI Digital Fabrication project directory
-under `projects/<slug>/` with pre-populated PRD template, v0.8.5 constraints.yaml
+under `projects/<slug>/` with pre-populated PRD template, v0.11.0 constraints.yaml
 (including Stage 1B `form_proportions`), Stage 0 `guide/cockpit-manifest.json`,
 and standard subdirectories.
 
@@ -29,6 +29,7 @@ PITFALLS_TEMPLATE = ROOT / "templates" / "pitfalls.yaml"
 SUBDIRS = [
     "design/exports",
     "electronics/pcb/gerbers",
+    "schematic",
     "firmware/src",
     "generators",
     "genomes",
@@ -42,7 +43,7 @@ SUBDIRS = [
 def make_default_constraints(slug: str, title: str) -> str:
     today = date.today().isoformat()
     return f"""# Single Source of Truth — Mechanical, Form & PCB Constraints ({slug})
-# Generated on {today} by scripts/init_project.py (v0.8.5)
+# Generated on {today} by scripts/init_project.py (v0.11.0)
 # Always populate COTS dimensions from catalog/seeed-cots/*.yaml before coding!
 
 project:
@@ -143,15 +144,15 @@ def make_stage0_manifest(slug: str, title: str) -> dict:
 def make_project_readme(slug: str, title: str) -> str:
     return f"""# {title}（`{slug}`）
 
-本项目基于 `ai-digital-fabrication` 开源数字制造底座（v0.8.5）创建，遵循 Fab Academy 6 阶段渐进式活文档与真引擎硬门禁流程。
+本项目基于 `ai-digital-fabrication` 开源数字制造底座（v0.11.0）创建，遵循 Fab Academy 6 阶段渐进式活文档与真引擎硬门禁流程。
 
 ## 推进清单
 - [ ] **Stage 0｜需求 PRD & 骨架驾驶舱**：完善 [prd.md](prd.md)，编译 Stage 0 `guide/index.html` 并人工签核
 - [ ] **Stage 1｜外观比选 & 正交三视图标定**：在 `concept_options` 比选方案 → 用 `templates/ortho-3view-prompt-template.md` 生成正交三视图 → 用 `tools/fab_cad/ortho_measure.py analyze` 锁定 `form_proportions`
-- [ ] **Stage 2｜实测尺寸与约束锁定**：核对 `catalog/seeed-cots/` 并锁定 [electronics/pcb/constraints.yaml](electronics/pcb/constraints.yaml)
-- [ ] **Stage 3｜分段机电软同源生成**：3A 参数化 3D（`tools/fab_cad/profiles.py` 2D 圆角旋转 + 真实 STL 剖面 SVG）→ 3B KiCad 原理图与 2 层 PCB（`tools/fab_pcb/`）→ 3C 固件与 BOM
+- [ ] **Stage 2｜实测尺寸与约束锁定**：核对 `catalog/seeed-cots/` 与 `catalog/models/manifest.json`（68 款标准件 3D 实模）并锁定 [electronics/pcb/constraints.yaml](electronics/pcb/constraints.yaml)
+- [ ] **Stage 3｜分段机电软同源生成**：3A 参数化 3D（`tools/fab_cad/profiles.py` 2D 圆角旋转 + 真实 STL 剖面 SVG）→ 3B KiCad 原理图与 2 层 PCB（`tools/fab_pcb/`）→ 3C 同源 2D/3D 接线图（`tools/fab_wiring/render_wiring.py` + `wiring_3d.py`）、固件与 BOM
 - [ ] **Stage 4｜真引擎硬门禁自检**：通过 `dfm_gate.py --render` + `ortho_measure.py compare`（Silhouette IoU ≥ 0.85）+ `kicad_gate.py` + `firmware_gate.py` + `visual_gate.py`
-- [ ] **Stage 5｜交互驾驶舱与实物制造**：补齐 `context_volumes` 内部板卡/模组/螺钉，重新编译 `guide/index.html` 与 6 目录制造 ZIP 并记录实物首件照片
+- [ ] **Stage 5｜交互驾驶舱与实物制造**：补齐 `context_volumes`（优先用 `shape: "cots_model"` 引入真实 3D 实模）与 `wiring_manifest`，重新编译 `guide/index.html` 与 6 目录制造 ZIP 并记录实物首件照片
 """
 
 
@@ -212,7 +213,7 @@ def main() -> int:
         )
         (target / "log" / "pitfalls.yaml").write_text(pit_txt, encoding="utf-8")
 
-    print(f"[INIT-PROJECT] Created standardized v0.8.5 project scaffold: {target.relative_to(ROOT)}/")
+    print(f"[INIT-PROJECT] Created standardized v0.11.0 project scaffold: {target.relative_to(ROOT)}/")
     print(f"  Next step (Stage 0): Complete {target.relative_to(ROOT)}/prd.md, then compile the Stage 0 cockpit:")
     print(f"  python3 tools/fab_cockpit/build_cockpit.py {target.relative_to(ROOT)}/guide/cockpit-manifest.json")
     return 0

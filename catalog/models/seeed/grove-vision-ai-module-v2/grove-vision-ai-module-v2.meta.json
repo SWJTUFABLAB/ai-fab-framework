@@ -130,7 +130,19 @@
     ],
     "unit_scale_applied": 1000.0
   },
-  "ports": [],
+  "ports": [
+    {
+      "id": "grove",
+      "label": "Grove 4-Pin (I2C)",
+      "pos_mm": [
+        -17.21,
+        0.02,
+        8.2
+      ],
+      "axis": "+z",
+      "pin_axis": "y"
+    }
+  ],
   "compliance": {
     "status": "WARN",
     "warnings": [

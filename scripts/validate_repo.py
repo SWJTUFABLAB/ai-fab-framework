@@ -166,13 +166,18 @@ def main() -> int:
         if rel_parent in DIR_RULES:
             check_structured_file(md_path, rel_parent, text, errors, warnings)
 
-    # Also run COTS hardware catalog validator
+    # Also run COTS hardware catalog & 3D model library validator
     try:
-        from validate_catalog import validate_catalog
+        from validate_catalog import validate_catalog, validate_models_catalog
         cat_cnt, cat_errs, cat_warns = validate_catalog()
         errors.extend(cat_errs)
         warnings.extend(cat_warns)
         print(f"Checked {cat_cnt} COTS hardware catalog YAML file(s).")
+
+        mod_cnt, cal_cnt, mod_errs, mod_warns = validate_models_catalog()
+        errors.extend(mod_errs)
+        warnings.extend(mod_warns)
+        print(f"Checked {mod_cnt} COTS 3D GLB model(s) ({cal_cnt} with calibrated ports).")
     except Exception as exc:
         warnings.append(f"[CATALOG] Skipped catalog validation: {exc}")
 
