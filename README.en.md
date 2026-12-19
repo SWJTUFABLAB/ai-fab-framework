@@ -2,10 +2,10 @@
 
 [简体中文](README.md) ｜ **English**
 
-[![Version](https://img.shields.io/badge/version-v0.12.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-11_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
+[![Version](https://img.shields.io/badge/version-v0.13.1-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-11_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
 
-> **Chaihuo Makerspace × Seeed Studio Open Co-Creation Initiative (v0.12.0)**  
-> An open-source engineering foundation that lets human makers, educators, and AI Agents build **real, printable, manufacturable, and inspectable hardware** together—from single-backbone massing-first concept rendering (with graceful clay fallback) to 3D-printable STLs, KiCad 9 schematics & 2-layer PCBs, compiled firmware, and an interactive offline 3D cockpit featuring 68 normalized COTS 3D models, 2D/3D physical wiring, and a [3D Model Ingestion Guide](docs/3d-model-ingestion-guide.md).
+> **Chaihuo Makerspace × Seeed Studio Open Co-Creation Initiative (v0.13.1)**  
+> An open-source engineering foundation that lets human makers, educators, and AI Agents build **real, printable, manufacturable, and inspectable hardware** together—from single-backbone massing-first concept rendering (with graceful clay fallback) to 3D-printable STLs with real-mesh COTS collision/port-corridor gates, KiCad 9 schematics & 2-layer PCBs with zero-dependency JLCPCB SMT BOM/CPL export, extensible optional capability adapters (`tools/adapters/` for EasyEDA Pro, headless slicers, Sculta, Ngspice, and vpype), compiled firmware, and an interactive offline 3D cockpit featuring 68 normalized COTS 3D models, 2D/3D physical wiring, and a [3D Model Ingestion Guide](docs/3d-model-ingestion-guide.md).
 
 ---
 
@@ -26,7 +26,7 @@ If you have ever asked a general-purpose AI to design a piece of hardware, you p
 |---|---|---|
 | **Module Dimensions** | Guessed from memory; parts don't fit | Grounded in measured `catalog/` YAML cards + official datasheet verification |
 | **3D Mechanics** | Concept renders or non-manifold meshes | Single-source parametric Python scripts; watertight (`open_edges=0`) & collision-checked |
-| **Electronics & PCB** | Conceptual diagrams; not manufacturable | Native KiCad 9 schematic (0 ERC errors) + 2-layer copper-pour PCB (0 DRC errors) + Gerbers |
+| **Electronics & PCB** | Conceptual diagrams; not manufacturable | Native KiCad 9 schematic (0 ERC errors) + 2-layer copper-pour PCB (0 DRC errors) + Gerbers + automatic JLCPCB SMT BOM/CPL (plus optional EasyEDA Pro 4-layer adapter) |
 | **Classroom Handoff** | Scattered files and broken links | One offline interactive 3D cockpit HTML + ready-to-fabricate ZIP package |
 
 ---
@@ -70,8 +70,8 @@ What general-purpose AI lacks is not code generation—it is **lab-verified, man
 |---|---|---|
 | **10 Engineering Domain Packs** | `knowledge/domains/` + `catalog/<domain>/` + dedicated gates | Covers **power-battery, laser-enclosure, desktop-iot, micro-uav, motion-mechanism, acoustic-audio, optics-light, outdoor-weatherproof, cnc-milling-fixture, and thermal-highpower**—encoding physical redlines into executable checks |
 | **32 Empirical Lessons & 5 Reviews** | `knowledge/lessons/LSN-0001~0032`, `knowledge/reviews/REVIEW-0001~0005` | Harvested from real builds & human-vs-agent diffs (KiCad 9 `ZONE_FILLER` guards, non-convex loft traps, shaft engagement, single-backbone massing-first rendering `LSN-0032`), paired with per-project `log/pitfalls.yaml` regression ledgers |
-| **18 Frontier Research Cards & Fab Academy Harvest** | `research/RES-0001~0018`, `knowledge/harvest/` (2024–2026) | Benchmarks AI+CAD/EDA pipelines locally (VISTA-CAD silhouette IoU, Sculta Rust B-Rep, dual-engine PCB) and distills 3 years of real Fab Academy human-authored hardware projects |
-| **116 Measured COTS Cards & 68 3D Models** | `catalog/seeed-cots/`, `catalog/models/seeed/`, `catalog/tolerances.yaml` | Tagged with `E0–E3` evidence levels, lab tolerances, and calibrated connector `ports` in `.meta.json` for 1:1 3D assemblies and 2D/3D physical wiring |
+| **19 Frontier Research Cards & Fab Academy Harvest** | `research/RES-0001~0019`, `knowledge/harvest/` (2024–2026) | Benchmarks AI+CAD/EDA pipelines locally (VISTA-CAD silhouette IoU, Sculta Rust B-Rep, dual-engine PCB, multi-toolbox adapter architecture `RES-0019`) and distills 3 years of real Fab Academy human-authored hardware projects |
+| **116 Measured COTS Cards & 68 3D Models** | `catalog/seeed-cots/`, `catalog/models/seeed/`, `catalog/tolerances.yaml` | Tagged with `E0–E3` evidence levels, lab tolerances, and 16 geometry-calibrated connector `ports` in `.meta.json` powering real-mesh collision/insertion gates and 2D/3D physical wiring |
 
 ---
 
@@ -148,19 +148,23 @@ Run engineering stages incrementally and refresh the cockpit after each gate pas
   - `arduino-cli` or PlatformIO — real MCU firmware compilation.
 
 ```bash
-# 0. One-command environment diagnostics (Python / KiCad 9 / compilers / gate readiness)
-python3 scripts/doctor.py
+# 0. One-command environment & Workshop Profile diagnostics (starter / maker-pro / fablab-full)
+python3 scripts/doctor.py --profile maker-pro
 
-# 1. Validate catalog cards, markdown docs, and links
+# 1. Validate catalog cards, 3D models, markdown docs, and links
 python3 scripts/validate_repo.py
 
-# 2. Check STL watertight manifoldness (open_edges == 0)
+# 2. Check STL watertight manifoldness and real-mesh COTS clearance/port/insertion gates
 python3 tools/fab_gates/stl_gate.py <path-to-stl-dir>
+python3 tools/fab_gates/cots_clearance_gate.py <project>/guide/cockpit-manifest.json
 
-# 3. Run KiCad 9 copper pour + DRC + diagnostics (or pass .kicad_sch for ERC)
-python3 tools/fab_gates/kicad_gate.py <path-to-board.kicad_pcb>
+# 3. Compile 2-layer PCB + automatic JLCPCB SMT BOM/CPL (supports --skip-kicad zero-dep mode)
+python3 tools/fab_pcb/build_pcb.py <pcb-manifest.json> -o <output-dir>
 
-# 4. Compile a multi-page offline WebGL 3D cockpit (v1.5, supports Stage 0 skeletons & -o)
+# 4. Probe optional EasyEDA Pro CLI adapter (4-layer / LCSC / STEP export; falls back cleanly)
+python3 tools/adapters/easyeda_cli/bridge.py --probe
+
+# 5. Compile a multi-page offline WebGL 3D cockpit (v1.5, supports Stage 0 skeletons & -o)
 python3 tools/fab_cockpit/build_cockpit.py <project>/guide/cockpit-manifest.json
 ```
 
@@ -194,11 +198,11 @@ You can contribute in **15 minutes with zero coding** via GitHub Issues (see [`C
 │   ├── seeed-cots/       #   Seeed XIAO / Grove baseline cards
 │   ├── models/           #   68 normalized multi-material .glb models with calibrated port metadata
 │   └── <domain>/         #   power-battery · laser-enclosure · desktop-iot · micro-uav · motion-mechanism · acoustic-audio · optics-light · outdoor-weatherproof · cnc-milling-fixture · thermal-highpower
-├── tools/                # Deterministic toolchain (fab_render / fab_gates / fab_cockpit v2.1 / fab_pcb / fab_sch / fab_cad / fab_wiring / fab_models)
+├── tools/                # Deterministic toolchain (fab_render / fab_gates / fab_cockpit v2.1 / fab_pcb w/ JLCPCB SMT BOM/CPL / fab_sch / fab_cad / fab_wiring / fab_models / adapters)
 ├── evals/                # Fab Academy shadow evaluation suite & automated grading harness
 ├── projects/             # End-to-end benchmark project (Project 01 Mechanical Mimosa)
 ├── knowledge/            # 32 empirical lessons (LSN-0001~0032), 5 reviews (REVIEW-0001~0005), 10 domain packs & Fab Academy 2024–2026 harvest
-├── research/             # AI + EDA/CAD landscape evidence cards (RES-0001~0018)
+├── research/             # AI + EDA/CAD landscape evidence cards (RES-0001~0019)
 ├── skills/               # Fab Academy 2026 skill tree & competency cards
 ├── context/              # Chaihuo Makerspace lab profile & manufacturing baselines
 ├── docs/                 # Quick-start guide, 15-min teacher demo script & architecture (ARCH v0.3)

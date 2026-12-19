@@ -4,6 +4,16 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.13.1] - 2026-12-19
+
+### Added
+- **Zero-Dependency JLCPCB SMT BOM & Pick-and-Place (CPL) Export (`tools/fab_pcb/smt_export.py` + `test_smt_export.py`)**:
+  - Integrated automatic `<board>-jlcpcb-bom.csv` (`Comment,Designator,Footprint,LCSC Part #`) and `<board>-jlcpcb-cpl.csv` (`Designator,Mid X,Mid Y,Layer,Rotation`, Gerber Y-up `Mid Y = -y` with default rotation offsets) export directly into `tools/fab_pcb/build_pcb.py` — works even under `--skip-kicad` with zero external binaries.
+  - Supports optional per-component `lcsc`, `dnp`, `layer`, `smt`, and `jlcpcb_rot_offset` fields in `pcb-manifest.json`, and returns a structured `smt_readiness` report flagging missing/invalid LCSC part numbers, excluded DNP/mechanical holes, and polarized SMD preview reminders.
+- **First Concrete Executable Capability Adapter (`tools/adapters/easyeda_cli/bridge.py`, `SKILL.md`, `test_bridge.py`)**:
+  - Built a zero-dependency MIT subprocess bridge for EasyEDA Pro / JLCEDA Pro built-in CLI (`lceda-pro` / `easyeda-pro`) with version gating (`>= 4.1.70` min, `< 4.1.118` warning), `--headless true` session lifecycle, JSONL audit logging, `read_only_default` mutation guard, `REQUEST_TIMEOUT` no-blind-retry protection (`retry_safe=False`), `PCB_Drc.checkDetailed()` gate normalizer, and graceful fallback to `tools/fab_pcb/build_pcb.py`.
+  - Added progressive-disclosure `tools/adapters/easyeda_cli/SKILL.md` (`has_skill_md: true` in `tools/adapters/registry.py`) and mocked subprocess unit tests (`test_bridge.py`).
+
 ## [0.13.0] - 2026-12-19
 
 ### Added

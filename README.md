@@ -2,10 +2,10 @@
 
 **简体中文** ｜ [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-v0.12.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-11_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
+[![Version](https://img.shields.io/badge/version-v0.13.1-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-11_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
 
-> **柴火创客空间 × Seeed Studio 开源共创计划（v0.12.0）**  
-> 让人类创客、一线教师与 AI Agent 协同打造**真实可制造的开源硬件**——从单主干灰模优先概念渲染（支持无生图 API 自动降级），到可打印的 3D 结构、可投板的 PCB 工程、可烧录的固件，以及集成 68 款真实 COTS 3D 实模与 2D/3D 物理接线图的离线交互驾驶舱（支持[自定义 3D 模型引入规范](docs/3d-model-ingestion-guide.md)）。
+> **柴火创客空间 × Seeed Studio 开源共创计划（v0.13.1）**  
+> 让人类创客、一线教师与 AI Agent 协同打造**真实可制造的开源硬件**——从单主干灰模优先概念渲染（支持无生图 API 自动降级），到可打印的 3D 结构与 COTS 实模碰撞/插拔门禁、可直出 JLCPCB SMT BOM/CPL 的 2 层 PCB 编译器与可扩展专业工具箱适配器（`tools/adapters/`，含 EasyEDA Pro / Slicer / Sculta / Ngspice / vpype）、可烧录的固件，以及集成 68 款真实 COTS 3D 实模与 2D/3D 物理接线图的离线交互驾驶舱（支持[自定义 3D 模型引入规范](docs/3d-model-ingestion-guide.md)）。
 
 ---
 
@@ -26,7 +26,7 @@
 |---|---|---|
 | **器件尺寸与孔距** | 凭记忆估算，打出来装不进 | 强制查 `catalog/` 实测 YAML 卡，缺失先查官网资料核验 |
 | **3D 结构与装配** | 只给概念图或易破面模型 | 零依赖脚本单源出图，强制过水密（`open_edges=0`）与干涉检查 |
-| **电路与 PCB** | 概念连线图，无法打板 | KiCad 9 原生原理图（ERC 0 错）+ 双面覆铜 2 层 PCB（DRC 0 错）+ Gerber |
+| **电路与 PCB** | 概念连线图，无法打板 | KiCad 9 原生原理图（ERC 0 错）+ 双面覆铜 2 层 PCB（DRC 0 错）+ Gerber + 自动 JLCPCB SMT BOM/CPL（可选 EasyEDA Pro 4 层适配器） |
 | **交付与教学体验** | 一堆零散文件和代码 | 1 个离线 3D 驾驶舱网页 + 完整可下载制造包，学生打开即懂 |
 
 ---
@@ -61,8 +61,8 @@
 |---|---|---|
 | **10 套垂类工程域包** | `knowledge/domains/` + `catalog/<domain>/` + 专用门禁 | 覆盖 **电源锂电、激光护罩、桌面 IoT、微型无人机、传动机构、声学音频、光学透光、户外防雨、CNC 铣削夹具、高功率散热**，将领域物理红线（如推重比、干湿围堰、透波窗厚、散热通道）编码为可执行规则 |
 | **32 张实证避坑经验卡 & 5 篇阶段复盘** | `knowledge/lessons/LSN-0001~0032`、`knowledge/reviews/REVIEW-0001~0005` | 全部源于真实项目与人机盲测对标（如 KiCad 9 `ZONE_FILLER` 防段错误、非凸环形放样防封盘、旋钮轴入盲孔深度、单主干灰模优先渲染与无生图降级 `LSN-0032`），并配套项目级 `log/pitfalls.yaml` 活体账本持续回流 |
-| **18 篇前沿调研卡 & Fab Academy 三届案例收割** | `research/RES-0001~0018`、`knowledge/harvest/`（2024–2026） | 跟踪并本地实测 AI+CAD/EDA 前沿管线（轮廓保真、Sculta Rust B-Rep、双引擎 PCB），同时拆解 Fab Academy 2024–2026 人类学员真实作品，把“人类作者赢在哪”转化为硬门禁 |
-| **116 张实测 COTS 卡 & 68 款 3D 实模** | `catalog/seeed-cots/`、`catalog/models/seeed/`、`catalog/tolerances.yaml` | 标注 `E0–E3` 证据等级、真实孔距与实验室 3D 打印/激光公差基线；68 款归一化多材质 `.glb` 实模含官方标定接口坐标，支撑 3D 装配与 2D/3D 物理接线同源生成 |
+| **19 篇前沿调研卡 & Fab Academy 三届案例收割** | `research/RES-0001~0019`、`knowledge/harvest/`（2024–2026） | 跟踪并本地实测 AI+CAD/EDA 前沿管线（轮廓保真、Sculta Rust B-Rep、双引擎 PCB、多工具箱适配器架构 `RES-0019`），同时拆解 Fab Academy 2024–2026 人类学员真实作品，把“人类作者赢在哪”转化为硬门禁 |
+| **116 张实测 COTS 卡 & 68 款 3D 实模** | `catalog/seeed-cots/`、`catalog/models/seeed/`、`catalog/tolerances.yaml` | 标注 `E0–E3` 证据等级、真实孔距与实验室 3D 打印/激光公差基线；68 款归一化多材质 `.glb` 实模（含 16 款几何标定接口坐标）支撑真实网格碰撞/插拔门禁与 2D/3D 物理接线同源生成 |
 
 ---
 
@@ -142,19 +142,23 @@ PRD 确认没问题，进入 Stage 1：请给出 2–3 套风格不同的外观�
   - `arduino-cli` 或 PlatformIO：启用 ESP32/MCU 固件真实编译验证。
 
 ```bash
-# 0. 一键环境体检（检查 Python / KiCad 9 / 编译器 / 硬门禁就绪状态）
-python3 scripts/doctor.py
+# 0. 一键环境体检与三级工坊档位检查（starter / maker-pro / fablab-full）
+python3 scripts/doctor.py --profile maker-pro
 
-# 1. 校验整个仓库的器件卡、文档与链接完整性
+# 1. 校验整个仓库的器件卡、3D 实模、文档与链接完整性
 python3 scripts/validate_repo.py
 
-# 2. 校验 3D STL 水密流形（open_edges == 0）
+# 2. 校验 3D STL 水密流形与 COTS 实模碰撞/插拔门禁
 python3 tools/fab_gates/stl_gate.py <你的STL目录>
+python3 tools/fab_gates/cots_clearance_gate.py <你的项目>/guide/cockpit-manifest.json
 
-# 3. 运行 KiCad 9 原生铺铜 + DRC + 根因诊断（传入 .kicad_sch 则运行 ERC）
-python3 tools/fab_gates/kicad_gate.py <你的板卡.kicad_pcb>
+# 3. 编译 2 层 PCB + 自动导出 JLCPCB SMT BOM/CPL（可加 --skip-kicad 零依赖运行）
+python3 tools/fab_pcb/build_pcb.py <pcb-manifest.json> -o <输出目录>
 
-# 4. 将清单编译为离线 WebGL 3D 驾驶舱（v1.5 多页，支持 Stage 0 空骨架与 -o 指定输出）
+# 4. 探测可选 EasyEDA Pro CLI 适配器（4 层板 / 立创库 / STEP 导出，未装自动回退）
+python3 tools/adapters/easyeda_cli/bridge.py --probe
+
+# 5. 将清单编译为离线 WebGL 3D 驾驶舱（v1.5 多页，支持 Stage 0 空骨架与 -o 指定输出）
 python3 tools/fab_cockpit/build_cockpit.py <你的项目>/guide/cockpit-manifest.json
 ```
 
@@ -188,11 +192,11 @@ AI 时代最稀缺的不是“更会聊天的模型”，而是**一线教师用
 │   ├── seeed-cots/       #   Seeed XIAO / Grove 基线卡
 │   ├── models/           #   68 款归一化多材质 .glb 实模与标定接口坐标
 │   └── <domain>/         #   power-battery · laser-enclosure · desktop-iot · micro-uav · motion-mechanism · acoustic-audio · optics-light · outdoor-weatherproof · cnc-milling-fixture · thermal-highpower
-├── tools/                # 确定性工具链（fab_render / fab_gates / fab_cockpit v2.1 / fab_pcb / fab_sch / fab_cad / fab_wiring / fab_models）
+├── tools/                # 确定性工具链（fab_render / fab_gates / fab_cockpit v2.1 / fab_pcb 含 JLCPCB SMT BOM/CPL / fab_sch / fab_cad / fab_wiring / fab_models / adapters 专业工具箱适配层）
 ├── evals/                # Fab Academy 影子盲测题库与自动评分裁判脚本
 ├── projects/             # 端到端数字制造标杆项目（Project 01 机械含羞草全套日志与制造包）
 ├── knowledge/            # 32 条实证经验卡（LSN-0001~0032）、5 篇阶段复盘（REVIEW-0001~0005）、10 套域包与 Fab Academy 2024–2026 收割
-├── research/             # 前沿 AI + EDA/CAD 调研证据卡（RES-0001~0018）
+├── research/             # 前沿 AI + EDA/CAD 调研证据卡（RES-0001~0019）
 ├── skills/               # Fab Academy 2026 能力骨架与技能点卡片
 ├── context/              # 柴火实验室设备、材料与板厂工艺基线（Lab Profile）
 ├── docs/                 # 上手指南、教师演示节奏卡与系统架构文档（ARCH v0.3）

@@ -26,7 +26,11 @@ Optional flags:
    - Manhattan layer preference (`F.Cu` horizontal, `B.Cu` vertical) + high turn penalty + 45° polyline smoothing (eliminates staircase zigzags).
    - Exact 0°/45°/90° off-grid pad escape doglegs (`non_45_count == 0`).
    - Automatic SMD `GND` pad via-stitching into the unbroken `B.Cu` ground plane when `gnd_pour: true`.
-3. **Native KiCad 9 Output & Verification**:
+3. **Zero-Dependency JLCPCB SMT BOM & CPL Export (`smt_export.py`)**:
+   - Automatically emits `<name>-jlcpcb-bom.csv` (`Comment,Designator,Footprint,LCSC Part #`, grouped by identical value/footprint/LCSC) and `<name>-jlcpcb-cpl.csv` (`Designator,Mid X,Mid Y,Layer,Rotation`, Gerber Y-up `Mid Y = -y` with default JLCPCB rotation offsets) — runs even under `--skip-kicad`.
+   - Supports optional per-component fields in `pcb-manifest.json`: `lcsc` (e.g. `"C17630"`), `dnp` (`true` excludes from BOM/CPL), `layer` (`"F.Cu"` / `"B.Cu"`), `smt` (override SMD/THT classification), and `jlcpcb_rot_offset` (per-part degree override).
+   - Emits `smt_readiness` summary flagging missing/invalid LCSC part numbers and reminding to verify polarized SMD orientations (`WS2812B_5050`, `SOD_123`, `SOT23_3`) in JLCPCB's 3D assembly preview.
+4. **Native KiCad 9 Output & Verification**:
    - Emits KiCad 9 `(version 20241229)` `.kicad_pcb` + JLCPCB-safe `.kicad_dru`.
    - Runs KiCad C++ `ZONE_FILLER` to bake filled `F.Cu` & `B.Cu` copper pours.
    - Exports 7-layer Gerbers + Excellon drill zip (`*-gerbers.zip`) and board-cropped `blueprint-top.svg` / `blueprint-bottom.svg`.

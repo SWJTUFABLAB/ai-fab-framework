@@ -51,6 +51,7 @@ from tools.fab_pcb.router import (
     Segment,
     Via,
 )
+from tools.fab_pcb.smt_export import export_jlcpcb_smt
 
 
 def _u() -> str:
@@ -372,6 +373,11 @@ def build_kicad_pcb(manifest: dict[str, Any], out_dir: Path, skip_kicad: bool = 
             "rot": rot,
             "fp_def": fp_def,
             "pin_nets": pin_nets_for_sexp,
+            "lcsc": comp.get("lcsc"),
+            "layer": comp.get("layer", "F.Cu"),
+            "smt": comp.get("smt"),
+            "dnp": comp.get("dnp", False),
+            "jlcpcb_rot_offset": comp.get("jlcpcb_rot_offset"),
         })
 
     # 2. Pre-route placement audit
@@ -589,10 +595,21 @@ def build_kicad_pcb(manifest: dict[str, Any], out_dir: Path, skip_kicad: bool = 
     f_segs = sum(1 for s in router.segments if s.layer == "F.Cu")
     b_segs = sum(1 for s in router.segments if s.layer == "B.Cu")
 
+    include_tht_in_cpl = bool(rules.get("include_tht_in_cpl", False))
+    smt_info = export_jlcpcb_smt(
+        placed=placed,
+        out_dir=out_dir,
+        board_name=board_name,
+        include_tht_in_cpl=include_tht_in_cpl,
+    )
+
     summary: dict[str, Any] = {
         "status": "ROUTING_INCOMPLETE" if failed_routes else "COMPILED",
         "pcb": str(pcb_path),
         "dru": str(dru_path),
+        "jlcpcb_bom_csv": smt_info["bom_csv"],
+        "jlcpcb_cpl_csv": smt_info["cpl_csv"],
+        "smt_readiness": smt_info,
         "components": len(placed),
         "nets": len(net_names_ordered),
         "segments_total": len(router.segments),
@@ -600,7 +617,7 @@ def build_kicad_pcb(manifest: dict[str, Any], out_dir: Path, skip_kicad: bool = 
         "segments_b_cu": b_segs,
         "vias": len(router.vias),
         "failed_routes": failed_routes,
-        "warnings": audit_warnings + gnd_warnings,
+        "warnings": audit_warnings + gnd_warnings + smt_info["warnings"],
     }
 
     if skip_kicad:
