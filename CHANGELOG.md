@@ -4,6 +4,18 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.13.0] - 2026-12-19
+
+### Added
+- **Standardized Optional Capability Adapter Architecture & Workshop Profiles (`tools/adapters/`)**:
+  - `tools/adapters/README.md`: defines the `adapter.json` contract (`capabilities`, `profiles`, `license`, `isolation`, `fallback_to`, `read_only_default`, read-only `probe`, OS-specific `install_hints`) and progressive-disclosure `SKILL.md` rules so core MIT Python tools stay zero-dependency and copyleft/proprietary external CLIs remain strictly isolated over `subprocess` or `container` boundaries.
+  - `tools/adapters/registry.py` + `tools/adapters/test_registry.py`: zero-dependency pure-Python adapter discovery, schema & license-isolation validator, read-only local binary prober, and 3-tier **Workshop Profile** readiness calculator (`starter` / `maker-pro` / `fablab-full`).
+  - Added the first 5 standardized read-only adapter manifests: `easyeda_cli` (`lceda-pro` / `easyeda-pro`, `v4.1.118+`), `slicer_cli` (`orca-slicer` / `bambu-studio` / `prusa-slicer`, `AGPL-3.0`), `sculta_cli` (`GPL-3.0-or-later`), `ngspice_cli` (`BSD-3-Clause`), and `vpype_cli` (`MIT`).
+- **Doctor Integration (`scripts/doctor.py`)**: integrated `tools/adapters/registry.py` with `--profile starter|maker-pro|fablab-full` and a new `[3] Workshop Profiles & Optional Capability Adapters` readiness section showing license isolation, detected paths/versions, and graceful fallbacks.
+- **2026 Digital Fabrication Agent Toolbox Ecosystem Survey (`research/RES-0019`, `research/RES-0014`, `knowledge/README.md`)**:
+  - Authored `research/RES-0019-agent-toolbox-ecosystem-and-adapter-architecture.md` synthesizing cross-domain open-source agent tools (PCB/EDA, SPICE, Wokwi/Renode HIL, CAD, headless slicers, laser/CNC) and multi-toolbox progressive disclosure / dual-UX architecture, indexed in `knowledge/README.md` (19 research cards).
+  - Updated `research/RES-0014` with official `easyeda-cli-skill` + `easyeda-client-cli` (`--headless true`, async barriers) and KiCad 10/11 SWIG `pcbnew` deprecation → IPC API guidance.
+
 ## [0.12.1] - 2026-12-18
 
 ### Added

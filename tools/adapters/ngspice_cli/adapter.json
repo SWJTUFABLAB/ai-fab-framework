@@ -1,0 +1,32 @@
+{
+  "id": "ngspice_cli",
+  "name": "ngspice Batch Circuit Simulator",
+  "domain": "simulation",
+  "capabilities": [
+    "sim.spice_dc",
+    "sim.spice_ac",
+    "sim.spice_transient"
+  ],
+  "profiles": ["fablab-full"],
+  "license": "BSD-3-Clause",
+  "isolation": "subprocess",
+  "read_only_default": true,
+  "min_version": "40",
+  "recommended_version": "47+",
+  "fallback_to": "tools/fab_gates/kicad_gate.py (static ERC & netlist checks)",
+  "probe": {
+    "binaries": ["ngspice"],
+    "env_vars": ["NGSPICE_BIN"],
+    "extra_paths": {
+      "Darwin": ["/opt/homebrew/bin/ngspice", "/usr/local/bin/ngspice"]
+    },
+    "version_args": ["--version"],
+    "run_version_probe": true
+  },
+  "install_hints": {
+    "Darwin": "brew install ngspice",
+    "Linux": "sudo apt install ngspice",
+    "Windows": "winget install Ngspice.Ngspice  （或从 https://ngspice.sourceforge.io 下载）",
+    "default": "安装 ngspice 以支持原理图网表无头批处理仿真（ngspice -b）"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "id": "slicer_cli",
+  "name": "Headless FDM Slicer CLI (OrcaSlicer / Bambu Studio / PrusaSlicer)",
+  "domain": "slicing",
+  "capabilities": [
+    "print.slice_estimate",
+    "print.filament_grams",
+    "print.support_volume",
+    "print.3mf_export"
+  ],
+  "profiles": ["maker-pro"],
+  "license": "AGPL-3.0",
+  "isolation": "subprocess",
+  "read_only_default": true,
+  "min_version": "2.0.0",
+  "recommended_version": "OrcaSlicer 2.5+ / Bambu Studio 2.9+ / PrusaSlicer 2.9+",
+  "fallback_to": "tools/fab_gates/dfm_gate.py (pure-Python 2-manifold & overhang geometry check)",
+  "probe": {
+    "binaries": ["orca-slicer", "bambu-studio", "prusa-slicer", "prusa-slicer-console"],
+    "env_vars": ["FAB_SLICER_BIN"],
+    "extra_paths": {
+      "Darwin": [
+        "/Applications/OrcaSlicer.app/Contents/MacOS/OrcaSlicer",
+        "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio",
+        "/Applications/PrusaSlicer.app/Contents/MacOS/PrusaSlicer"
+      ],
+      "Windows": [
+        "C:\\Program Files\\OrcaSlicer\\orca-slicer.exe",
+        "C:\\Program Files\\Bambu Studio\\bambu-studio.exe",
+        "C:\\Program Files\\Prusa3D\\PrusaSlicer\\prusa-slicer-console.exe"
+      ]
+    },
+    "version_args": ["--version"],
+    "run_version_probe": false
+  },
+  "install_hints": {
+    "Darwin": "brew install --cask orcaslicer  （或安装 Bambu Studio / PrusaSlicer 桌面版）",
+    "Linux": "安装 OrcaSlicer / PrusaSlicer（Debian/Ubuntu: sudo apt install prusa-slicer）",
+    "Windows": "安装 OrcaSlicer / Bambu Studio / PrusaSlicer（Windows 优先使用 prusa-slicer-console.exe）",
+    "default": "安装 OrcaSlicer、Bambu Studio 或 PrusaSlicer 以解锁无头真实克重与支撑估算"
+  }
+}

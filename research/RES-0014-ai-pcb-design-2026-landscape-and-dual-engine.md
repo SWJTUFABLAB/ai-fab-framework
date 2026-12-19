@@ -41,11 +41,15 @@ last_verified: 2026-12-05
 ### 4. 嘉立创 EDA 专业版三档接入路径（面向工作坊梯度）
 
 1. **内置 AI 助手扩展**（`JLCEDA Design Copilot`、`DeepSeek Harness`、`Kimi AI助手`）：零配置、开箱即用，适合 2–4 小时创客体验课做电路解析、查料号与网表理解。
-2. **官方 Agent Skill 接入**（`easyeda-api-skill`）：基于 Agent Skills 标准（`SKILL.md` + 本地 HTTP/WebSocket Bridge + `run-api-gateway.eext`），协议标准、门槛低，适合进阶工作坊与 AI 编程营。
-3. **MCP Server 深度集成**（`JLCEDA-MCP`、`jlcmcp` 59 工具、`jlceda` 72 工具）：适合实验室/项目仓库的自动化全流程流水线，但需在公共机上限定仅监听 `127.0.0.1` 并锁定 Node.js（≥ 18）与客户端版本。
+2. **官方内置 CLI + Agent Skill（2026-12 升级推荐：`easyeda-cli-skill` + `easyeda-client-cli`，Apache-2.0）**：相比旧版 `easyeda-api-skill`（依赖 `run-api-gateway.eext` 扩展与 GUI 常驻），新版官方 CLI 已内置于 EasyEDA Pro / JLCEDA Pro 桌面客户端（`v4.1.70+`，推荐 `v4.1.118+` 以支持异步 Source API、落盘等待与画布一致性屏障），支持 `--headless true`、JSON 输出、MCP Server 模式、自动布线与 `PCB_Drc.checkDetailed()` 及 Gerber/BOM/CPL/STEP 导出；`easyeda-cli-skill` 自带零 Python/Node 依赖的跨平台探测脚本（区分 `lceda-pro` 与 `easyeda-pro`）。实操需注意异步写后 5–10s 落盘等待与 `REQUEST_TIMEOUT` 防重入。
+3. **社区 MCP Server 深度集成**（`JLCEDA-MCP`、`jlcmcp`、`easyeda-agent`、`easyeda-mcp-pro`）：适合实验室自动化流水线，但需核对许可证边界（如 `easyeda-mcp-pro` 为 AGPL-3.0-only，严禁并入 MIT 核心）并在公共机限定 `127.0.0.1`。
+
+### 5. KiCad 10/11 API 演进补充（2026-12-19 核验）
+
+- KiCad 10 已在 2026 年发布，传统 SWIG `pcbnew` 绑定计划在 **KiCad 11.0 正式移除**；官方替代 IPC 库 `kicad-python`（MIT）在 KiCad 9/10 中仍需运行 GUI 实例，真正无头的 `kicad-cli api-server` 要到 KiCad 11 才落地。因此本仓库主干继续坚持 **零依赖 S-expr 编译（`tools/fab_pcb/build_pcb.py`）+ `kicad-cli` 无头校验**，不重押 SWIG `pcbnew`。
 
 ## 转化为本仓库工程与教学规则
 
-1. **双引擎策略**：开源教学、无头 CI 与本地铣板（SRM-20 / Carvera）走 **KiCad + `kicad-cli` + Seeed `kicad-mcp-server`**；国内创客快速打样与 SMT 贴片走 **嘉立创 EDA 专业版 + `easyeda-api-skill` / MCP**。
+1. **双引擎策略（经 `tools/adapters/` 标准化隔离）**：开源教学、无头 CI 与本地铣板（SRM-20 / Carvera）走 **KiCad + `kicad-cli` + `tools/fab_pcb/`**；国内创客 4 层板与 SMT 贴片走 **嘉立创 EDA 专业版 + `easyeda-cli-skill`（通过 `tools/adapters/easyeda_cli/` 外部子进程隔离接入，详见 [RES-0019](RES-0019-agent-toolbox-ecosystem-and-adapter-architecture.md)）**。
 2. **约束文件（`constraints.yaml`）一等公民**：所有项目先由人类审定一份机器可读的 `constraints.yaml`（机械外形、安装孔、工艺最小线宽/线距、丝印规则、去耦距离、电源线宽分级），生成器、校验器与文档规格表共享单一真相源。
 3. **九项确定性门禁 + G1–G5 人工签核闸门**：在原有 6 项门禁基础上补齐 **丝印工艺与防压焊盘（#7）、Courtyard 净空与去耦距离（#8）、GND 连续性与缝合过孔（#9）**；教学与验收清单明确区分“机器自动绿灯”与“人类签核红线”。

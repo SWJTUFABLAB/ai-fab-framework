@@ -1,0 +1,29 @@
+{
+  "id": "sculta_cli",
+  "name": "Sculta CLI (Analytic B-Rep STEP / 3MF)",
+  "domain": "cad",
+  "capabilities": [
+    "cad.brep_step",
+    "cad.analytic_fillet",
+    "cad.3mf_export"
+  ],
+  "profiles": ["fablab-full"],
+  "license": "GPL-3.0-or-later",
+  "isolation": "subprocess",
+  "read_only_default": true,
+  "min_version": "0.4.7",
+  "recommended_version": "0.4.7+",
+  "fallback_to": "tools/fab_cad/primitives.py + manifold3d (zero-external-binary CSG)",
+  "probe": {
+    "binaries": ["sculta"],
+    "env_vars": ["SCULTA_BIN"],
+    "extra_paths": {
+      "all": ["~/.local/bin/sculta"]
+    },
+    "version_args": ["--version"],
+    "run_version_probe": true
+  },
+  "install_hints": {
+    "default": "下载原生二进制 https://github.com/wrong-nebula/sculta/releases 至 ~/.local/bin/sculta（或通过 tools/fab_cad/sculta_bridge.py --allow-npx）"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "vpype_cli",
+  "name": "vpype 2D Laser & Plotter Path Optimizer",
+  "domain": "laser",
+  "capabilities": [
+    "laser.linemerge",
+    "laser.linesort",
+    "laser.svg_optimize"
+  ],
+  "profiles": ["fablab-full"],
+  "license": "MIT",
+  "isolation": "subprocess",
+  "read_only_default": true,
+  "min_version": "1.14.0",
+  "recommended_version": "1.14+",
+  "fallback_to": "tools/fab_cad/laser_primitives.py (pure-Python laser SVG output)",
+  "probe": {
+    "binaries": ["vpype"],
+    "env_vars": ["VPYPE_BIN"],
+    "extra_paths": {
+      "all": ["~/.local/bin/vpype"]
+    },
+    "version_args": ["--version"],
+    "run_version_probe": true
+  },
+  "install_hints": {
+    "default": "pipx install vpype  （或 uv tool install vpype；切勿安装 GPL 协议的 vpype-gscrib 插件）"
+  }
+}

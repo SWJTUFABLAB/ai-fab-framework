@@ -75,7 +75,7 @@ def _install_hint(tool_id: str, sys_name: str) -> str:
     return hints.get(tool_id, "")
 
 
-def run_diagnostics() -> dict[str, Any]:
+def run_diagnostics(profile: str | None = None) -> dict[str, Any]:
     sys_name = platform.system()
     py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
     py_ok = sys.version_info >= (3, 9)
@@ -323,21 +323,47 @@ def run_diagnostics() -> dict[str, Any]:
         "visual_gate (Headless Cockpit QA)": "READY" if has_playwright else "OPTIONAL (manual browser QA)",
     }
 
+    # Optional Capability Adapters & Workshop Profiles (v0.13.0)
+    adapter_report: dict[str, Any] = {
+        "selected_profile": profile or "all",
+        "profiles": {},
+        "adapters": [],
+        "all_adapters_count": 0,
+        "available_adapters_count": 0,
+    }
+    try:
+        tools_dir = str(repo_root / "tools")
+        if tools_dir not in sys.path:
+            sys.path.insert(0, tools_dir)
+        from adapters.registry import probe_all_adapters  # type: ignore
+
+        adapter_report = probe_all_adapters(profile=profile)
+    except Exception:
+        pass
+
     overall = "READY_FULL" if (py_ok and kicad_cli and cpp_bin) else ("READY_LIGHTWEIGHT" if py_ok else "BLOCKED")
     return {
         "os": f"{sys_name} ({platform.machine()})",
         "overall": overall,
         "checks": checks,
         "gates": gates,
+        "workshop_profiles": adapter_report.get("profiles", {}),
+        "adapters": adapter_report.get("adapters", []),
     }
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="AI Digital Fabrication environment diagnostics")
     parser.add_argument("--json", action="store_true", help="Print machine-readable JSON output")
+    parser.add_argument(
+        "--profile",
+        choices=["starter", "maker-pro", "fablab-full"],
+        default=None,
+        help="Optional Workshop Profile filter for capability adapters",
+    )
     args = parser.parse_args()
 
-    report = run_diagnostics()
+    report = run_diagnostics(profile=args.profile)
     if args.json:
         print(json.dumps(report, indent=2, ensure_ascii=False))
         return 0 if report["overall"] != "BLOCKED" else 1
@@ -356,6 +382,24 @@ def main() -> int:
     print("\n[2] Hard-Gate Readiness")
     for gname, status in report["gates"].items():
         print(f"  - {gname}: {status}")
+
+    if report.get("workshop_profiles"):
+        print("\n[3] Workshop Profiles & Optional Capability Adapters (tools/adapters/)")
+        for pid, pinfo in report["workshop_profiles"].items():
+            count_str = (
+                "core pure-Python"
+                if pinfo.get("total_count", 0) == 0
+                else f"{pinfo.get('ready_count', 0)}/{pinfo.get('total_count', 0)} adapters installed"
+            )
+            print(f"  - {pid:11s} | {pinfo['status']:16s} | {pinfo['title']} ({count_str})")
+        for a in report.get("adapters", []):
+            mark = "OK  " if a["available"] else "OPT "
+            ver = f" — {a['detected_version']}" if a["detected_version"] else ""
+            print(f"  [{mark}] {a['id']} [{a['license']} / {a['isolation']}]{ver}")
+            if a["available"]:
+                print(f"         ↳ Path: {a['detected_path']}")
+            else:
+                print(f"         ↳ Fallback: {a['fallback_to']}")
 
     return 0 if report["overall"] != "BLOCKED" else 1
 
