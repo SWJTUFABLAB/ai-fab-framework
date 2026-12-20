@@ -1,6 +1,6 @@
 {
   "title": "EXP-0107｜轨道 C 单张 A4 波浪活页夜灯（Track C 验证）",
-  "version": "v1.0",
+  "version": "v1.1",
   "stage": 5,
   "parts": [
     {
@@ -70,35 +70,37 @@
   "context_volumes": [
     {
       "id": "xiao_esp32c3",
-      "name": "Seeed Studio XIAO ESP32C3（底部电子仓）",
+      "name": "Seeed Studio XIAO ESP32C3（底座电子仓内）",
       "shape": "box",
-      "size_mm": [
+      "size": [
         21.0,
         17.5,
         4.5
       ],
-      "pos_mm": [
-        36.0,
+      "center": [
+        45.0,
         26.0,
         5.25
       ],
-      "color": "#16a34a"
+      "color": "#16a34a",
+      "alpha": 0.72
     },
     {
       "id": "ws2812_strip",
-      "name": "WS2812B 5V 灯珠条（下沉底座出光口）",
+      "name": "WS2812B 5V 灯珠条（底座出光口内）",
       "shape": "box",
-      "size_mm": [
+      "size": [
         34.0,
         10.0,
-        2.0
+        1.8
       ],
-      "pos_mm": [
+      "center": [
         45.0,
         26.0,
-        8.0
+        8.1
       ],
-      "color": "#f59e0b"
+      "color": "#f59e0b",
+      "alpha": 0.78
     }
   ],
   "pcb": {

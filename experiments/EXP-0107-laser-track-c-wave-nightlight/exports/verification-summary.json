@@ -3,7 +3,7 @@
   "assembly_stl": "/Users/leonfeng/Baiduyun/柴火创客空间/空间改造/ai-digital-fabrication/experiments/EXP-0107-laser-track-c-wave-nightlight/exports/exp0107-wave-nightlight-assembly.stl",
   "cockpit_html": "/Users/leonfeng/Baiduyun/柴火创客空间/空间改造/ai-digital-fabrication/experiments/EXP-0107-laser-track-c-wave-nightlight/guide/index.html",
   "a4_sheet_count": 1,
-  "a4_utilization_pct": 53.79,
+  "a4_utilization_pct": 49.85,
   "subassembly_colocated": {
     "plinth": true,
     "shade": true,
@@ -11,18 +11,94 @@
   },
   "cofifab_75deg_slot_w_mm": 3.759676,
   "spline_rib_vertices": 47,
+  "mating_audit_3d_status": "PASS",
+  "mating_crossings_verified": 6,
   "waffle_audit_status": "PASS",
-  "waffle_com_margin_mm": 26.0,
+  "waffle_com_margin_mm": 25.5726,
   "laser_gate_status": "PASS",
   "laser_gate_failures": 0,
   "laser_gate_warnings": 0,
   "stl_gate_status": "PASS",
   "stl_open_edges": 0,
-  "assembly_triangles": 1884,
+  "assembly_triangles": 1932,
   "svg_layer_counts": {
     "inner_cut": 28,
     "outer_cut": 9,
     "engrave": 9,
     "hinge_slit": 20
+  },
+  "part_bboxes_mm": {
+    "plinth_bottom": [
+      0.0,
+      0.0,
+      0.0,
+      90.0,
+      52.0,
+      3.0
+    ],
+    "plinth_mid": [
+      0.0,
+      0.0,
+      3.0,
+      90.0,
+      52.0,
+      6.0
+    ],
+    "plinth_top": [
+      0.0,
+      0.0,
+      6.0,
+      90.0,
+      52.0,
+      9.0
+    ],
+    "rib_x1": [
+      3.0,
+      9.5,
+      9.0,
+      87.0,
+      12.5,
+      58.0
+    ],
+    "rib_x2": [
+      3.0,
+      23.5,
+      9.0,
+      87.0,
+      26.5,
+      59.0
+    ],
+    "rib_x3": [
+      3.0,
+      38.5,
+      9.0,
+      87.0,
+      41.5,
+      58.0
+    ],
+    "rib_y1_cofifab": [
+      19.5983,
+      2.3955,
+      9.0,
+      34.4017,
+      47.6045,
+      45.0
+    ],
+    "rib_y2_springfit": [
+      55.5983,
+      2.3955,
+      9.0,
+      70.4017,
+      47.6045,
+      45.0
+    ],
+    "hinge_door": [
+      3.0,
+      49.0,
+      9.0,
+      87.0,
+      52.0,
+      35.0
+    ]
   }
 }

@@ -25,10 +25,10 @@ related:
 
 - **底座与灯罩解耦**：3 层 `90 × 52 mm` 叠层电子底座（`plinth_bottom` / `plinth_mid` / `plinth_top`）承接 XIAO ESP32C3 与 WS2812B 灯条，彻底隔离电子开孔与 Waffle 穿槽；
 - **有机平滑波浪肋板**：3 片纵向波浪肋板（`rib_x1/2/3`）顶部采用向心 Catmull-Rom 样条（`sample_catmull_rom_spline`，47 顶点平滑轮廓，杜绝低顶点锯齿）；
-- **精确斜交槽与柔顺卡槽**：`rib_x1/2/3` 与 `rib_y1_cofifab` 采用 **CofiFab（SIGGRAPH 2016）** 精确公式 $s = \tau(|\cos\alpha|+1)/\sin\alpha$（75° 斜交，3.0 mm 板厚 / 0.15 mm 切缝下绘图槽宽 `3.7597 mm`，避免简化投影 `t/sin(α)` 导致的板角顶死）；`rib_y2_springfit` 采用 HPI SpringFit 悬臂弹簧槽吸收板厚波动；
-- **零补偿活页检修门**：后侧 `hinge_door` 集成 20 条交替桥接活页切缝，自动写入 `data-hinge-zone="true" data-kerf-offset="0"`；
+- **真 75° 平行斜交双法向 Waffle + SpringFit**：两片斜肋（`rib_y1_cofifab` 与 `rib_y2_springfit`）在 3D 中真实旋转至平行 75°（双法向可垂直滑入无死锁），所有 6 处交叉槽均按 **CofiFab（SIGGRAPH 2016）** 精确公式 $s = \tau(|\cos\alpha|+1)/\sin\alpha$ 开槽（绘图槽宽 `3.7597 mm`），`rib_y2_springfit` 中槽叠加 HPI SpringFit 悬臂弹簧槽吸收板厚波动，且上下对槽深 `18 + 18 = 36 mm` 与斜肋高严格等齐、落座零干涉；
+- **零补偿活页检修背板**：后侧 `hinge_door` 集成 20 条交替桥接活页切缝，自动写入 `data-hinge-zone="true" data-kerf-offset="0"`，紧贴底座后缘 `Y ∈ [49, 52]`，与两片斜肋保持 `1.40 mm` 净空；
 - **Roadkill 子装配就近排料**：9 片板件按 `plinth` / `shade` / `door` 三个子装配同层聚合，全部压入 **1 张 A4（300 × 200 mm）**；
-- **2D → 3D SSOT 水密装配与离线驾驶舱**：同一 2D 轮廓挤出 9 个零件 STL + 1 个总装 STL，编译零 CDN 离线交互驾驶舱（含 2D SVG ↔ 3D WebGL 双向高亮及内部电子件 X-Ray 上下文体）。
+- **2D → 3D SSOT 水密装配与离线驾驶舱**：同一 2D 轮廓挤出 9 个零件 STL + 1 个总装 STL，编译零 CDN 离线交互驾驶舱（含 2D SVG ↔ 3D WebGL 双向高亮及底座电子仓内 X-Ray 上下文体）。
 
 ## 2. 资产与复现入口
 
@@ -38,22 +38,26 @@ related:
 - **门禁汇总 JSON**：[`exports/verification-summary.json`](EXP-0107-laser-track-c-wave-nightlight/exports/verification-summary.json)
 - **离线交互驾驶舱（浏览器直接打开）**：[`guide/index.html`](EXP-0107-laser-track-c-wave-nightlight/guide/index.html)（含制造子页 [`guide/manufacturing.html`](EXP-0107-laser-track-c-wave-nightlight/guide/manufacturing.html)）
 
-## 3. 自动化验证结果（E2）
+## 3. 自动化验证结果（E2 · v1.1 3D 装配复检通过）
 
 运行 `python3 experiments/EXP-0107-laser-track-c-wave-nightlight/generate_wave_nightlight.py` 实测结果（与 [`verification-summary.json`](EXP-0107-laser-track-c-wave-nightlight/exports/verification-summary.json) 一致）：
 
 | 门禁 / 指标 | 实测结果 | 结论 |
 | --- | --- | --- |
-| A4 排料张数与利用率 | `1 张`（300×200 mm），利用率 `53.79%` | PASS |
+| A4 排料张数与利用率 | `1 张`（300×200 mm），利用率 `49.85%` | PASS |
 | Roadkill 子装配就近排料 | `plinth=True`, `shade=True`, `door=True` | PASS |
 | CofiFab 75° 斜交绘图槽宽 | `3.759676 mm`（$\tau=3.0, \text{kerf}=0.15$） | PASS |
 | Catmull-Rom 波浪肋板顶点数 | `47` 顶点（平滑无锯齿） | PASS |
-| `audit_waffle_assembly()` | `PASS`，质心稳定余量 `26.0 mm`，0 断联 / 0 死锁环 | PASS |
+| 3D 物理对槽与包络校验（6 处交叉） | 0 底座越界 / 0 背板穿模 / 槽深和 `18+18=36 mm` / 中心线误差 `< 0.02 mm` | PASS |
+| `audit_waffle_assembly()` | `PASS`，质心稳定余量 `25.57 mm`，0 断联 / 0 死锁环 | PASS |
 | `laser_gate.py`（SVG 审计） | `PASS`（`0 FAIL / 0 WARN`；内切 `28`、外框 `9`、雕刻 `9`、活页缝 `20`） | PASS |
-| `stl_gate.py`（10 份 STL） | `PASS`（`0` 开放边，总装 `1884` 三角面） | PASS |
+| `stl_gate.py`（10 份 STL） | `PASS`（`0` 开放边，总装 `1932` 三角面） | PASS |
 | `fab_cockpit` 离线编译 | 0 告警生成 `index.html` + `manufacturing.html` | PASS |
 
-## 4. 本次端到端基准捕获并修复的 2 个真实缺陷
+## 4. 本次端到端基准捕获并修复的缺陷（含目视复检）
 
-1. **三法向滑入死锁环（由 `WAFFLE-CYCLE-01` 实时拦截）**：初版将底座 `plinth`（Z 法向）同时与两片 X 法向横肋（`rib_y1_cofifab`、`rib_y2_springfit`）刚性互锁，与 Y 法向纵肋构成 6 条跨 3 法向闭环导致滑入装配死锁；改为单定位键槽落座（`plinth ↔ rib_y1_cofifab`，其余支撑面自由贴合）后一次清零。
-2. **`laser_gate.py` 漏计 `<text>` 绿色雕刻标签**：初版调用 `export_panels_to_svg(..., auto_label=True)` 已写入 9 个 `#00FF00` `<text>` 编号标签，但 `laser_gate.py` 仅遍历几何图形标签而忽略 `<text>`，导致误报 `LASER-LABEL-01` 告警；已同步修复 `tools/fab_gates/laser_gate.py` 的 `_walk_svg` 与 `engrave` 计数并在单元测试中锁死回归。
+1. **三法向滑入死锁环（由 `WAFFLE-CYCLE-01` 实时拦截）**：初版将底座 `plinth`（Z 法向）同时与两片横肋刚性互锁，构成跨 3 法向闭环；改为单定位键槽落座后清零。后续将两片斜肋统一为平行 75°（共 2 法向）同样满足无死锁滑入。
+2. **`laser_gate.py` 漏计 `<text>` 绿色雕刻标签**：修复 `tools/fab_gates/laser_gate.py` 的 `_walk_svg` 与 `engrave` 计数并在单元测试中锁死回归。
+3. **v1.0 → v1.1 目视 3D 视口复检揪出的 5 处装配穿模与渲染错位（以及门禁盲区）**：
+   - 初版在 `laser_gate` / `stl_gate` / `audit_waffle_assembly` 全绿的情况下，浏览器 3D 视口目视暴露出 5 处物理错误：① 横肋宽 `72 mm` 前后伸出 `52 mm` 底座各 `10 mm`；② `rib_y1` 槽位坐标与 `rib_x1/2/3` 错位且 `rib_y2` 仅开 1 槽导致 `rib_x1/3` 硬穿实心板；③ 槽深和 `18+18=36 < 38 mm` 导致竖向顶死 `2 mm` 且未扣除 `extrude_panel_to_stl` 厚度偏移 `t/2`；④ `hinge_door` 被伸出横肋直接穿刺；⑤ `context_volumes` 误写 `pos_mm`/`size_mm`（`build_cockpit.py` 的 `ctxVolumeDims` 读取 `center`/`size`）导致电子件参考盒退化为原点角 `10×10×10` 悬空方块。
+   - **根因**：`laser_gate` 只审 2D SVG、`stl_gate` 只审单件水密性、`audit_waffle_assembly` 只审用户手填的抽象拓扑图，**三者均未对挤出后的 3D 实体执行槽位中心线对齐与板件干涉校验**。v1.1 已改为单一参数基准自动推导全部 2D 槽位与 3D 变换矩阵，并在脚本内强制运行 3D 包络/对槽/净空校验门禁（Hard Gate 0）。
