@@ -44,4 +44,5 @@
 | **Sprint 2 / P0（已完成）** | 单源引脚一致 + 8 款高频通用 COTS 3D 精模库 | `tools/fab_gates/pinmap_gate.py`（5 项跨产物门禁）+ `cots_glb_builder.py`（纯 stdlib 参数化 `.glb` 生成器，已入库 8 款高频通用件）+ `calibrate_ports.py`（全库 76 款 `.glb` 端口精度批量审计）+ 小熊夜灯 3/3 全精模升级 | 已完成 |
 | **Sprint 3 / P1-A（已完成）** | 3D 线束自动避障 + 机电接线门禁 | `wiring_3d.py` 3D 模块 AABB 碰撞检测与自动抬高/侧绕避障 + `tools/fab_gates/wiring_gate.py`（4 项机电接线硬门禁：模块重叠、线束穿模、折弯半径、校准端口校验） | 已完成 |
 | **P1-B（待实物实验）** | 实物 Sim-to-Real 回流 | 完成小熊夜灯 + 1 个 FDM + 1 个 PCB 实物打样，将游标卡尺实测数据反标 `tolerances.yaml` 与 `material-process-schema.yaml` | 待实验室加工回填 |
-| **P2（规划中）** | 驾驶舱自动视觉回归与高密 PCB 闭环 | `visual_gate.py` 接入无头浏览器自动截图检查；完善 4 层/高密 PCB 外部布线器回环；补齐剩余 Seeed `display`/`shield` 端口标定 | 规划中 |
+| **Sprint 4 / P2-A（已完成）** | 驾驶舱离线回归门禁 + 高频 Seeed 扩展板端口标定 | `tools/fab_gates/cockpit_gate.py`（零 CDN、同伴链接/绝对路径泄露、SVG NaN、嵌入式 3D 接线碰撞检查；11/11 Showcase 全过并清理 `pomodoro-knob` 泄露绝对路径）+ 补齐 4 款高频 Seeed XIAO 扩展板/屏幕端口标定（全库 41/76 款、370 端口通过审计） | 已完成 |
+| **P2-B（后续演进）** | 无头浏览器视觉快照回归与高密 PCB 闭环 | `visual_gate.py` 扩展多视口自动截图比对；完善 4 层/高密 PCB 外部布线器回环；按需继续补齐剩余低频 `display`/`shield` 端口 | 规划中 |

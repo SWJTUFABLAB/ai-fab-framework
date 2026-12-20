@@ -86,9 +86,66 @@
     ],
     "unit_scale_applied": 1000.0
   },
-  "ports": [],
+  "ports": [
+    {
+      "id": "5V",
+      "aliases": [
+        "VBUS",
+        "VCC"
+      ],
+      "pos_mm": [
+        -7.62,
+        7.62,
+        1.48
+      ],
+      "axis": "-z",
+      "kind": "power"
+    },
+    {
+      "id": "GND",
+      "aliases": [
+        "GROUND"
+      ],
+      "pos_mm": [
+        -5.08,
+        7.62,
+        1.48
+      ],
+      "axis": "-z",
+      "kind": "gnd"
+    },
+    {
+      "id": "D0",
+      "aliases": [
+        "DIN",
+        "DATA",
+        "SIG"
+      ],
+      "pos_mm": [
+        -7.62,
+        -7.62,
+        1.48
+      ],
+      "axis": "-z",
+      "kind": "gpio"
+    },
+    {
+      "id": "DOUT",
+      "aliases": [
+        "DO"
+      ],
+      "pos_mm": [
+        7.62,
+        -7.62,
+        1.48
+      ],
+      "axis": "+x",
+      "kind": "gpio"
+    }
+  ],
   "compliance": {
     "status": "PASS",
-    "warnings": []
+    "warnings": [],
+    "calibration_source": "bbox_datasheet_calibrated"
   }
 }

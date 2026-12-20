@@ -79,7 +79,14 @@
       "glb_size_kb": 140.02,
       "glb_tris": 7348,
       "materials": 6,
-      "ports": [],
+      "ports": [
+        "5V",
+        "GND",
+        "D0",
+        "NO",
+        "COM",
+        "NC"
+      ],
       "compliance_status": "PASS"
     },
     {
@@ -277,7 +284,12 @@
       "glb_size_kb": 78.24,
       "glb_tris": 3724,
       "materials": 4,
-      "ports": [],
+      "ports": [
+        "5V",
+        "GND",
+        "D0",
+        "DOUT"
+      ],
       "compliance_status": "PASS"
     },
     {
@@ -463,7 +475,14 @@
       "glb_size_kb": 186.69,
       "glb_tris": 10124,
       "materials": 8,
-      "ports": [],
+      "ports": [
+        "GROVE_A0",
+        "GROVE_IIC1",
+        "GROVE_IIC2",
+        "GROVE_UART",
+        "BAT_JST",
+        "USB_C"
+      ],
       "compliance_status": "PASS"
     },
     {
@@ -780,7 +799,15 @@
       "glb_size_kb": 53.0,
       "glb_tris": 2972,
       "materials": 1,
-      "ports": [],
+      "ports": [
+        "5V",
+        "GND",
+        "SDA",
+        "SCL",
+        "SPI_SCK",
+        "SPI_MOSI",
+        "USB_C"
+      ],
       "compliance_status": "PASS"
     },
     {

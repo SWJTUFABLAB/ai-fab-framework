@@ -29,20 +29,106 @@
   ],
   "ports": [
     {
-      "id": "xiao_header",
-      "label": "XIAO 2x7 Socket",
+      "id": "5V",
+      "aliases": [
+        "VBUS",
+        "VCC"
+      ],
+      "pos_mm": [
+        -7.62,
+        7.62,
+        2.0
+      ],
+      "axis": "-z",
+      "kind": "power"
+    },
+    {
+      "id": "GND",
+      "aliases": [
+        "GROUND"
+      ],
+      "pos_mm": [
+        -5.08,
+        7.62,
+        2.0
+      ],
+      "axis": "-z",
+      "kind": "gnd"
+    },
+    {
+      "id": "SDA",
+      "aliases": [
+        "D4",
+        "I2C_SDA"
+      ],
+      "pos_mm": [
+        2.54,
+        -7.62,
+        2.0
+      ],
+      "axis": "-z",
+      "kind": "i2c"
+    },
+    {
+      "id": "SCL",
+      "aliases": [
+        "D5",
+        "I2C_SCL"
+      ],
+      "pos_mm": [
+        5.08,
+        -7.62,
+        2.0
+      ],
+      "axis": "-z",
+      "kind": "i2c"
+    },
+    {
+      "id": "SPI_SCK",
+      "aliases": [
+        "D8",
+        "SCK"
+      ],
+      "pos_mm": [
+        5.08,
+        7.62,
+        2.0
+      ],
+      "axis": "-z",
+      "kind": "spi"
+    },
+    {
+      "id": "SPI_MOSI",
+      "aliases": [
+        "D10",
+        "MOSI"
+      ],
       "pos_mm": [
         0.0,
-        0.0,
-        5.5
+        7.62,
+        2.0
       ],
-      "axis": "+z",
-      "pin_axis": "x"
+      "axis": "-z",
+      "kind": "spi"
+    },
+    {
+      "id": "USB_C",
+      "aliases": [
+        "USB"
+      ],
+      "pos_mm": [
+        -21.0,
+        0.0,
+        4.5
+      ],
+      "axis": "-x",
+      "kind": "power"
     }
   ],
   "compliance": {
     "status": "PASS",
     "errors": [],
-    "warnings": []
+    "warnings": [],
+    "calibration_source": "bbox_datasheet_calibrated"
   }
 }

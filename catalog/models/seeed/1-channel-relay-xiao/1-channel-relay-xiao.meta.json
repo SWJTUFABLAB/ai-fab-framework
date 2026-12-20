@@ -108,9 +108,95 @@
     ],
     "unit_scale_applied": 1000.0
   },
-  "ports": [],
+  "ports": [
+    {
+      "id": "5V",
+      "aliases": [
+        "VBUS",
+        "VCC"
+      ],
+      "pos_mm": [
+        -7.62,
+        -10.5,
+        4.0
+      ],
+      "axis": "+z",
+      "kind": "power"
+    },
+    {
+      "id": "GND",
+      "aliases": [
+        "GROUND"
+      ],
+      "pos_mm": [
+        -5.08,
+        -10.5,
+        4.0
+      ],
+      "axis": "+z",
+      "kind": "gnd"
+    },
+    {
+      "id": "D0",
+      "aliases": [
+        "CTRL",
+        "SIG",
+        "RELAY"
+      ],
+      "pos_mm": [
+        -7.62,
+        4.5,
+        4.0
+      ],
+      "axis": "+z",
+      "kind": "gpio"
+    },
+    {
+      "id": "NO",
+      "aliases": [
+        "NORMALLY_OPEN"
+      ],
+      "pos_mm": [
+        -5.0,
+        20.5,
+        8.5
+      ],
+      "axis": "+y",
+      "pin_axis": "+x",
+      "kind": "power"
+    },
+    {
+      "id": "COM",
+      "aliases": [
+        "COMMON"
+      ],
+      "pos_mm": [
+        0.0,
+        20.5,
+        8.5
+      ],
+      "axis": "+y",
+      "pin_axis": "+x",
+      "kind": "power"
+    },
+    {
+      "id": "NC",
+      "aliases": [
+        "NORMALLY_CLOSED"
+      ],
+      "pos_mm": [
+        5.0,
+        20.5,
+        8.5
+      ],
+      "axis": "+y",
+      "pin_axis": "+x",
+      "kind": "power"
+    }
+  ],
   "compliance": {
     "status": "PASS",
-    "warnings": []
+    "warnings": [],
+    "calibration_source": "bbox_datasheet_calibrated"
   }
 }
