@@ -2,7 +2,7 @@
 
 **简体中文** ｜ [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-v0.14.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-11_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
+[![Version](https://img.shields.io/badge/version-v0.14.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-12_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
 
 > **柴火创客空间 × Seeed Studio 开源共创计划（v0.14.0）**  
 > 让人类创客、一线教师与 AI Agent 协同打造**真实可制造的开源硬件**——从单主干灰模优先概念渲染（支持无生图 API 自动降级），到可打印的 3D 结构与激光真轮廓自动排料、COTS 实模碰撞/插拔与引脚/3D 线束防穿模门禁、可直出 JLCPCB SMT BOM/CPL 的 2 层 PCB 编译器与可扩展专业工具箱适配器（`tools/adapters/`，含 EasyEDA Pro / Slicer / Sculta / Ngspice / vpype）、可烧录的固件，以及集成 76 款真实 COTS 3D 实模（41 款端口标定）与 2D/3D 物理接线图的离线交互驾驶舱（含离线回归门禁，支持[自定义 3D 模型引入规范](docs/3d-model-ingestion-guide.md)）。
@@ -31,14 +31,15 @@
 
 ---
 
-## 2. 先看成果：11 个可直接在线体验的 3D 工程驾驶舱
+## 2. 先看成果：12 个可直接在线体验的 3D 工程驾驶舱
 
 不需要安装任何软件，点击下方链接即可在桌面浏览器中 **360° 旋转模型、一键拆解零件矩阵、切换分步装配引导、查看 KiCad 9 原理图与 PCB 蓝图**：
 
-- 👉 **[打开 AI 数字制造成果陈列馆（全部 11 个项目总览）](https://mouseart2025.github.io/ai-digital-fabrication/showcase/)**（本地克隆后也可双击 `showcase/index.html` 离线打开）
+- 👉 **[打开 AI 数字制造成果陈列馆（全部 12 个项目总览）](https://mouseart2025.github.io/ai-digital-fabrication/showcase/)**（本地克隆后也可双击 `showcase/index.html` 离线打开）
 
 | 精选项目 | 生成方式 | 核心硬件与工艺 | 真引擎硬门禁实测 | 在线体验 |
 |---|---|---|---|---|
+| **LaserWave 坐姿圆胖熊 Waffle 夜灯** | 首个 3D SDF 体积切片激光切割有机雕塑（Pilot · 激光轨道 A v0.13.1） | 11 片正交 Waffle 肋（7×4 十字互锁）+ 3 层免胶榫卯底座（3 mm 椴木 · 104×74×87.6 mm）· 纯 COTS XIAO ESP32-C3 + 3× WS2812B 暖光三态 | 14 件 2D→3D 同源水密 STL（0 开放边 · 8724 面）· 24 处正交槽 · 6 对底座榫卯 · 质心裕量 37.0 mm · 2×A4 / 1×6040 真形排料省料 33% · `laser_gate` 0 失败 | [打开 v2.0 驾驶舱](https://mouseart2025.github.io/ai-digital-fabrication/showcase/laserwave-bear/) |
 | **85 mm 室内防撞护圈微型无人机** | AI 盲测 · 无人机域包 v0.9.0 | F4 20A AIO（串口 ELRS 2.4G）· 1103 11000KV ×4 · Gemfan 45 mm 三叶桨 · 2S 450 mAh LiHV | 3× 严格 2-流形 PETG-CF STL（8.62 g）· 96/96 桨盘射线 0% 遮挡 · 桨尖间隙 1.99 mm · UAV 门禁全过 | [打开 v2.0 驾驶舱](https://mouseart2025.github.io/ai-digital-fabrication/showcase/guarded-micro-drone/) |
 | **机械含羞草桌面小灯** | 人机协作标杆（Project 01） | Ø78mm 圆形 2L PCB · 1218-N20 蜗轮自锁 · ISO-53 齿轮 · 木片/折纸双变体 | 9×STL 水密 · PCB 9/9 DRC PASS · 12 步装配动画 | [打开 3D 驾驶舱](https://mouseart2025.github.io/ai-digital-fabrication/projects/01-fab-genome/guide/) |
 | **旋钮灯光番茄钟（提灯沙漏光柱版）** | 人机渐进共创 **首个 v1.5 多页驾驶舱** | XIAO ESP32-C3 · Ø60×60.8 提灯半透光柱 · EC11 旋钮 · 3 块 2L PCB（主板/旋钮板/双通道灯条） | 4×STL 严格 2-流形 · 插入路径 6/6 通畅 · 轮廓 IoU 0.869 · ERC 0 & 三板 DRC 0 · SIL 455 项断言 PASS | [打开 v1.5 多页驾驶舱](showcase/knob-light-pomodoro/index.html) |
@@ -62,7 +63,7 @@
 | **10 套垂类工程域包** | `knowledge/domains/` + `catalog/<domain>/` + 专用门禁 | 覆盖 **电源锂电、激光护罩、桌面 IoT、微型无人机、传动机构、声学音频、光学透光、户外防雨、CNC 铣削夹具、高功率散热**，将领域物理红线（如推重比、干湿围堰、透波窗厚、散热通道）编码为可执行规则 |
 | **36 张实证避坑经验卡 & 5 篇阶段复盘** | `knowledge/lessons/LSN-0001~0036`、`knowledge/reviews/REVIEW-0001~0005` | 全部源于真实项目与人机盲测对标（如 KiCad 9 `ZONE_FILLER` 防段错误、非凸环形放样防封盘、有机外壳+参数化内胆混合管线 `LSN-0033`、激光 SVG 真几何门禁与 2D→3D 单源拼板驾驶舱 `LSN-0034~0035`、激光效果图→3D 切片三轨路由 `LSN-0036`），并配套项目级 `log/pitfalls.yaml` 活体账本持续回流 |
 | **24 篇前沿调研卡 & Fab Academy 三届案例收割** | `research/RES-0001~0024`、`knowledge/harvest/`（2024–2026） | 跟踪并本地实测 AI+CAD/EDA 前沿管线（轮廓保真、Sculta Rust B-Rep、双引擎 PCB、有机外壳混合管线 `RES-0020`、激光切割结构谱系与 Fab Academy 收割 `RES-0021`、xTool 多光源/HPI 计算制造与光学热安全工艺 `RES-0022`、3D→2D 激光切片开源仓库与三轨路由 `RES-0023`、创客传动原语与单源运动学 Schema `RES-0024`），同时拆解 Fab Academy 2024–2026 人类学员真实作品，把“人类作者赢在哪”转化为硬门禁 |
-| **116 张实测 COTS 卡 & 68 款 3D 实模** | `catalog/seeed-cots/`、`catalog/models/seeed/`、`catalog/tolerances.yaml` | 标注 `E0–E3` 证据等级、真实孔距与实验室 3D 打印/激光公差基线；68 款归一化多材质 `.glb` 实模（含 16 款几何标定接口坐标）支撑真实网格碰撞/插拔门禁与 2D/3D 物理接线同源生成 |
+| **116 张实测 COTS 卡 & 76 款 3D 实模** | `catalog/seeed-cots/`、`catalog/models/`、`catalog/tolerances.yaml` | 标注 `E0–E3` 证据等级、真实孔距与实验室 3D 打印/激光公差基线；76 款归一化多材质 `.glb` 实模（41 款几何标定、370 个已核验接口坐标，含 8 款通用器件）支撑真实网格碰撞/插拔门禁与 2D/3D 物理接线同源生成 |
 
 ---
 
@@ -187,10 +188,10 @@ AI 时代最稀缺的不是“更会聊天的模型”，而是**一线教师用
 .
 ├── AGENTS.md             # 面向 AI Agent 的统一工程契约与安全红线（AI 入口）
 ├── CONTRIBUTING.md       # 创客教师与开源伙伴共创指南（含零代码与通用 AI 参与法）
-├── showcase/             # 精选离线/在线交互式 3D 驾驶舱成果陈列馆（11 个项目）
-├── catalog/              # 116 张实测 Seeed 与域包 COTS YAML 卡 + 68 款 3D 实模 + 实验室公差表
+├── showcase/             # 精选离线/在线交互式 3D 驾驶舱成果陈列馆（12 个项目）
+├── catalog/              # 116 张实测 Seeed 与域包 COTS YAML 卡 + 76 款 3D 实模 + 实验室公差表
 │   ├── seeed-cots/       #   Seeed XIAO / Grove 基线卡
-│   ├── models/           #   68 款归一化多材质 .glb 实模与标定接口坐标
+│   ├── models/           #   76 款归一化多材质 .glb 实模（41 款标定接口坐标）
 │   └── <domain>/         #   power-battery · laser-enclosure · desktop-iot · micro-uav · motion-mechanism · acoustic-audio · optics-light · outdoor-weatherproof · cnc-milling-fixture · thermal-highpower
 ├── tools/                # 确定性工具链（fab_render / fab_gates / fab_cockpit v2.1 / fab_pcb 含 JLCPCB SMT BOM/CPL / fab_sch / fab_cad / fab_wiring / fab_models / adapters 专业工具箱适配层）
 ├── evals/                # Fab Academy 影子盲测题库与自动评分裁判脚本

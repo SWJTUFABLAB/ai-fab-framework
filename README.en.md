@@ -2,7 +2,7 @@
 
 [简体中文](README.md) ｜ **English**
 
-[![Version](https://img.shields.io/badge/version-v0.14.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-11_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
+[![Version](https://img.shields.io/badge/version-v0.14.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-12_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
 
 > **Chaihuo Makerspace × Seeed Studio Open Co-Creation Initiative (v0.14.0)**  
 > An open-source engineering foundation that lets human makers, educators, and AI Agents build **real, printable, manufacturable, and inspectable hardware** together—from single-backbone massing-first concept rendering (with graceful clay fallback) to 3D-printable STLs, true-shape laser nesting, real-mesh COTS collision/port-corridor/pinmap/3D-wiring gates, KiCad 9 schematics & 2-layer PCBs with zero-dependency JLCPCB SMT BOM/CPL export, extensible optional capability adapters (`tools/adapters/` for EasyEDA Pro, headless slicers, Sculta, Ngspice, and vpype), compiled firmware, and an interactive offline 3D cockpit featuring 76 normalized COTS 3D models (41 port-calibrated), 2D/3D physical wiring, offline cockpit regression gates, and a [3D Model Ingestion Guide](docs/3d-model-ingestion-guide.md).
@@ -31,14 +31,15 @@ If you have ever asked a general-purpose AI to design a piece of hardware, you p
 
 ---
 
-## 2. Live Showcase: 11 Interactive 3D Engineering Cockpits
+## 2. Live Showcase: 12 Interactive 3D Engineering Cockpits
 
 No installation required. Click any link below to **orbit the 3D assembly, toggle the Parts Matrix, step through assembly instructions, and inspect native KiCad 9 schematics & PCB layers** right in your browser:
 
-- 👉 **[Open the AI Digital Fabrication Showcase Gallery (All 11 Projects)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en)** *(or open `showcase/index.html` locally offline)*
+- 👉 **[Open the AI Digital Fabrication Showcase Gallery (All 12 Projects)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en)** *(or open `showcase/index.html` locally offline)*
 
 | Featured Project | Mode | Core Hardware & Process | Verified Hard-Gate Results | Live 3D Cockpit |
 |---|---|---|---|---|
+| **LaserWave Seated Bear Waffle Nightlight** | First 3D-SDF volumetric-sliced organic laser sculpture (Pilot · Laser Track A, v0.13.1) | 11 orthogonal waffle ribs (7×4 cross-interlock) + 3-tier glue-free mortise base (3 mm basswood · 104×74×87.6 mm) · pure COTS XIAO ESP32-C3 + 3× WS2812B warm 3-state lamp | 14× 2D→3D single-source watertight STLs (0 open edges · 8,724 faces) · 24 orthogonal slots · 6 base mortise pairs · 37.0 mm COM margin · 2×A4 / 1×6040 true-shape nesting (33% saved) · `laser_gate` 0 failures | [Open v2.0 Cockpit](https://mouseart2025.github.io/ai-digital-fabrication/showcase/laserwave-bear/?lang=en) |
 | **85 mm Guarded Indoor Micro-Drone** | AI Blind Eval · UAV Domain Pack v0.9.0 | F4 20A AIO (Serial ELRS 2.4G) · 1103 11000KV ×4 · Gemfan 45 mm tri-blade · 2S 450 mAh LiHV | 3× strictly 2-manifold PETG-CF STLs (8.62 g) · 96/96 rotor rays clear (0% blockage) · 1.99 mm tip gap · UAV gate PASS | [Open v2.0 Cockpit](https://mouseart2025.github.io/ai-digital-fabrication/showcase/guarded-micro-drone/?lang=en) |
 | **Mechanical Mimosa Desk Lamp** | Human + AI Benchmark (Project 01) | Ø78 mm circular 2L PCB · 1218-N20 worm gear · ISO-53 gears · Wood/Origami dual variants | 9× watertight STLs · 9/9 PCB DRC PASS · 12-step animated assembly | [Open 3D Cockpit](https://mouseart2025.github.io/ai-digital-fabrication/projects/01-fab-genome/guide/?lang=en) |
 | **Lantern Light-Column Pomodoro Timer** | Human + AI Co-Design (**First v1.5 Multi-Page Cockpit**) | XIAO ESP32-C3 · Ø60×60.8 lantern diffuser column · EC11 knob · 3× 2L PCBs (Main / Encoder / Dual LED Bars) | 4× strictly 2-manifold STLs · 6/6 insertion paths clear · IoU 0.869 · ERC 0 & 3-board DRC 0 · 455 SIL assertions PASS | [Open v1.5 Cockpit](showcase/knob-light-pomodoro/index.html) |
@@ -71,7 +72,7 @@ What general-purpose AI lacks is not code generation—it is **lab-verified, man
 | **10 Engineering Domain Packs** | `knowledge/domains/` + `catalog/<domain>/` + dedicated gates | Covers **power-battery, laser-enclosure, desktop-iot, micro-uav, motion-mechanism, acoustic-audio, optics-light, outdoor-weatherproof, cnc-milling-fixture, and thermal-highpower**—encoding physical redlines into executable checks |
 | **36 Empirical Lessons & 5 Reviews** | `knowledge/lessons/LSN-0001~0036`, `knowledge/reviews/REVIEW-0001~0005` | Harvested from real builds & human-vs-agent diffs (KiCad 9 `ZONE_FILLER` guards, non-convex loft traps, hybrid organic-shell + parametric-chassis pipeline `LSN-0033`, true SVG laser geometry gate & 2D→3D SSOT laser cockpit `LSN-0034~0035`, laser render-to-3D three-track routing `LSN-0036`), paired with per-project `log/pitfalls.yaml` regression ledgers |
 | **24 Frontier Research Cards & Fab Academy Harvest** | `research/RES-0001~0024`, `knowledge/harvest/` (2024–2026) | Benchmarks AI+CAD/EDA pipelines locally (VISTA-CAD silhouette IoU, Sculta Rust B-Rep, dual-engine PCB, hybrid organic-shell pipeline `RES-0020`, maker laser structures & Fab Academy harvest `RES-0021`, xTool multi-source/HPI computational fabrication & optical-thermal craft `RES-0022`, 3D-to-2D laser slicer landscape & three-track routing `RES-0023`, maker transmission primitives & single-source kinematics schema `RES-0024`) and distills 3 years of real Fab Academy human-authored hardware projects |
-| **116 Measured COTS Cards & 68 3D Models** | `catalog/seeed-cots/`, `catalog/models/seeed/`, `catalog/tolerances.yaml` | Tagged with `E0–E3` evidence levels, lab tolerances, and 16 geometry-calibrated connector `ports` in `.meta.json` powering real-mesh collision/insertion gates and 2D/3D physical wiring |
+| **116 Measured COTS Cards & 76 3D Models** | `catalog/seeed-cots/`, `catalog/models/`, `catalog/tolerances.yaml` | Tagged with `E0–E3` evidence levels, lab tolerances, and 41 geometry-calibrated `.glb` models exposing 370 verified connector `ports` (incl. 8 generic parts) powering real-mesh collision/insertion gates and 2D/3D physical wiring |
 
 ---
 
@@ -193,10 +194,10 @@ You can contribute in **15 minutes with zero coding** via GitHub Issues (see [`C
 .
 ├── AGENTS.md             # Unified AI Agent engineering contract & safety redlines
 ├── CONTRIBUTING.en.md    # Educator & community co-creation guide (zero-code & general-AI paths)
-├── showcase/             # Offline/online interactive 3D cockpit gallery (11 projects)
-├── catalog/              # 116 measured Seeed & domain-pack COTS YAML cards + 68 3D models + lab tolerance tables
+├── showcase/             # Offline/online interactive 3D cockpit gallery (12 projects)
+├── catalog/              # 116 measured Seeed & domain-pack COTS YAML cards + 76 3D models + lab tolerance tables
 │   ├── seeed-cots/       #   Seeed XIAO / Grove baseline cards
-│   ├── models/           #   68 normalized multi-material .glb models with calibrated port metadata
+│   ├── models/           #   76 normalized multi-material .glb models (41 with calibrated port metadata)
 │   └── <domain>/         #   power-battery · laser-enclosure · desktop-iot · micro-uav · motion-mechanism · acoustic-audio · optics-light · outdoor-weatherproof · cnc-milling-fixture · thermal-highpower
 ├── tools/                # Deterministic toolchain (fab_render / fab_gates / fab_cockpit v2.1 / fab_pcb w/ JLCPCB SMT BOM/CPL / fab_sch / fab_cad / fab_wiring / fab_models / adapters)
 ├── evals/                # Fab Academy shadow evaluation suite & automated grading harness
