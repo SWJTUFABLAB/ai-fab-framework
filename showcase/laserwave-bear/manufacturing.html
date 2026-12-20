@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<!-- fab-cockpit-subpage:v1.5 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>制造计划与工艺卡（Manufacturing Plan） · LaserWave 坐姿圆胖熊 Waffle 夜灯</title>
+<style>
+:root {
+  --bg: #FBF8F1; --card: #FFFFFF; --ink: #18181B; --muted: #52525B;
+  --line: #E4E4E7; --accent: #D97706; --accent-soft: #FEF3C7;
+  --green: #059669; --green-soft: #D1FAE5; --teal: #0F766E;
+  --red: #DC2626; --red-soft: #FEE2E2;
+  --surface-soft: #F5F2EB; --code-bg: #F4F4F5;
+}
+html[data-theme="dark"] {
+  --bg: #0D1117; --card: #161B22; --ink: #E6EDF3; --muted: #8B949E;
+  --line: #30363D; --accent: #F59E0B; --accent-soft: #3B2A11;
+  --green: #34D399; --green-soft: #0D3326; --teal: #2DD4BF;
+  --red: #F87171; --red-soft: #3B1219;
+  --surface-soft: #1C232D; --code-bg: #21262D;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.7; }
+#fabThemeBtn {
+  position: fixed; top: 14px; right: 112px; z-index: 9998;
+  border: 1.5px solid var(--ink); border-radius: 999px;
+  background: var(--card); color: var(--ink);
+  padding: 5px 11px; font-size: 12px; font-weight: 700;
+  cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.14); line-height: 1.2;
+}
+#fabThemeBtn:hover { border-color: var(--accent); }
+.topbar {
+  position: sticky; top: 0; z-index: 900;
+  background: var(--card); border-bottom: 1.5px solid var(--line);
+  padding: 10px 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding-right: 210px;
+}
+.nav-back {
+  text-decoration: none; color: var(--ink); background: var(--accent-soft);
+  border: 1.5px solid var(--ink); border-radius: 999px;
+  padding: 4px 12px; font-size: 12.5px; font-weight: 800;
+}
+.nav-back:hover { background: var(--accent); color: #FFF; }
+.nav-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.nav-pill {
+  text-decoration: none; color: var(--muted); background: var(--surface-soft);
+  border: 1px solid var(--line); border-radius: 999px;
+  padding: 3px 10px; font-size: 12px; font-weight: 700;
+}
+.nav-pill:hover { border-color: var(--accent); color: var(--ink); }
+.nav-pill.active { background: var(--teal); color: #FFF; border-color: var(--teal); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 24px 20px 64px; }
+.page-hero {
+  background: var(--card); border: 1.5px solid var(--ink); border-radius: 16px;
+  padding: 22px 26px; box-shadow: 4px 4px 0 var(--ink); margin-bottom: 22px;
+}
+.kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent); text-transform: uppercase; }
+.page-hero h1 { margin: 4px 0 6px; font-size: 26px; line-height: 1.25; }
+.page-hero .sub { margin: 0; font-size: 14px; color: var(--muted); }
+.toc-bar {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+.toc-bar a {
+  text-decoration: none; font-size: 12px; font-weight: 600; color: var(--teal);
+  background: var(--surface-soft); border: 1px solid var(--line); border-radius: 6px;
+  padding: 2px 8px;
+}
+.toc-bar a:hover { border-color: var(--teal); }
+.doc-card, .sec {
+  background: var(--card); border: 1.5px solid var(--ink); border-radius: 16px;
+  padding: 22px 26px; margin-bottom: 20px;
+}
+.doc-card h1 { font-size: 22px; margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.doc-card h2 { font-size: 18px; margin: 22px 0 10px; padding-bottom: 5px; border-bottom: 1px dashed var(--line); color: var(--ink); }
+.doc-card h3 { font-size: 15.5px; margin: 16px 0 8px; color: var(--teal); }
+.doc-card h4 { font-size: 14px; margin: 12px 0 6px; }
+.doc-card p { margin: 8px 0; font-size: 14px; }
+.doc-card ul, .doc-card ol { margin: 8px 0 12px; padding-left: 22px; font-size: 14px; }
+.doc-card li { margin: 4px 0; }
+.doc-card li.task-li { list-style: none; margin-left: -18px; }
+.doc-card .task-box { display: inline-block; width: 18px; font-weight: 700; color: var(--teal); }
+.doc-card li.task-done { color: var(--muted); }
+.doc-card blockquote {
+  margin: 12px 0; padding: 10px 14px; border-left: 4px solid var(--accent);
+  background: var(--surface-soft); border-radius: 0 8px 8px 0; font-size: 13.5px;
+}
+.doc-card hr { border: 0; border-top: 1px dashed var(--line); margin: 18px 0; }
+.code-block { margin: 12px 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface-soft); }
+.code-lang { font-size: 11px; font-weight: 700; color: var(--muted); padding: 4px 12px; border-bottom: 1px solid var(--line); text-transform: uppercase; }
+.code-block pre { margin: 0; padding: 12px 14px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.code-block pre code { background: transparent; padding: 0; }
+.table-wrap { overflow-x: auto; margin: 10px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+th { background: var(--surface-soft); font-weight: 700; white-space: nowrap; }
+.sec-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.sec-title { margin: 0; font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+.sec-num { background: var(--accent-soft); color: #92400E; border: 1px solid var(--ink); border-radius: 7px; padding: 1px 7px; font-size: 12px; }
+.verdict-box { border-radius: 14px; padding: 16px 20px; border: 2px solid var(--ink); margin-bottom: 20px; }
+.verdict-ready { background: var(--green-soft); border-color: var(--green); }
+.verdict-conditional { background: var(--accent-soft); border-color: var(--accent); }
+.verdict-blocked { background: var(--red-soft); border-color: var(--red); }
+.verdict-badge { display: inline-block; font-size: 13px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--card); border: 1.5px solid currentColor; margin-bottom: 6px; }
+.verdict-ready .verdict-badge { color: var(--green); }
+.verdict-conditional .verdict-badge { color: #92400E; }
+.verdict-blocked .verdict-badge { color: var(--red); }
+.batch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.batch-card { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.batch-card.batch-go { border-left: 5px solid var(--green); }
+.batch-card.batch-wait { border-left: 5px solid var(--accent); }
+.batch-card h4 { margin: 0 0 8px; font-size: 14px; }
+.batch-card ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.batch-card li { margin: 4px 0; }
+.dl-btn {
+  display: inline-block; text-decoration: none; font-size: 12px; font-weight: 700;
+  color: var(--ink); background: var(--surface-soft); border: 1.5px solid var(--ink);
+  border-radius: 7px; padding: 3px 10px; white-space: nowrap;
+}
+.dl-btn:hover { background: var(--accent-soft); }
+.chk-list { display: flex; flex-direction: column; gap: 8px; }
+.chk-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--surface-soft); font-size: 13px; }
+.chk-gate { font-weight: 800; background: var(--ink); color: #FFF; padding: 2px 7px; border-radius: 6px; font-size: 11px; }
+html[data-theme="dark"] .page-hero, html[data-theme="dark"] .doc-card, html[data-theme="dark"] .sec { border-color: #30363D; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
+html[data-theme="dark"] .verdict-conditional .verdict-badge { color: var(--accent); }
+html[data-theme="dark"] .nav-back { border-color: var(--accent); color: var(--accent); }
+html[data-theme="dark"] .nav-back:hover { background: var(--accent); color: #111827; }
+html[data-theme="dark"] .nav-pill.active { background: var(--teal); color: #0B1117; }
+html[data-theme="dark"] .sec-num { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.laser-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.laser-kpi { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.laser-kpi-k { font-size: 11px; color: var(--muted); font-weight: 700; }
+.laser-kpi-v { font-size: 14.5px; font-weight: 800; margin-top: 2px; color: var(--ink); }
+.laser-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 12px; margin-bottom: 14px; }
+.laser-legend-lbl { font-weight: 800; color: var(--ink); }
+.laser-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; }
+.laser-sheets-wrap { display: flex; flex-direction: column; gap: 14px; }
+.laser-sheet-card { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
+.laser-sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: var(--surface-soft); border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.laser-sheet-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.laser-svg-stage { background: #FFFFFF; padding: 12px; text-align: center; overflow: auto; }
+.laser-svg-stage svg { max-width: 100%; height: auto; display: inline-block; }
+.laser-part-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 14px; border-top: 1px dashed var(--line); background: var(--surface-soft); }
+.laser-chip { font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; color: var(--ink); cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.laser-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+.laser-chip.active { background: var(--teal); color: #FFFFFF; border-color: var(--teal); font-weight: 700; }
+.laser-hint { margin-left: auto; font-size: 11.5px; color: var(--teal); font-weight: 700; }
+.laser-subasm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.laser-subasm-pill { font-size: 11.5px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--ink); }
+.laser-subasm-pill.ok { background: var(--green-soft); border-color: var(--green); color: #065F46; }
+.laser-subasm-pill.split { background: var(--accent-soft); border-color: var(--accent); color: #92400E; }
+.laser-svg-stage [data-panel] { cursor: pointer; transition: opacity .15s ease; }
+.laser-svg-stage.has-laser-hl [data-panel] { opacity: 0.24; }
+.laser-svg-stage [data-panel].laser-hl { opacity: 1 !important; filter: drop-shadow(0 0 1.4px rgba(15, 118, 110, 0.95)); }
+.laser-svg-stage [data-panel].laser-hl path, .laser-svg-stage [data-panel].laser-hl circle, .laser-svg-stage [data-panel].laser-hl line, .laser-svg-stage [data-panel].laser-hl rect { stroke-width: 0.75 !important; }
+html[data-theme="dark"] .chk-gate { background: var(--accent); color: #111827; }
+html[data-theme="dark"] .dl-btn { border-color: var(--line); }
+html[data-theme="dark"] code { color: #FDE68A; }
+html[data-theme="dark"] .laser-svg-stage { background: #FFFFFF; }
+html[data-theme="dark"] .laser-chip.active { background: var(--teal); color: #0B1117; border-color: var(--teal); }
+html[data-theme="dark"] .laser-subasm-pill.ok { color: var(--green); }
+html[data-theme="dark"] .laser-subasm-pill.split { color: var(--accent); }
+@media print { #fabThemeBtn, #fabLangBar, .topbar { display: none !important; } .wrap { max-width: 100%; padding: 0; } }
+</style>
+</head>
+<body>
+<button id="fabThemeBtn" type="button" title="切换浅色图纸 / 深色暗房模式">🌙 暗房</button>
+<header class="topbar">
+  <a class="nav-back" href="index.html">← 返回驾驶舱主页</a>
+  <nav class="nav-pills" aria-label="Companion Pages"><a class="nav-pill active" href="manufacturing.html">制造计划与工艺卡</a><a class="nav-pill" href="doc-prd.html">一页纸 PRD</a><a class="nav-pill" href="doc-firmware.html">固件架构与烧录指引</a></nav>
+</header>
+<main class="wrap">
+  <section class="page-hero">
+    <div class="kicker">LaserWave 坐姿圆胖熊 Waffle 夜灯 (v2.0-waffle) · 独立离线工程子页</div>
+    <h1>制造计划与工艺卡（Manufacturing Plan）</h1>
+    <p class="sub">分批启动建议 · 激光切割工艺卡与拼板方案 · 采购备料 · 限流通电与 G1–G5 验收</p>
+    
+  </section>
+  
+    <section class="verdict-box verdict-ready">
+      <span class="verdict-badge">🟢 可全面进入制造 · READY TO MANUFACTURE</span>
+      <h2 style="margin:4px 0 6px;font-size:19px;">Stage 5 全部门禁与前置核验已闭环，可直接试片校准并上机激光切割</h2>
+      <p style="margin:0;font-size:13.5px;">0 阻塞、0 待实测、0 未采购项，请直接按《制造计划与工艺卡》执行激光试片校准、分色切割与总装。</p>
+    </section>
+    <section class="sec">
+      <div class="sec-h">
+        <h2 class="sec-title"><span class="sec-num">01</span> 分批启动路线图</h2>
+        <span style="font-size:12px;color:var(--muted);">设备需求：CO₂ 激光切割机（桌面 A4 300×200 mm 3 张 或 创客空间 600×400 mm 1 张） · 电烙铁（仅焊接 5 根 26 AWG COTS 飞线，免自制 PCB）</span>
+      </div>
+      <div class="batch-grid">
+        <div class="batch-card batch-go">
+          <h4>✅ 批次 A｜现在即可启动</h4>
+          <ul><li>激光切割 1:1 分色矢量图：共 3 张整板（seated-bear-a4-sheet1.svg / seated-bear-a4-sheet2.svg / seated-bear-a4-sheet3.svg），先切试片区校核切缝 kerf 后按 绿刻→蓝内切→红全切 加工</li><li>按 BOM 采购全部标准电子件、五金紧固件与板材耗材</li></ul>
+        </div>
+        <div class="batch-card batch-wait">
+          <h4>⏳ 批次 B｜需等实物核验 / 采购后定稿</h4>
+          <ul><li>无待核验阻塞项，可一次性全量启动。</li></ul>
+        </div>
+      </div>
+    </section>
+    
+    <section class="sec">
+      <div class="sec-h">
+        <h2 class="sec-title"><span class="sec-num">02</span> 激光切割图与拼板方案（1:1 分色矢量 SVG）</h2>
+        <span style="font-size:12px;color:var(--muted);">共 3 张切割整板 · 14 个板件 · 平均利用率 22.9%</span>
+      </div>
+      
+    <div class="laser-kpi-grid">
+      <div class="laser-kpi"><div class="laser-kpi-k">当前排料整板数</div><div class="laser-kpi-v">3 张（300×200 mm）</div></div>
+      <div class="laser-kpi"><div class="laser-kpi-k">板件轮廓总数</div><div class="laser-kpi-v">14 件</div></div>
+      <div class="laser-kpi"><div class="laser-kpi-k">平均板材利用率</div><div class="laser-kpi-v">22.9%</div></div>
+      <div class="laser-kpi"><div class="laser-kpi-k">总切割路径长度</div><div class="laser-kpi-v">6031.2 mm（6.03 m）</div></div>
+    </div>
+    <div class="laser-legend">
+      <span class="laser-legend-lbl">加工顺序与分色图例：</span>
+      <span><i class="laser-dot" style="background:#00AA00;"></i> 1. 绿 <code>#00FF00</code> 表面雕刻 / 编号（最先）</span>
+      <span><i class="laser-dot" style="background:#0000FF;"></i> 2. 蓝 <code>#0000FF</code> 内孔 / 榫槽 / 透光缝（先切）</span>
+      <span><i class="laser-dot" style="background:#FF0000;"></i> 3. 红 <code>#FF0000</code> 外轮廓全切（最后落料）</span>
+      <span class="laser-hint">💡 点击 2D 板件轮廓或标签，与 3D 视口双向高亮</span>
+    </div>
+    
+      
+        <div style="margin:14px 0 16px;">
+          <h4 style="margin:0 0 8px;font-size:13.5px;color:var(--muted);">多幅面自动拼板方案对比（10 mm 边距 · 2.5 mm 间距 · 允许 90° 旋转）</h4>
+          <div class="laser-subasm-bar"><span style="font-size:11.5px;font-weight:700;color:var(--muted);">Roadkill 子装配就近排料：</span><span class="laser-subasm-pill ok">✅ <strong>plinth</strong> · 3 件（同板 Sheet 1）</span><span class="laser-subasm-pill ok">✅ <strong>bear_xz</strong> · 7 件（同板 Sheet 2）</span><span class="laser-subasm-pill ok">✅ <strong>bear_yz</strong> · 4 件（同板 Sheet 2）</span></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>目标激光机幅面</th><th>所需整板数</th><th>整体板材利用率</th><th>分板排布建议</th><th>幅面适配</th></tr></thead>
+            <tbody><tr><td><strong>桌面级机台（300×200 mm）</strong></td><td><strong>2 张整板</strong></td><td>51.3%</td><td>第 1 张 3 件 (38.5%) · 第 2 张 11 件 (64.2%)</td><td>✅ 全部板件可排下</td></tr><tr><td><strong>创客空间标准机（600×400 mm）</strong></td><td><strong>1 张整板</strong></td><td>25.7%</td><td>第 1 张 14 件 (25.7%)</td><td>✅ 全部板件可排下</td></tr></tbody>
+          </table></div>
+        </div>
+        
+      <div class="laser-sheets-wrap"><div class="laser-sheet-card"><div class="laser-sheet-head"><div><strong>Sheet 1｜A4 分色切割图 Sheet 1（底座 3 层 + 外肋 · 300×200 mm）</strong><div class="laser-sheet-meta">3 mm 激光级椴木胶合板 · 幅面 300×200 mm · 3 件 · 利用率 35.08% · 路径 1581.0 mm · 外切 3 / 内切 25 / 雕刻 3</div></div><a class="dl-btn" href="../../design/exports/seated-bear-a4-sheet1.svg" download>下载 1:1 SVG</a></div><div class="laser-svg-stage"><!-- laser-enclosure nesting: 1 SVG user unit = 1 mm; blue = inner cut (first), red = outer cut, green = engrave -->
+<svg xmlns="http://www.w3.org/2000/svg" width="300mm" height="200mm" viewBox="0 0 300 200">
+  <title>laser-enclosure nesting</title>
+  <g id="layer-inner-cut" data-layer="inner_cut" fill="none" stroke="#0000FF" stroke-width="0.1">
+    <g id="inner-plinth_bottom" data-panel="plinth_bottom" data-part-id="plinth_bottom" data-subassembly="plinth">
+      <circle cx="20" cy="34" r="1.425"/>
+      <circle cx="104" cy="56" r="1.425"/>
+      <circle cx="20" cy="20" r="1.6"/>
+      <circle cx="104" cy="20" r="1.6"/>
+      <circle cx="20" cy="74" r="1.6"/>
+      <circle cx="104" cy="74" r="1.6"/>
+    </g>
+    <g id="inner-plinth_mid" data-panel="plinth_mid" data-part-id="plinth_mid" data-subassembly="plinth">
+      <circle cx="127" cy="34" r="1.425"/>
+      <circle cx="211" cy="56" r="1.425"/>
+      <circle cx="127" cy="20" r="1.6"/>
+      <circle cx="211" cy="20" r="1.6"/>
+      <circle cx="127" cy="74" r="1.6"/>
+      <circle cx="211" cy="74" r="1.6"/>
+    </g>
+    <g id="inner-plinth_top" data-panel="plinth_top" data-part-id="plinth_top" data-subassembly="plinth">
+      <circle cx="20" cy="111" r="1.425"/>
+      <circle cx="104" cy="133" r="1.425"/>
+      <circle cx="20" cy="97" r="1.6"/>
+      <circle cx="104" cy="97" r="1.6"/>
+      <circle cx="20" cy="151" r="1.6"/>
+      <circle cx="104" cy="151" r="1.6"/>
+      <path d="M 66 114 L 66.5176 114.0681 L 67 114.2679 L 67.4142 114.5858 L 67.7321 115 L 67.9319 115.4824 L 68 116 L 68 132 L 67.9319 132.5176 L 67.7321 133 L 67.4142 133.4142 L 67 133.7321 L 66.5176 133.9319 L 66 134 L 48 134 L 47.4824 133.9319 L 47 133.7321 L 46.5858 133.4142 L 46.2679 133 L 46.0681 132.5176 L 46 132 L 46 116 L 46.0681 115.4824 L 46.2679 115 L 46.5858 114.5858 L 47 114.2679 L 47.4824 114.0681 L 48 114 Z"/>
+      <path d="M 52.05 106.567 L 57.95 106.567 L 57.95 109.467 L 52.05 109.467 Z"/>
+      <path d="M 79.05 106.584 L 84.95 106.584 L 84.95 109.484 L 79.05 109.484 Z"/>
+      <path d="M 52.05 138.601 L 57.95 138.601 L 57.95 141.501 L 52.05 141.501 Z"/>
+      <path d="M 79.05 138.618 L 84.95 138.618 L 84.95 141.518 L 79.05 141.518 Z"/>
+      <path d="M 35.55 117.135 L 38.45 117.135 L 38.45 123.035 L 35.55 123.035 Z"/>
+      <path d="M 71.55 117.152 L 74.45 117.152 L 74.45 123.052 L 71.55 123.052 Z"/>
+    </g>
+  </g>
+  <g id="layer-outer-cut" data-layer="outer_cut" fill="none" stroke="#FF0000" stroke-width="0.1">
+    <g id="outer-plinth_bottom" data-panel="plinth_bottom" data-part-id="plinth_bottom" data-subassembly="plinth">
+      <path d="M 108 10 L 109.5529 10.2044 L 111 10.8038 L 112.2426 11.7574 L 113.1962 13 L 113.7956 14.4471 L 114 16 L 114 78 L 113.7956 79.5529 L 113.1962 81 L 112.2426 82.2426 L 111 83.1962 L 109.5529 83.7956 L 108 84 L 16 84 L 14.4471 83.7956 L 13 83.1962 L 11.7574 82.2426 L 10.8038 81 L 10.2044 79.5529 L 10 78 L 10 16 L 10.2044 14.4471 L 10.8038 13 L 11.7574 11.7574 L 13 10.8038 L 14.4471 10.2044 L 16 10 Z"/>
+    </g>
+    <g id="outer-plinth_mid" data-panel="plinth_mid" data-part-id="plinth_mid" data-subassembly="plinth">
+      <path d="M 215 10 L 216.5529 10.2044 L 218 10.8038 L 219.2426 11.7574 L 220.1962 13 L 220.7956 14.4471 L 221 16 L 221 78 L 220.7956 79.5529 L 220.1962 81 L 219.2426 82.2426 L 218 83.1962 L 216.5529 83.7956 L 215 84 L 123 84 L 121.4471 83.7956 L 120 83.1962 L 118.7574 82.2426 L 117.8038 81 L 117.2044 79.5529 L 117 78 L 117 53 L 135 53 L 135 63 L 189 63 L 189 31 L 135 31 L 135 41 L 117 41 L 117 16 L 117.2044 14.4471 L 117.8038 13 L 118.7574 11.7574 L 120 10.8038 L 121.4471 10.2044 L 123 10 Z"/>
+    </g>
+    <g id="outer-plinth_top" data-panel="plinth_top" data-part-id="plinth_top" data-subassembly="plinth">
+      <path d="M 108 87 L 109.5529 87.2044 L 111 87.8038 L 112.2426 88.7574 L 113.1962 90 L 113.7956 91.4471 L 114 93 L 114 155 L 113.7956 156.5529 L 113.1962 158 L 112.2426 159.2426 L 111 160.1962 L 109.5529 160.7956 L 108 161 L 16 161 L 14.4471 160.7956 L 13 160.1962 L 11.7574 159.2426 L 10.8038 158 L 10.2044 156.5529 L 10 155 L 10 93 L 10.2044 91.4471 L 10.8038 90 L 11.7574 88.7574 L 13 87.8038 L 14.4471 87.2044 L 16 87 Z"/>
+    </g>
+  </g>
+  <g id="layer-engrave" data-layer="engrave" fill="none" stroke="#00FF00" stroke-width="0.1">
+    <g id="engrave-plinth_bottom" data-panel="plinth_bottom" data-part-id="plinth_bottom" data-subassembly="plinth">
+      <text x="62" y="47" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">plinth:plinth_bottom</text>
+    </g>
+    <g id="engrave-plinth_mid" data-panel="plinth_mid" data-part-id="plinth_mid" data-subassembly="plinth">
+      <text x="169" y="47" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">plinth:plinth_mid</text>
+    </g>
+    <g id="engrave-plinth_top" data-panel="plinth_top" data-part-id="plinth_top" data-subassembly="plinth">
+      <text x="62" y="124" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">plinth:plinth_top</text>
+    </g>
+  </g>
+</svg></div><div class="laser-part-chips"><span style="font-size:11.5px;color:var(--muted);">本板含件：</span><button type="button" class="laser-chip" data-laser-part="plinth_bottom" title="点击在 2D 切割图与 3D 视口中双向高亮">plinth_bottom</button><button type="button" class="laser-chip" data-laser-part="plinth_mid" title="点击在 2D 切割图与 3D 视口中双向高亮">plinth_mid</button><button type="button" class="laser-chip" data-laser-part="plinth_top" title="点击在 2D 切割图与 3D 视口中双向高亮">plinth_top</button></div></div><div class="laser-sheet-card"><div class="laser-sheet-head"><div><strong>Sheet 2｜A4 分色切割图 Sheet 2（纵向 X-Z 熊肋 · 300×200 mm）</strong><div class="laser-sheet-meta">3 mm 激光级椴木胶合板 · 幅面 300×200 mm · 7 件 · 利用率 21.26% · 路径 2539.1 mm · 外切 7 / 内切 0 / 雕刻 7</div></div><a class="dl-btn" href="../../design/exports/seated-bear-a4-sheet2.svg" download>下载 1:1 SVG</a></div><div class="laser-svg-stage"><!-- laser-enclosure nesting: 1 SVG user unit = 1 mm; blue = inner cut (first), red = outer cut, green = engrave -->
+<svg xmlns="http://www.w3.org/2000/svg" width="300mm" height="200mm" viewBox="0 0 300 200">
+  <title>laser-enclosure nesting</title>
+  <g id="layer-inner-cut" data-layer="inner_cut" fill="none" stroke="#0000FF" stroke-width="0.1">
+  </g>
+  <g id="layer-outer-cut" data-layer="outer_cut" fill="none" stroke="#FF0000" stroke-width="0.1">
+    <g id="outer-rib_xz_2" data-panel="rib_xz_2" data-part-id="rib_xz_2" data-subassembly="bear_xz">
+      <path d="M 55.0334 13 L 55.0334 10 L 61.0334 10 L 61.0334 13 L 61.5334 13 L 63.0334 13 L 64.5334 13 L 66.0334 13 L 67.5334 13 L 69.0334 13 L 69.7834 13 L 70.7209 13.6901 L 71.993 14.8859 L 73.2069 16.4439 L 73.9557 18 L 74.2603 19.5 L 74.2001 21 L 73.7696 22.5 L 73.0008 23.9309 L 71.9979 25.1744 L 70.7037 26.2903 L 69.1186 27.3173 L 67.5334 28.1013 L 66.0334 28.6442 L 64.5334 29.0432 L 63.0334 29.3173 L 61.5334 29.4777 L 60.0334 29.5394 L 58.5334 29.5892 L 57.0424 29.9327 L 55.8235 30.8676 L 55.2105 32.25 L 55.0452 33.75 L 55.002 35.25 L 54.963 36.75 L 54.8617 38.25 L 54.6217 39.75 L 54.1668 41.25 L 53.4506 42.7341 L 52.4404 44.2182 L 51.1427 45.7341 L 49.6591 47.25 L 48.1021 48.7292 L 46.5494 50.1376 L 45.1193 51.3999 L 43.8927 52.5392 L 42.8048 53.8451 L 42.1097 55.4226 L 42.3494 57 L 43.4912 58.4756 L 45.0034 59.9005 L 46.4795 61.3742 L 47.6824 62.9493 L 48.4887 64.5 L 48.9522 66 L 49.1563 67.5 L 49.1161 69 L 48.8283 70.5 L 48.2711 72 L 47.4679 73.4253 L 46.4956 74.6631 L 45.4141 75.6939 L 44.2614 76.5372 L 42.9212 77.2563 L 41.4554 78.1628 L 40.6298 79.4876 L 40.8342 81 L 41.3673 82.5 L 41.6394 84 L 41.5855 85.5 L 41.1952 86.997 L 40.3846 88.4939 L 39.1073 89.8837 L 37.6147 90.8986 L 36.1221 91.4376 L 34.5777 91.6133 L 33.0334 91.4609 L 31.5334 90.941 L 30.0353 89.9484 L 28.7248 88.5351 L 27.8771 87.0086 L 27.4831 85.5043 L 27.4274 84 L 27.7037 82.5 L 28.3442 81.0172 L 29.3755 79.5344 L 30.3072 78.0172 L 30.2721 76.6096 L 29.3148 75.4068 L 28.1648 74.1721 L 27.1873 72.75 L 26.4805 71.25 L 26.063 69.75 L 25.9004 68.25 L 25.9809 66.75 L 26.3109 65.25 L 26.9053 63.75 L 27.6941 62.2808 L 28.5131 60.8556 L 29.175 59.3689 L 29.2925 57.794 L 28.5017 56.3413 L 27.0717 55.1969 L 25.5334 54.3261 L 24.0334 53.5725 L 22.5334 52.8043 L 21.0493 51.9462 L 19.5653 50.9276 L 18.1631 49.8048 L 16.9484 48.6704 L 15.7537 47.3485 L 14.5591 45.8219 L 13.5775 44.3606 L 12.7834 42.9524 L 12.0539 41.4138 L 11.4144 39.7993 L 10.9214 38.263 L 10.5521 36.7761 L 10.2744 35.263 L 10.0902 33.75 L 10 32.25 L 10 30.75 L 10.0902 29.25 L 10.2714 27.75 L 10.4967 26.4375 L 10.7571 25.3125 L 11.1334 24.0313 L 11.5834 24.4813 L 11.5834 31.4917 L 14.4834 31.4917 L 14.4834 24.4813 L 14.9334 16.6796 L 15.0618 16.5 L 16.2102 15.1148 L 17.153 14.1047 L 17.7156 13.4898 L 18.0334 13 L 19.5334 13 L 21.0334 13 L 22.5334 13 L 23.1334 13 L 23.5834 13.45 L 23.5834 32.6367 L 26.4834 32.6367 L 26.4834 13.45 L 26.9334 13 L 27.0334 13 L 28.0334 13 L 28.0334 10 L 34.0334 10 L 34.0334 13 L 34.5334 13 L 35.1334 13 L 35.5834 13.45 L 35.5834 51.2285 L 38.4834 51.2285 L 38.4834 13.45 L 38.9334 13 L 39.0334 13 L 40.5334 13 L 42.0334 13 L 43.5334 13 L 45.0334 13 L 46.5334 13 L 47.1334 13 L 47.5834 13.45 L 47.5834 29.4464 L 50.4834 29.4464 L 50.4834 13.45 L 50.9334 13 L 51.0334 13 L 52.5334 13 L 54.0334 13 Z"/>
+    </g>
+    <g id="outer-rib_xz_6" data-panel="rib_xz_6" data-part-id="rib_xz_6" data-subassembly="bear_xz">
+      <path d="M 122.2934 13 L 122.2934 10 L 128.2934 10 L 128.2934 13 L 128.7934 13 L 130.2934 13 L 131.7934 13 L 133.2934 13 L 134.7934 13 L 136.2934 13 L 137.0434 13 L 137.9809 13.6901 L 139.253 14.8859 L 140.4669 16.4439 L 141.2157 18 L 141.5203 19.5 L 141.4601 21 L 141.0296 22.5 L 140.2608 23.9309 L 139.2579 25.1744 L 137.9637 26.2903 L 136.3786 27.3173 L 134.7934 28.1013 L 133.2934 28.6442 L 131.7934 29.0432 L 130.2934 29.3173 L 128.7934 29.4777 L 127.2934 29.5394 L 125.7934 29.5892 L 124.3024 29.9327 L 123.0835 30.8676 L 122.4705 32.25 L 122.3052 33.75 L 122.262 35.25 L 122.223 36.75 L 122.1217 38.25 L 121.8817 39.75 L 121.4268 41.25 L 120.7106 42.7341 L 119.7004 44.2182 L 118.4027 45.7341 L 116.9191 47.25 L 115.3621 48.7292 L 113.8094 50.1376 L 112.3793 51.3999 L 111.1527 52.5392 L 110.0648 53.8451 L 109.3697 55.4226 L 109.6094 57 L 110.7512 58.4756 L 112.2634 59.9005 L 113.7395 61.3742 L 114.9424 62.9493 L 115.7487 64.5 L 116.2122 66 L 116.4163 67.5 L 116.3761 69 L 116.0883 70.5 L 115.5311 72 L 114.7279 73.4253 L 113.7556 74.6631 L 112.6741 75.6939 L 111.5214 76.5372 L 110.1812 77.2563 L 108.7154 78.1628 L 107.8898 79.4876 L 108.0942 81 L 108.6273 82.5 L 108.8994 84 L 108.8455 85.5 L 108.4552 86.997 L 107.6446 88.4939 L 106.3673 89.8837 L 104.8747 90.8986 L 103.3821 91.4376 L 101.8377 91.6133 L 100.2934 91.4609 L 98.7934 90.941 L 97.2953 89.9484 L 95.9848 88.5351 L 95.1371 87.0086 L 94.7431 85.5043 L 94.6874 84 L 94.9637 82.5 L 95.6042 81.0172 L 96.6355 79.5344 L 97.5672 78.0172 L 97.5321 76.6096 L 96.5748 75.4068 L 95.4248 74.1721 L 94.4473 72.75 L 93.7405 71.25 L 93.323 69.75 L 93.1604 68.25 L 93.2409 66.75 L 93.5709 65.25 L 94.1653 63.75 L 94.9541 62.2808 L 95.7731 60.8556 L 96.435 59.3689 L 96.5525 57.794 L 95.7617 56.3413 L 94.3317 55.1969 L 92.7934 54.3261 L 91.2934 53.5725 L 89.7934 52.8043 L 88.3093 51.9462 L 86.8253 50.9276 L 85.4231 49.8048 L 84.2084 48.6704 L 83.0137 47.3485 L 81.8191 45.8219 L 80.8375 44.3606 L 80.0434 42.9524 L 79.3139 41.4138 L 78.6744 39.7993 L 78.1814 38.263 L 77.8121 36.7761 L 77.5344 35.263 L 77.3502 33.75 L 77.26 32.25 L 77.26 30.75 L 77.3502 29.25 L 77.5314 27.75 L 77.7567 26.4375 L 78.0171 25.3125 L 78.3934 24.0313 L 78.8434 24.4813 L 78.8434 31.5197 L 81.7434 31.5197 L 81.7434 24.4813 L 82.1934 16.6796 L 82.3218 16.5 L 83.4702 15.1148 L 84.413 14.1047 L 84.9756 13.4898 L 85.2934 13 L 86.7934 13 L 88.2934 13 L 89.7934 13 L 90.3934 13 L 90.8434 13.45 L 90.8434 32.6647 L 93.7434 32.6647 L 93.7434 13.45 L 94.1934 13 L 94.2934 13 L 95.2934 13 L 95.2934 10 L 101.2934 10 L 101.2934 13 L 101.7934 13 L 102.3934 13 L 102.8434 13.45 L 102.8434 51.2565 L 105.7434 51.2565 L 105.7434 13.45 L 106.1934 13 L 106.2934 13 L 107.7934 13 L 109.2934 13 L 110.7934 13 L 112.2934 13 L 113.7934 13 L 114.3934 13 L 114.8434 13.45 L 114.8434 29.4744 L 117.7434 29.4744 L 117.7434 13.45 L 118.1934 13 L 118.2934 13 L 119.7934 13 L 121.2934 13 Z"/>
+    </g>
+    <g id="outer-rib_xz_4" data-panel="rib_xz_4" data-part-id="rib_xz_4" data-subassembly="bear_xz">
+      <path d="M 186.5924 10.9831 L 187.0424 11.4331 L 187.0424 44.5629 L 189.9424 44.5629 L 189.9424 11.4331 L 190.3924 10 L 190.4924 10 L 191.9924 10 L 192.7424 10 L 193.5834 10.7096 L 194.5582 11.9798 L 195.498 13.5 L 196.304 15 L 197.0029 16.5 L 197.6036 18 L 198.113 19.5 L 198.5363 21 L 198.8776 22.5 L 199.1402 24 L 199.3261 25.5 L 199.4371 27 L 199.474 28.5 L 199.4371 30 L 199.3261 31.5 L 199.1402 33 L 198.8777 34.5 L 198.5363 36 L 198.113 37.5 L 197.6036 39 L 197.0029 40.5 L 196.304 42 L 195.498 43.5 L 194.5765 45 L 193.6201 46.4555 L 192.7629 47.9111 L 192.127 49.4555 L 191.8801 50.9666 L 192.3102 52.403 L 193.4924 53.6133 L 194.9924 54.2526 L 196.4924 54.4534 L 197.9924 54.5698 L 199.4924 54.7774 L 200.9924 55.1646 L 202.4924 55.7819 L 203.9351 56.6661 L 205.1903 57.8243 L 206.1209 59.2218 L 206.6124 60.7359 L 206.6198 62.25 L 206.1931 63.6812 L 205.4374 64.925 L 204.4301 65.9664 L 203.2513 66.8204 L 201.885 67.4987 L 200.3137 68.0428 L 198.7749 68.5078 L 197.3074 69.2294 L 195.9624 70.4106 L 194.9924 71.7694 L 194.2424 73.0921 L 193.4011 74.3885 L 192.3724 75.6921 L 191.2264 76.9092 L 189.8928 78.0591 L 188.3176 79.1853 L 186.7424 80.1149 L 185.2424 80.8214 L 183.7424 81.3864 L 182.2424 81.8246 L 180.7424 82.1458 L 179.2424 82.3566 L 177.7424 82.4611 L 176.2424 82.4611 L 174.7424 82.3566 L 173.2424 82.1458 L 171.7424 81.8246 L 170.2424 81.3864 L 168.7898 80.8451 L 167.4214 80.2141 L 166.1306 79.5 L 164.8586 78.6565 L 163.5531 77.6255 L 162.3319 76.4851 L 161.1824 75.1572 L 160.0649 73.5786 L 159.1677 72 L 158.5229 70.5 L 158.0478 69 L 157.7295 67.5 L 157.5603 66 L 157.5363 64.5 L 157.6568 63 L 157.9049 61.5 L 158.2068 60 L 158.4416 58.5 L 158.4826 57 L 158.1954 55.5 L 157.5592 54.1104 L 156.6511 52.9083 L 155.5733 51.8278 L 154.3853 50.7472 L 153.0463 49.4674 L 151.7616 48.1012 L 150.7525 46.89 L 149.8546 45.6637 L 148.9334 44.25 L 148.0699 42.75 L 147.3187 41.25 L 146.6698 39.75 L 146.1155 38.25 L 145.6497 36.75 L 145.2678 35.25 L 144.971 33.7852 L 144.7517 32.3203 L 144.5986 30.7852 L 144.52 29.25 L 144.52 27.75 L 144.5939 26.25 L 144.7119 24.9375 L 144.8655 23.8125 L 145.1071 22.5 L 145.4485 21 L 145.8718 19.5 L 146.3811 18 L 146.9817 16.5 L 147.6806 15 L 148.4526 13.5526 L 149.3434 12.1052 L 150.2122 10.8026 L 150.5924 10.2271 L 151.0424 10.6771 L 151.0424 28.4739 L 153.9424 28.4739 L 153.9424 10.6771 L 154.3924 10 L 155.2424 10 L 156.7424 10 L 157.4924 10 L 158.1307 10.6802 L 158.4572 11.9651 L 158.5106 13.5 L 158.5206 15 L 158.5905 16.5 L 158.7213 18 L 158.9148 19.5 L 159.1737 21 L 159.502 22.5 L 159.9052 24 L 160.3909 25.5 L 160.9698 27 L 161.6571 28.5 L 162.4759 30 L 162.5924 30.181 L 163.0424 35.0652 L 163.0424 55.6879 L 165.9424 55.6879 L 165.9424 35.0652 L 166.3924 34.6152 L 166.5744 34.7716 L 167.9924 35.7003 L 169.4924 36.3941 L 170.9924 36.8001 L 172.4924 36.9338 L 173.9924 36.8001 L 174.5924 36.6377 L 175.0424 37.0877 L 175.0424 59.5049 L 177.9424 59.5049 L 177.9424 37.0877 L 178.3924 34.7834 L 178.4104 34.7716 L 179.6409 33.7145 L 180.6815 32.6021 L 181.6114 31.3948 L 182.5089 30 L 183.3277 28.5 L 184.015 27 L 184.5939 25.5 L 185.0796 24 L 185.4828 22.5 L 185.8111 21 L 186.07 19.5 L 186.2635 18 L 186.3943 16.5 L 186.4642 15 L 186.4742 13.5 L 186.4971 12 Z"/>
+    </g>
+    <g id="outer-rib_xz_3" data-panel="rib_xz_3" data-part-id="rib_xz_3" data-subassembly="bear_xz">
+      <path d="M 250.5447 10 L 250.9947 10.45 L 250.9947 42.7396 L 253.8947 42.7396 L 253.8947 10.45 L 254.3447 10 L 254.4447 10 L 255.1947 10 L 256.0593 10.7018 L 257.1038 11.9759 L 258.1067 13.4405 L 258.9372 14.7886 L 259.6947 16.2086 L 260.4005 17.8134 L 260.9688 19.4529 L 261.3763 21 L 261.6838 22.491 L 261.9329 23.982 L 262.1232 25.491 L 262.2405 27 L 262.2789 28.5 L 262.2405 30 L 262.1247 31.5 L 261.9305 33 L 261.656 34.5 L 261.2988 36 L 260.8551 37.5 L 260.3205 39 L 259.6886 40.5 L 258.9674 41.9728 L 258.2035 43.3377 L 257.4227 44.5695 L 256.5309 45.8296 L 255.5165 47.25 L 254.6156 48.75 L 254.0577 50.25 L 253.9434 51.75 L 254.2878 53.25 L 255.0083 54.7403 L 256.0378 56.2306 L 257.347 57.7403 L 258.8034 59.25 L 259.9955 60.75 L 260.4016 62.25 L 260.0509 63.75 L 259.4659 65.1996 L 258.9441 66.6493 L 258.4718 68.1996 L 257.9843 69.7272 L 257.3996 71.1608 L 256.6947 72.5063 L 255.8748 73.7517 L 254.8674 74.9881 L 253.6954 76.1808 L 252.3358 77.2943 L 250.7653 78.3394 L 249.1947 79.1861 L 247.6947 79.8146 L 246.1947 80.2985 L 244.6947 80.6513 L 243.1947 80.8918 L 241.6947 81.0482 L 240.1947 81.121 L 238.6947 81.0642 L 237.1947 80.8323 L 235.6947 80.4218 L 234.1947 79.867 L 232.6947 79.1965 L 231.1947 78.3922 L 229.7686 77.4656 L 228.53 76.492 L 227.4316 75.4411 L 226.3591 74.1893 L 225.3573 72.75 L 224.5362 71.25 L 223.92 69.75 L 223.4858 68.25 L 223.2198 66.75 L 223.1144 65.25 L 223.167 63.75 L 223.3746 62.2605 L 223.7058 60.7711 L 224.064 59.2605 L 224.3065 57.75 L 224.2846 56.25 L 223.8417 54.75 L 222.8589 53.253 L 221.459 51.8388 L 220.0048 50.6062 L 218.7525 49.5322 L 217.6422 48.4612 L 216.532 47.2523 L 215.4041 45.856 L 214.3075 44.303 L 213.3501 42.75 L 212.5559 41.25 L 211.8724 39.75 L 211.2899 38.25 L 210.8014 36.75 L 210.4015 35.25 L 210.086 33.75 L 209.852 32.25 L 209.6971 30.75 L 209.62 29.25 L 209.62 27.75 L 209.6971 26.25 L 209.852 24.75 L 210.0441 23.4375 L 210.265 22.3125 L 210.5906 21 L 211.0342 19.5 L 211.569 18 L 212.2012 16.5 L 212.9388 15 L 213.7812 13.516 L 214.5447 12.3514 L 214.9947 12.8014 L 214.9947 28.5119 L 217.8947 28.5119 L 217.8947 12.8014 L 218.3447 10 L 219.1947 10 L 220.6947 10 L 222.1947 10 L 223.6947 10 L 224.4447 10 L 224.9243 10.75 L 225.1623 12 L 225.1906 13.5 L 225.2031 15 L 225.2909 16.5 L 225.4555 18 L 225.6993 19.5 L 226.0287 21 L 226.4534 22.5 L 226.5447 22.7573 L 226.9947 29.9353 L 226.9947 52.026 L 229.8947 52.026 L 229.8947 29.9353 L 230.3447 29.4853 L 230.4893 29.6536 L 231.7908 30.7594 L 233.3678 31.7053 L 234.9447 32.2748 L 236.4447 32.4419 L 237.9447 32.2748 L 238.5447 32.0704 L 238.9947 32.5204 L 238.9947 57.195 L 241.8947 57.195 L 241.8947 32.5204 L 242.3447 29.6897 L 243.1279 28.8557 L 244.0246 27.6466 L 244.8577 26.25 L 245.5873 24.7643 L 246.1753 23.2785 L 246.656 21.7643 L 247.0365 20.25 L 247.3223 18.75 L 247.5259 17.25 L 247.6519 15.75 L 247.702 14.25 L 247.6821 12.75 L 247.7021 11.4375 L 247.9553 10.5625 L 248.4447 10 L 249.9447 10 Z"/>
+    </g>
+    <g id="outer-rib_xz_5" data-panel="rib_xz_5" data-part-id="rib_xz_5" data-subassembly="bear_xz">
+      <path d="M 50.9247 94.61 L 51.3747 95.06 L 51.3747 127.3636 L 54.2747 127.3636 L 54.2747 95.06 L 54.7247 94.61 L 54.8247 94.61 L 55.5747 94.61 L 56.4393 95.3118 L 57.4838 96.5859 L 58.4867 98.0505 L 59.3172 99.3986 L 60.0747 100.8186 L 60.7805 102.4234 L 61.3488 104.0629 L 61.7563 105.61 L 62.0638 107.101 L 62.3129 108.592 L 62.5032 110.101 L 62.6205 111.61 L 62.6589 113.11 L 62.6205 114.61 L 62.5047 116.11 L 62.3105 117.61 L 62.036 119.11 L 61.6788 120.61 L 61.2351 122.11 L 60.7005 123.61 L 60.0686 125.11 L 59.3474 126.5828 L 58.5835 127.9477 L 57.8027 129.1795 L 56.9109 130.4396 L 55.8965 131.86 L 54.9956 133.36 L 54.4377 134.86 L 54.3234 136.36 L 54.6678 137.86 L 55.3883 139.3503 L 56.4178 140.8406 L 57.727 142.3503 L 59.1834 143.86 L 60.3755 145.36 L 60.7816 146.86 L 60.4309 148.36 L 59.8459 149.8096 L 59.3241 151.2593 L 58.8518 152.8096 L 58.3643 154.3372 L 57.7796 155.7708 L 57.0747 157.1163 L 56.2548 158.3617 L 55.2474 159.5981 L 54.0754 160.7908 L 52.7158 161.9043 L 51.1453 162.9494 L 49.5747 163.7961 L 48.0747 164.4246 L 46.5747 164.9085 L 45.0747 165.2613 L 43.5747 165.5018 L 42.0747 165.6582 L 40.5747 165.731 L 39.0747 165.6742 L 37.5747 165.4423 L 36.0747 165.0318 L 34.5747 164.477 L 33.0747 163.8065 L 31.5747 163.0022 L 30.1486 162.0756 L 28.91 161.102 L 27.8116 160.0511 L 26.7391 158.7993 L 25.7373 157.36 L 24.9162 155.86 L 24.3 154.36 L 23.8658 152.86 L 23.5998 151.36 L 23.4944 149.86 L 23.547 148.36 L 23.7546 146.8705 L 24.0858 145.3811 L 24.444 143.8705 L 24.6865 142.36 L 24.6646 140.86 L 24.2217 139.36 L 23.2389 137.863 L 21.839 136.4488 L 20.3848 135.2162 L 19.1325 134.1422 L 18.0222 133.0712 L 16.912 131.8623 L 15.7841 130.466 L 14.6875 128.913 L 13.7301 127.36 L 12.9359 125.86 L 12.2524 124.36 L 11.6699 122.86 L 11.1814 121.36 L 10.7815 119.86 L 10.466 118.36 L 10.232 116.86 L 10.0771 115.36 L 10 113.86 L 10 112.36 L 10.0771 110.86 L 10.232 109.36 L 10.4241 108.0475 L 10.645 106.9225 L 10.9706 105.61 L 11.4142 104.11 L 11.949 102.61 L 12.5812 101.11 L 13.3188 99.61 L 14.1612 98.126 L 14.9247 96.9614 L 15.3747 97.4114 L 15.3747 113.1359 L 18.2747 113.1359 L 18.2747 97.4114 L 18.7247 94.61 L 19.5747 94.61 L 21.0747 94.61 L 22.5747 94.61 L 24.0747 94.61 L 24.8247 94.61 L 25.3043 95.36 L 25.5423 96.61 L 25.5706 98.11 L 25.5831 99.61 L 25.6709 101.11 L 25.8355 102.61 L 26.0793 104.11 L 26.4087 105.61 L 26.8334 107.11 L 26.9247 107.3673 L 27.3747 114.5453 L 27.3747 136.6491 L 30.2747 136.6491 L 30.2747 114.5453 L 30.7247 114.0953 L 30.8693 114.2636 L 32.1708 115.3694 L 33.7478 116.3153 L 35.3247 116.8848 L 36.8247 117.0519 L 38.3247 116.8848 L 38.9247 116.6804 L 39.3747 117.1304 L 39.3747 141.817 L 42.2747 141.817 L 42.2747 117.1304 L 42.7247 114.2997 L 43.5079 113.4657 L 44.4046 112.2566 L 45.2377 110.86 L 45.9673 109.3743 L 46.5553 107.8885 L 47.036 106.3743 L 47.4165 104.86 L 47.7023 103.36 L 47.9059 101.86 L 48.0319 100.36 L 48.082 98.86 L 48.0621 97.36 L 48.0821 96.0475 L 48.3353 95.1725 L 48.8247 94.61 L 50.3247 94.61 Z"/>
+    </g>
+    <g id="outer-rib_xz_1" data-panel="rib_xz_1" data-part-id="rib_xz_1" data-subassembly="bear_xz">
+      <path d="M 82.3853 94.8721 L 82.8353 96.7082 L 82.8353 109.7939 L 85.7353 109.7939 L 85.7353 96.7082 L 86.1853 96.2582 L 86.9547 96.6737 L 88.1866 97.5246 L 89.3243 98.5259 L 90.462 99.7659 L 91.4674 101.1108 L 92.2853 102.5483 L 92.9622 104.1511 L 93.4515 105.7209 L 93.8997 107.1968 L 94.7228 108.5944 L 96.0353 109.6839 L 97.5353 110.3989 L 99.0353 110.9641 L 100.5353 111.6195 L 102.0353 112.5518 L 103.4444 113.8756 L 104.5069 115.4465 L 105.0461 117.0012 L 105.1143 118.5012 L 104.7686 120.0012 L 103.9666 121.4944 L 102.7392 122.8742 L 101.2853 123.9628 L 99.812 124.716 L 98.3386 125.2167 L 96.812 125.5325 L 95.2853 125.6755 L 93.7853 125.6485 L 92.2853 125.464 L 90.7853 125.1515 L 89.2853 124.7722 L 87.7853 124.3904 L 86.2853 124.0799 L 84.7853 123.9411 L 83.2853 124.0322 L 81.7853 124.2464 L 80.2853 124.3853 L 78.7853 124.3568 L 77.2853 124.1574 L 75.7853 123.7804 L 74.2853 123.2095 L 72.8022 122.4326 L 71.319 121.3909 L 69.8519 120.0396 L 68.5724 118.5204 L 67.5924 117.0012 L 66.8615 115.5012 L 66.3224 114.0012 L 65.9501 112.5012 L 65.7318 111.0012 L 65.66 109.5012 L 65.7318 108.0012 L 65.8984 106.6887 L 66.1473 105.5637 L 66.5712 104.2512 L 67.2042 102.7512 L 68.0381 101.2572 L 69.1304 99.7632 L 70.3853 98.443 L 70.8353 98.893 L 70.8353 109.4982 L 73.7353 109.4982 L 73.7353 98.893 L 74.1853 95.8649 L 75.0353 95.482 L 76.5353 95.0112 L 78.0353 94.7238 L 79.5353 94.61 L 81.0353 94.6669 Z"/>
+    </g>
+    <g id="outer-rib_xz_7" data-panel="rib_xz_7" data-part-id="rib_xz_7" data-subassembly="bear_xz">
+      <path d="M 124.8353 94.8721 L 125.2853 96.7082 L 125.2853 109.8211 L 128.1853 109.8211 L 128.1853 96.7082 L 128.6353 96.2582 L 129.4047 96.6737 L 130.6366 97.5246 L 131.7743 98.5259 L 132.912 99.7659 L 133.9174 101.1108 L 134.7353 102.5483 L 135.4122 104.1511 L 135.9015 105.7209 L 136.3497 107.1968 L 137.1728 108.5944 L 138.4853 109.6839 L 139.9853 110.3989 L 141.4853 110.9641 L 142.9853 111.6195 L 144.4853 112.5518 L 145.8944 113.8756 L 146.9569 115.4465 L 147.4961 117.0012 L 147.5643 118.5012 L 147.2186 120.0012 L 146.4166 121.4944 L 145.1892 122.8742 L 143.7353 123.9628 L 142.262 124.716 L 140.7886 125.2167 L 139.262 125.5325 L 137.7353 125.6755 L 136.2353 125.6485 L 134.7353 125.464 L 133.2353 125.1515 L 131.7353 124.7722 L 130.2353 124.3904 L 128.7353 124.0799 L 127.2353 123.9411 L 125.7353 124.0322 L 124.2353 124.2464 L 122.7353 124.3853 L 121.2353 124.3568 L 119.7353 124.1574 L 118.2353 123.7804 L 116.7353 123.2095 L 115.2522 122.4326 L 113.769 121.3909 L 112.3019 120.0396 L 111.0224 118.5204 L 110.0424 117.0012 L 109.3115 115.5012 L 108.7724 114.0012 L 108.4001 112.5012 L 108.1818 111.0012 L 108.11 109.5012 L 108.1818 108.0012 L 108.3484 106.6887 L 108.5973 105.5637 L 109.0212 104.2512 L 109.6542 102.7512 L 110.4881 101.2572 L 111.5804 99.7632 L 112.8353 98.443 L 113.2853 98.893 L 113.2853 109.5402 L 116.1853 109.5402 L 116.1853 98.893 L 116.6353 95.8649 L 117.4853 95.482 L 118.9853 95.0112 L 120.4853 94.7238 L 121.9853 94.61 L 123.4853 94.6669 Z"/>
+    </g>
+  </g>
+  <g id="layer-engrave" data-layer="engrave" fill="none" stroke="#00FF00" stroke-width="0.1">
+    <g id="engrave-rib_xz_2" data-panel="rib_xz_2" data-part-id="rib_xz_2" data-subassembly="bear_xz">
+      <path fill="none" d="M 51.033 70.5 L 50.765 71.5 L 50.033 72.232 L 49.033 72.5 L 48.033 72.232 L 47.301 71.5 L 47.033 70.5 L 47.301 69.5 L 48.033 68.768 L 49.033 68.5 L 50.033 68.768 L 50.765 69.5 Z"/>
+    </g>
+    <g id="engrave-rib_xz_6" data-panel="rib_xz_6" data-part-id="rib_xz_6" data-subassembly="bear_xz">
+      <path fill="none" d="M 118.293 70.5 L 118.025 71.5 L 117.293 72.232 L 116.293 72.5 L 115.293 72.232 L 114.561 71.5 L 114.293 70.5 L 114.561 69.5 L 115.293 68.768 L 116.293 68.5 L 117.293 68.768 L 118.025 69.5 Z"/>
+    </g>
+    <g id="engrave-rib_xz_4" data-panel="rib_xz_4" data-part-id="rib_xz_4" data-subassembly="bear_xz">
+      <text x="175.5699" y="46.2306" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">bear_xz:rib_xz_4</text>
+    </g>
+    <g id="engrave-rib_xz_3" data-panel="rib_xz_3" data-part-id="rib_xz_3" data-subassembly="bear_xz">
+      <text x="235.9495" y="45.5605" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">bear_xz:rib_xz_3</text>
+    </g>
+    <g id="engrave-rib_xz_5" data-panel="rib_xz_5" data-part-id="rib_xz_5" data-subassembly="bear_xz">
+      <text x="36.3295" y="130.1705" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">bear_xz:rib_xz_5</text>
+    </g>
+    <g id="engrave-rib_xz_1" data-panel="rib_xz_1" data-part-id="rib_xz_1" data-subassembly="bear_xz">
+      <text x="85.3871" y="110.1428" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">bear_xz:rib_xz_1</text>
+    </g>
+    <g id="engrave-rib_xz_7" data-panel="rib_xz_7" data-part-id="rib_xz_7" data-subassembly="bear_xz">
+      <text x="127.8372" y="110.1428" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">bear_xz:rib_xz_7</text>
+    </g>
+  </g>
+</svg></div><div class="laser-part-chips"><span style="font-size:11.5px;color:var(--muted);">本板含件：</span><button type="button" class="laser-chip" data-laser-part="rib_xz_1" title="点击在 2D 切割图与 3D 视口中双向高亮">rib_xz_1</button><button type="button" class="laser-chip" data-laser-part="rib_xz_2" title="点击在 2D 切割图与 3D 视口中双向高亮">rib_xz_2</button><button type="button" class="laser-chip" data-laser-part="rib_xz_3" title="点击在 2D 切割图与 3D 视口中双向高亮">rib_xz_3</button><button type="button" class="laser-chip" data-laser-part="rib_xz_4" title="点击在 2D 切割图与 3D 视口中双向高亮">rib_xz_4</button><button type="button" class="laser-chip" data-laser-part="rib_xz_5" title="点击在 2D 切割图与 3D 视口中双向高亮">rib_xz_5</button><button type="button" class="laser-chip" data-laser-part="rib_xz_6" title="点击在 2D 切割图与 3D 视口中双向高亮">rib_xz_6</button><button type="button" class="laser-chip" data-laser-part="rib_xz_7" title="点击在 2D 切割图与 3D 视口中双向高亮">rib_xz_7</button></div></div><div class="laser-sheet-card"><div class="laser-sheet-head"><div><strong>Sheet 3｜A4 分色切割图 Sheet 3（横向 Y-Z 熊肋 · 300×200 mm）</strong><div class="laser-sheet-meta">3 mm 激光级椴木胶合板 · 幅面 300×200 mm · 4 件 · 利用率 12.27% · 路径 1911.0 mm · 外切 4 / 内切 0 / 雕刻 4</div></div><a class="dl-btn" href="../../design/exports/seated-bear-a4-sheet3.svg" download>下载 1:1 SVG</a></div><div class="laser-svg-stage"><!-- laser-enclosure nesting: 1 SVG user unit = 1 mm; blue = inner cut (first), red = outer cut, green = engrave -->
+<svg xmlns="http://www.w3.org/2000/svg" width="300mm" height="200mm" viewBox="0 0 300 200">
+  <title>laser-enclosure nesting</title>
+  <g id="layer-inner-cut" data-layer="inner_cut" fill="none" stroke="#0000FF" stroke-width="0.1">
+  </g>
+  <g id="layer-outer-cut" data-layer="outer_cut" fill="none" stroke="#FF0000" stroke-width="0.1">
+    <g id="outer-rib_yz_3" data-panel="rib_yz_3" data-part-id="rib_yz_3" data-subassembly="bear_yz">
+      <path d="M 63.5035 38.9439 L 63.0535 38.4939 L 63.0535 28.8199 L 60.1535 28.8199 L 60.1535 38.4939 L 59.7035 45.6162 L 59.6838 45.6441 L 58.4938 47.1669 L 57.1978 48.7084 L 56.0248 50.25 L 55.2261 51.75 L 54.8632 53.25 L 54.9164 54.75 L 55.2887 56.25 L 55.85 57.75 L 56.4514 59.25 L 56.9574 60.75 L 57.31 62.25 L 57.5087 63.75 L 57.558 65.25 L 57.4592 66.75 L 57.2099 68.25 L 56.8233 69.704 L 56.289 71.1232 L 55.6067 72.6344 L 55.1324 74.2152 L 55.3558 75.75 L 56.0819 77.25 L 56.7152 78.7337 L 57.0479 80.2173 L 57.1306 81.7337 L 56.972 83.25 L 56.539 84.75 L 55.8053 86.1734 L 55.5035 86.5109 L 55.0535 86.0609 L 55.0535 48.2565 L 52.1535 48.2565 L 52.1535 86.0609 L 51.7035 88.3586 L 50.3666 87.9588 L 49.0672 86.9991 L 48.1166 85.69 L 47.5035 84.2199 L 47.0535 81.1957 L 47.0535 57.207 L 44.1535 57.207 L 44.1535 81.1957 L 43.7035 81.6457 L 42.8535 81.8528 L 41.3535 82.1577 L 39.8535 82.358 L 39.5035 82.3812 L 39.0535 81.9312 L 39.0535 59.5049 L 36.1535 59.5049 L 36.1535 81.9312 L 35.7035 82.3812 L 35.3535 82.358 L 33.8535 82.1577 L 32.3535 81.8528 L 31.5035 81.6457 L 31.0535 81.1957 L 31.0535 57.195 L 28.1535 57.195 L 28.1535 81.1957 L 27.7035 84.2508 L 27.205 85.485 L 26.2152 86.8791 L 24.8535 87.9437 L 23.5035 88.3575 L 23.0535 86.0609 L 23.0535 48.2285 L 20.1535 48.2285 L 20.1535 86.0609 L 19.7035 86.5109 L 19.4017 86.1734 L 18.668 84.75 L 18.235 83.25 L 18.0736 81.75 L 18.1536 80.25 L 18.4891 78.75 L 19.1251 77.25 L 19.8512 75.75 L 20.0936 74.25 L 19.6573 72.75 L 18.9751 71.25 L 18.4028 69.75 L 17.9971 68.25 L 17.7478 66.75 L 17.649 65.25 L 17.6983 63.75 L 17.897 62.25 L 18.2496 60.75 L 18.7556 59.25 L 19.357 57.75 L 19.9137 56.2689 L 20.2815 54.7879 L 20.3393 53.2689 L 19.9809 51.75 L 19.1886 50.2577 L 18.0564 48.7655 L 16.8598 47.3536 L 15.8713 46.1291 L 15.5035 45.6221 L 15.0535 38.5436 L 15.0535 28.7927 L 12.1535 28.7927 L 12.1535 38.5436 L 11.7035 38.9936 L 11.2347 37.5 L 10.8718 36 L 10.5803 34.5 L 10.3385 33 L 10.1526 31.5 L 10.038 30 L 10 28.5 L 10.038 27 L 10.1526 25.5 L 10.3446 24 L 10.5691 22.6875 L 10.8179 21.5625 L 11.1762 20.25 L 11.6577 18.75 L 12.2253 17.2619 L 12.8792 15.7958 L 13.6035 14.3825 L 14.3535 13.0889 L 15.1738 11.8417 L 15.994 10.7263 L 16.6035 10 L 18.1035 10 L 19.6035 10 L 21.1035 10 L 22.6035 10 L 24.1035 10 L 24.4616 10.75 L 24.6552 12 L 24.6848 13.5 L 24.6949 15 L 24.7652 16.5 L 24.897 18 L 25.0923 19.5 L 25.3539 21 L 25.6863 22.5 L 26.0959 24 L 26.5781 25.4683 L 27.1569 26.9334 L 27.8535 28.4195 L 28.6035 29.7808 L 29.4155 31.0076 L 30.4151 32.25 L 31.6043 33.4501 L 32.8761 34.4438 L 34.3324 35.223 L 35.9986 35.7688 L 37.6035 35.9665 L 39.1035 35.8161 L 40.6035 35.3586 L 42.0381 34.6291 L 43.2851 33.7411 L 44.3789 32.7129 L 45.447 31.4502 L 46.454 30 L 47.3115 28.5 L 48.0222 27 L 48.6158 25.5 L 49.1111 24 L 49.5207 22.5 L 49.8531 21 L 50.1147 19.5 L 50.31 18 L 50.4418 16.5 L 50.5121 15 L 50.5222 13.5 L 50.5518 12 L 50.7454 10.75 L 51.1035 10 L 52.6035 10 L 54.1035 10 L 55.6035 10 L 57.1035 10 L 58.6035 10 L 59.213 10.7263 L 60.0332 11.8417 L 60.8415 13.0669 L 61.5739 14.3265 L 62.3046 15.75 L 62.9761 17.25 L 63.5493 18.75 L 64.0308 20.25 L 64.4254 21.75 L 64.7369 23.25 L 64.9682 24.75 L 65.1213 26.25 L 65.1975 27.75 L 65.1975 29.25 L 65.1213 30.75 L 64.9695 32.25 L 64.7533 33.75 L 64.4878 35.25 L 64.1649 36.75 L 63.7529 38.25 Z"/>
+    </g>
+    <g id="outer-rib_yz_4" data-panel="rib_yz_4" data-part-id="rib_yz_4" data-subassembly="bear_yz">
+      <path d="M 88.5906 13 L 88.5906 10 L 94.5906 10 L 94.5906 13 L 95.5906 13 L 97.0906 13 L 98.5906 13 L 100.0906 13 L 101.5906 13 L 103.0906 13 L 104.5906 13 L 106.0906 13 L 107.5906 13 L 109.0906 13 L 110.5906 13 L 112.0906 13 L 113.5906 13 L 115.0906 13 L 115.9503 13.5625 L 117.1741 14.4375 L 118.4326 15.75 L 119.2789 17.25 L 119.6953 18.75 L 119.8038 20.25 L 119.6649 21.75 L 119.3354 23.25 L 118.8892 24.75 L 118.4471 26.205 L 118.141 27.66 L 118.166 29.205 L 118.6987 30.6676 L 119.5779 31.8976 L 120.5561 33.1051 L 121.5094 34.5 L 122.2551 36 L 122.7167 37.5 L 122.9488 39 L 122.9812 40.5 L 122.8175 42 L 122.4381 43.5 L 121.8377 44.9324 L 121.0436 46.1772 L 120.0668 47.1824 L 118.8378 47.9175 L 117.3675 48.2703 L 115.8406 48.1548 L 114.3406 47.7739 L 113.4906 47.6969 L 113.0406 47.2469 L 113.0406 29.4744 L 110.1406 29.4744 L 110.1406 47.2469 L 109.6906 74.7347 L 109.0171 75.75 L 107.6965 77.2472 L 106.2383 78.5569 L 105.4906 79.0898 L 105.0406 78.6398 L 105.0406 45.7536 L 102.1406 45.7536 L 102.1406 78.6398 L 101.6906 81.0316 L 100.8406 81.3281 L 99.3406 81.7127 L 97.8406 81.9627 L 97.4906 81.9914 L 97.0406 81.5414 L 97.0406 47.5629 L 94.1406 47.5629 L 94.1406 81.5414 L 93.6906 81.9917 L 93.345 81.9635 L 91.8495 81.7144 L 90.345 81.3289 L 89.4906 81.0314 L 89.0406 78.6463 L 89.0406 45.7396 L 86.1406 45.7396 L 86.1406 78.6463 L 85.6906 79.0963 L 84.995 78.6085 L 83.5906 77.3525 L 82.2195 75.8059 L 81.4906 74.726 L 81.0406 47.2064 L 81.0406 29.4464 L 78.1406 29.4464 L 78.1406 47.2064 L 77.6906 47.6564 L 77.5906 47.6422 L 76.0906 47.9689 L 74.5906 48.2736 L 73.0906 48.1635 L 71.6451 47.5233 L 70.387 46.4281 L 69.4172 45.0346 L 68.7527 43.5173 L 68.3637 42 L 68.2 40.5 L 68.2324 39 L 68.4013 37.6875 L 68.6978 36.5625 L 69.2599 35.25 L 70.1635 33.75 L 71.2615 32.3227 L 72.2708 30.9977 L 72.912 29.5274 L 73.0305 27.8524 L 72.7563 26.2907 L 72.3185 24.8314 L 71.859 23.2907 L 71.5163 21.75 L 71.3774 20.25 L 71.4859 18.75 L 71.9023 17.25 L 72.7042 15.783 L 73.9016 14.5087 L 74.9823 13.7309 L 75.5614 13.3802 L 76.0906 13 L 77.5906 13 L 79.0906 13 L 80.5906 13 L 82.0906 13 L 83.5906 13 L 85.0906 13 L 86.5906 13 L 88.0906 13 Z"/>
+    </g>
+    <g id="outer-rib_yz_2" data-panel="rib_yz_2" data-part-id="rib_yz_2" data-subassembly="bear_yz">
+      <path d="M 178.7892 36.052 L 178.3392 35.602 L 178.3392 28.539 L 175.4392 28.539 L 175.4392 35.602 L 174.9892 44.3955 L 174.5209 45.0848 L 173.4855 46.4369 L 172.4169 47.6864 L 171.3416 48.7949 L 170.7892 49.3122 L 170.3392 48.8622 L 170.3392 29.6647 L 167.4392 29.6647 L 167.4392 48.8622 L 166.9892 70.1396 L 166.459 71.1808 L 165.4732 72.583 L 164.1392 74.0288 L 162.7892 75.1732 L 162.3392 74.7232 L 162.3392 52.0391 L 159.4392 52.0391 L 159.4392 74.7232 L 158.9892 77.2629 L 158.1646 77.5752 L 156.6901 77.9761 L 155.1646 78.246 L 154.7892 78.2794 L 154.3392 77.8294 L 154.3392 55.6879 L 151.4392 55.6879 L 151.4392 77.8294 L 150.9892 78.2823 L 150.6392 78.2521 L 149.1392 77.9883 L 147.6392 77.5813 L 146.7892 77.2614 L 146.3392 74.7292 L 146.3392 52.026 L 143.4392 52.026 L 143.4392 74.7292 L 142.9892 75.1792 L 141.7544 74.1552 L 140.4652 72.7845 L 139.4431 71.3773 L 138.7892 70.1353 L 138.3392 48.8622 L 138.3392 29.6367 L 135.4392 29.6367 L 135.4392 48.8622 L 134.9892 49.3122 L 134.4368 48.7949 L 133.3615 47.6864 L 132.2929 46.4369 L 131.2575 45.0848 L 130.7892 44.3955 L 130.3392 35.602 L 130.3392 28.497 L 127.4392 28.497 L 127.4392 35.602 L 126.9892 36.052 L 126.7724 35.25 L 126.4526 33.75 L 126.2153 32.25 L 126.0582 30.75 L 125.98 29.25 L 125.98 27.75 L 126.0582 26.25 L 126.2153 24.75 L 126.4526 23.25 L 126.7724 21.75 L 127.1779 20.25 L 127.6484 18.8098 L 128.2043 17.3896 L 128.8892 15.89 L 129.6392 14.4532 L 130.396 13.1832 L 131.2575 11.9152 L 132.1054 10.75 L 132.6392 10 L 134.1392 10 L 135.6392 10 L 137.1392 10 L 138.6392 10 L 140.1392 10 L 140.8892 10 L 141.5105 10.7325 L 141.8009 11.9913 L 141.8333 13.5 L 141.8451 15 L 141.9277 16.5 L 142.0824 18 L 142.3126 19.5 L 142.6238 21 L 143.0238 22.5 L 143.5242 24 L 144.1423 25.5 L 144.9072 27 L 145.8381 28.4662 L 146.9923 29.8685 L 148.3892 31.1305 L 149.8892 32.0699 L 151.3892 32.6095 L 152.8892 32.7857 L 154.3418 32.6299 L 155.7038 32.1745 L 156.9732 31.4672 L 158.1794 30.4969 L 159.3382 29.252 L 160.3325 27.9051 L 161.1392 26.5186 L 161.8657 24.9611 L 162.4922 23.3128 L 162.9664 21.75 L 163.3209 20.25 L 163.5907 18.75 L 163.7824 17.25 L 163.9009 15.75 L 163.948 14.25 L 163.9324 12.75 L 163.9602 11.4288 L 164.2618 10.545 L 164.8892 10 L 166.3892 10 L 167.8892 10 L 169.3892 10 L 170.8892 10 L 172.3892 10 L 173.1392 10 L 173.673 10.75 L 174.5209 11.9152 L 175.3824 13.1832 L 176.1295 14.4331 L 176.8451 15.7902 L 177.5151 17.25 L 178.1053 18.75 L 178.6005 20.25 L 179.006 21.75 L 179.3258 23.25 L 179.5631 24.75 L 179.7202 26.25 L 179.7984 27.75 L 179.7984 29.25 L 179.7202 30.75 L 179.5631 32.25 L 179.3258 33.75 L 179.006 35.25 Z"/>
+    </g>
+    <g id="outer-rib_yz_1" data-panel="rib_yz_1" data-part-id="rib_yz_1" data-subassembly="bear_yz">
+      <path d="M 195.5019 13 L 195.5019 10 L 201.5019 10 L 201.5019 13 L 202.5019 13 L 204.0019 13 L 205.5019 13 L 207.0019 13 L 208.5019 13 L 210.0019 13 L 211.5019 13 L 212.0823 13.5625 L 213.1419 14.3163 L 214.5059 15.32 L 215.9168 16.5663 L 217.2068 17.9186 L 218.3183 19.3372 L 219.3404 20.9186 L 220.1909 22.5 L 220.8342 24 L 221.3441 25.5 L 221.7313 27 L 222.0031 28.5 L 222.164 30 L 222.2171 31.5 L 222.164 33 L 222.0031 34.5 L 221.7313 36 L 221.3441 37.5 L 220.8342 39 L 220.4019 40.008 L 219.9519 39.558 L 219.9519 31.5197 L 217.0519 31.5197 L 217.0519 39.558 L 216.6019 45.7002 L 216.0019 46.3416 L 214.5268 47.6599 L 213.1419 48.6837 L 212.4019 49.1338 L 211.9519 48.6838 L 211.9519 31.5259 L 209.0519 31.5259 L 209.0519 48.6838 L 208.6019 50.9021 L 208.5943 50.9051 L 207.0019 51.377 L 205.5019 51.6793 L 204.4019 51.8106 L 203.9519 51.3606 L 203.9519 31.4739 L 201.0519 31.4739 L 201.0519 51.3606 L 200.6019 51.8106 L 199.5019 51.6793 L 198.017 51.3817 L 196.5321 50.9555 L 196.4019 50.9062 L 195.9519 48.6821 L 195.9519 31.5119 L 193.0519 31.5119 L 193.0519 48.6821 L 192.6019 49.1321 L 192.0877 48.8325 L 190.8609 47.9816 L 189.6731 46.9928 L 188.4019 45.7394 L 187.9519 39.5701 L 187.9519 31.4917 L 185.0519 31.4917 L 185.0519 39.5701 L 184.6019 40.0201 L 184.5305 39.8712 L 183.9143 38.2866 L 183.4514 36.75 L 183.1226 35.25 L 182.9067 33.75 L 182.8 32.25 L 182.8 30.75 L 182.9067 29.25 L 183.1226 27.75 L 183.4514 26.25 L 183.8982 24.75 L 184.4725 23.25 L 185.1842 21.7554 L 186.0555 20.2607 L 187.0982 18.78 L 188.3313 17.3342 L 189.6502 16.0319 L 190.8609 15.0184 L 191.9974 14.217 L 192.9463 13.546 L 193.5019 13 L 195.0019 13 Z"/>
+    </g>
+  </g>
+  <g id="layer-engrave" data-layer="engrave" fill="none" stroke="#00FF00" stroke-width="0.1">
+    <g id="engrave-rib_yz_3" data-panel="rib_yz_3" data-part-id="rib_yz_3" data-subassembly="bear_yz">
+      <text x="37.5988" y="49.1793" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">bear_yz:rib_yz_3</text>
+    </g>
+    <g id="engrave-rib_yz_4" data-panel="rib_yz_4" data-part-id="rib_yz_4" data-subassembly="bear_yz">
+      <text x="95.5906" y="45.9958" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">bear_yz:rib_yz_4</text>
+    </g>
+    <g id="engrave-rib_yz_2" data-panel="rib_yz_2" data-part-id="rib_yz_2" data-subassembly="bear_yz">
+      <text x="152.8892" y="44.1412" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">bear_yz:rib_yz_2</text>
+    </g>
+    <g id="engrave-rib_yz_1" data-panel="rib_yz_1" data-part-id="rib_yz_1" data-subassembly="bear_yz">
+      <text x="202.5086" y="30.9053" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">bear_yz:rib_yz_1</text>
+    </g>
+  </g>
+</svg></div><div class="laser-part-chips"><span style="font-size:11.5px;color:var(--muted);">本板含件：</span><button type="button" class="laser-chip" data-laser-part="rib_yz_1" title="点击在 2D 切割图与 3D 视口中双向高亮">rib_yz_1</button><button type="button" class="laser-chip" data-laser-part="rib_yz_2" title="点击在 2D 切割图与 3D 视口中双向高亮">rib_yz_2</button><button type="button" class="laser-chip" data-laser-part="rib_yz_3" title="点击在 2D 切割图与 3D 视口中双向高亮">rib_yz_3</button><button type="button" class="laser-chip" data-laser-part="rib_yz_4" title="点击在 2D 切割图与 3D 视口中双向高亮">rib_yz_4</button></div></div></div>
+      
+        <div style="margin-top:16px;">
+          <h4 style="margin:0 0 8px;font-size:13.5px;color:var(--muted);">激光切割工艺卡与试片校准参考（上机前务必先切试片梳验证卡槽松紧）</h4>
+          <div class="table-wrap"><table>
+            <thead><tr><th>切割文件</th><th>板材与厚度</th><th>参考功率/速度</th><th>Kerf 切缝补偿</th><th>上机要点</th></tr></thead>
+            <tbody><tr><td><strong>seated-bear-a4-sheet1.svg</strong>（3 件）</td><td>3 mm 激光级椴木胶合板</td><td>CO₂ 60W 参考：全切 22–28 mm/s @ 65–75%，雕刻 250 mm/s @ 18%（务必先切试片）</td><td>0.12–0.18 mm（用试片梳实测确认）</td><td>开吹气与排风 · 严格按 绿刻 → 蓝内切 → 红全切 顺序加工</td></tr><tr><td><strong>seated-bear-a4-sheet2.svg</strong>（7 件）</td><td>3 mm 激光级椴木胶合板</td><td>CO₂ 60W 参考：全切 22–28 mm/s @ 65–75%，雕刻 250 mm/s @ 18%（务必先切试片）</td><td>0.12–0.18 mm（用试片梳实测确认）</td><td>开吹气与排风 · 严格按 绿刻 → 蓝内切 → 红全切 顺序加工</td></tr><tr><td><strong>seated-bear-a4-sheet3.svg</strong>（4 件）</td><td>3 mm 激光级椴木胶合板</td><td>CO₂ 60W 参考：全切 22–28 mm/s @ 65–75%，雕刻 250 mm/s @ 18%（务必先切试片）</td><td>0.12–0.18 mm（用试片梳实测确认）</td><td>开吹气与排风 · 严格按 绿刻 → 蓝内切 → 红全切 顺序加工</td></tr></tbody>
+          </table></div>
+        </div>
+        
+    </section>
+    
+    <section class="sec">
+      <div class="sec-h">
+        <h2 class="sec-title"><span class="sec-num">03</span> PCB 制板下单参数卡</h2>
+        <span style="font-size:12px;color:var(--muted);">上传 Gerber ZIP 至嘉立创 / PCB 板厂即可打样</span>
+      </div>
+      <p style="color:var(--muted);font-size:13px;">当前项目无自制 PCB 制板任务。</p>
+    </section>
+    
+    <section class="sec">
+      <div class="sec-h">
+        <h2 class="sec-title"><span class="sec-num">04</span> 采购与备料清单（1:1 BOM）</h2>
+        <span style="font-size:12px;color:var(--muted);">按清单备齐外购电子料、接插件、紧固件与耗材</span>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>Designator</th><th>Part</th><th>Value_or_Spec</th><th>Qty</th><th>Category</th><th>Process_or_Source</th><th>Notes</th></tr></thead><tbody><tr><td>U1</td><td>Seeed Studio XIAO ESP32-C3</td><td>SKU 113991054 · 21.0x17.8mm · USB-C 5V</td><td>1</td><td>Electronics</td><td>Seeed Studio COTS</td><td>平置于底座电子仓内，USB-C 口朝向后侧 -X 通道</td></tr><tr><td>LED1</td><td>WS2812B-5050 3灯珠暖光条</td><td>5V 单总线 · 20x8mm · 2700K 暖白调色</td><td>1</td><td>Electronics</td><td>COTS 现成灯条模组</td><td>置于 plinth_top 中央 22x20mm 出光窗正下方</td></tr><tr><td>SW1</td><td>6x6x5mm 轻触按键开关</td><td>TACT-6X6-H5 · 常开 4 脚</td><td>1</td><td>Electronics</td><td>COTS 标准件</td><td>接 D1 与 GND（内部上拉 + 20ms 消抖）</td></tr><tr><td>R1</td><td>直插碳膜/金属膜电阻</td><td>330 Ohm · 1/4W</td><td>1</td><td>Electronics</td><td>COTS 标准件</td><td>串联于 XIAO D0 与 WS2812B DIN 之间防振铃</td></tr><tr><td>C1</td><td>电解去耦电容</td><td>100 uF · 16V</td><td>1</td><td>Electronics</td><td>COTS 标准件</td><td>并联于灯条 5V 与 GND 之间稳压防闪</td></tr><tr><td>W1</td><td>26 AWG 硅胶飞线套装</td><td>红(5V)/黑(GND)/黄(DIN)/蓝(BTN)</td><td>1</td><td>Harness</td><td>COTS 线材</td><td>总长约 220mm，走底座中层电子仓</td></tr><tr><td>M1</td><td>3mm 激光级椴木胶合板</td><td>A4 300x200mm (桌面机3张) 或 600x400mm (1张)</td><td>3</td><td>Structure</td><td>CO2 激光切割</td><td>标称 t=3.0mm / kerf=0.15mm，共 14 个零件</td></tr><tr><td>H1</td><td>M3x12mm 沉头螺钉 + M3 螺母</td><td>不锈钢 304 · 锁紧 3 层底座 (9mm 叠厚)</td><td>4</td><td>Fasteners</td><td>COTS 标准紧固件</td><td>底座四角 Ø3.2mm 贯通孔免胶锁紧</td></tr><tr><td>H2</td><td>Ø3x10mm 桦木定位销</td><td>非对称防呆定位销</td><td>2</td><td>Fasteners</td><td>COTS 标准件</td><td>防三层底座装反，无需胶水</td></tr></tbody></table></div>
+    </section>
+    
+    <section class="sec">
+      <div class="sec-h">
+        <h2 class="sec-title"><span class="sec-num">05</span> 焊接、烧录与首次限流通电顺序</h2>
+        <a class="dl-btn" href="doc-firmware.html">打开固件烧录指引 →</a>
+      </div>
+      <div class="doc-card" style="border:0;padding:0;margin:0;box-shadow:none;"><ol><li>空板目检与万用表蜂鸣档测 5V / 3V3 与 GND 间无短路，再开始焊接。</li><li>先焊低矮贴片/电阻/电容，再焊排母、接插件与开发板/编码器；焊后复测电源对地阻值。</li><li>首次上电务必使用带限流保护的 5V 电源或 USB 电流表，确认静态电流正常、无器件异常发热。</li><li>通过 USB-C 编译并烧录固件，按串口日志与最小功能测试逐项验证输入输出。</li></ol></div>
+    </section>
+    
+    <section class="sec">
+      <div class="sec-h">
+        <h2 class="sec-title"><span class="sec-num">06</span> 总装顺序与 G1–G5 现场验收闭环</h2>
+        <span style="font-size:12px;color:var(--muted);">勾选进度与驾驶舱主页自动同步</span>
+      </div>
+      <div class="doc-card" style="border:0;padding:0;margin:0 0 14px;box-shadow:none;"><ol><li><strong>第 1 步｜三层底座防呆叠合与 M3 预定位</strong>：将 plinth_bottom / plinth_mid / plinth_top 按 2 颗非对称 Ø3 木销对齐叠放，确认后侧 12 mm USB-C 通道与中央出光窗通畅。</li><li><strong>第 2 步｜装入 XIAO ESP32-C3、暖光灯条与按键</strong>：按 04 节接线图焊好 5 根飞线（含 330 Ω 与 100 µF），将 XIAO 平放于底座中层电子仓（USB-C 对准后侧通道），灯条居中置于出光窗正下方，再锁紧 4 颗 M3 螺钉。</li><li><strong>第 3 步｜拼装 7 片纵向 X-Z 熊肋骨架</strong>：按雕刻编号 rib_xz_1～rib_xz_7 依次排开（外侧 #2/#6 带激光雕刻圆眼朝外），所有十字槽口朝下就位。</li><li><strong>第 4 步｜4 片横向 Y-Z 肋十字锁紧并压入底座榫眼</strong>：将 rib_yz_1～rib_yz_4 沿 Z 轴自下而上与 7 片纵向肋完成 24 处正交十字互锁，最后将熊体底部 6 对榫头一次压入 plinth_top 矩形榫眼，全程免胶水。</li></ol></div>
+      <div class="chk-list"><label class="chk-row"><input type="checkbox" data-chk="0"><span class="chk-gate">G1</span><span>激光切前复核本板实测厚度与 kerf（标称 3.0 / 0.15 mm），核验 3 张 A4 分色 SVG 红/蓝/绿分层</span></label><label class="chk-row"><input type="checkbox" data-chk="1"><span class="chk-gate">G2</span><span>24 处正交十字槽与 6 对底座榫卯干装试插，确认手压顺滑且无劈裂、无胶水</span></label><label class="chk-row"><input type="checkbox" data-chk="2"><span class="chk-gate">G3</span><span>5V USB-C 限流通电核验：待机 0 dB、常亮 ≤ 120 mA、呼吸峰值 ≤ 135 mA，后侧 USB-C 插拔顺畅</span></label><label class="chk-row"><input type="checkbox" data-chk="3"><span class="chk-gate">G4</span><span>烧录 firmware/src/main.cpp 后验证单击按键沿 OFF → WARM_ON → BREATH → OFF 稳定切换</span></label><label class="chk-row"><input type="checkbox" data-chk="4"><span class="chk-gate">G5</span><span>锁紧 4×M3 底座螺钉，整机 30 分钟连续烤机核验灯笼腔匀光与底座防倾稳定性</span></label></div>
+    </section>
+    
+</main>
+
+<script>
+(function initSubpageTheme() {
+  const btn = document.getElementById('fabThemeBtn');
+  if (!btn) return;
+  function applyTheme(t) {
+    const isDk = t === 'dark';
+    document.documentElement.dataset.theme = isDk ? 'dark' : 'light';
+    btn.textContent = isDk ? '☀ 浅色' : '🌙 暗房';
+    try { localStorage.setItem('fab_theme', t); } catch (e) {}
+  }
+  btn.onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  const q = new URLSearchParams(window.location.search).get('theme');
+  let savedT = null;
+  try { savedT = localStorage.getItem('fab_theme'); } catch (e) {}
+  if (q === 'dark' || (!q && savedT === 'dark')) applyTheme('dark');
+})();
+</script>
+
+
+<script>
+(function syncChecklist() {
+  const key = "fab_cockpit_chk_laserwave-bear";
+  const saved = JSON.parse(localStorage.getItem(key) || '{}');
+  document.querySelectorAll('[data-chk]').forEach(cb => {
+    const k = cb.dataset.chk;
+    if (saved[k]) cb.checked = true;
+    cb.onchange = () => { saved[k] = cb.checked; localStorage.setItem(key, JSON.stringify(saved)); };
+  });
+})();
+</script>
+
+<!-- FAB_COCKPIT_I18N -->
+<style>
+  #fabLangBar {
+    position: fixed;
+    top: 14px;
+    right: 16px;
+    z-index: 9999;
+    display: inline-flex;
+    align-items: center;
+    background: rgba(251, 248, 241, 0.96);
+    border: 1.5px solid #1F2937;
+    border-radius: 999px;
+    box-shadow: 0 4px 12px rgba(31, 41, 55, 0.14);
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+  }
+  #fabLangBar button {
+    border: 0;
+    background: transparent;
+    color: #1F2937;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    line-height: 1.2;
+  }
+  #fabLangBar button.active {
+    background: #1F2937;
+    color: #FFFFFF;
+  }
+  html[data-theme="dark"] #fabLangBar {
+    background: rgba(22, 27, 34, 0.96);
+    border-color: #484F58;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+  html[data-theme="dark"] #fabLangBar button {
+    color: #E6EDF3;
+  }
+  html[data-theme="dark"] #fabLangBar button.active {
+    background: #F59E0B;
+    color: #111827;
+  }
+</style>
+<div id="fabLangBar" role="group" aria-label="Language switch">
+  <button type="button" id="fabLangZh" class="active">中文</button>
+  <button type="button" id="fabLangEn">EN</button>
+</div>
+<script>
+(function () {
+  const EXACT = {
+    "桌面/门牌两用低功耗毫米波墨水屏状态看板": "mmWave E-Paper Desk/Door Status Sign",
+    "端侧 AI 视觉双轴桌面追踪云台": "Edge AI Dual-Axis Vision Tracking Gimbal",
+    "桌面智能语音交互终端 · FA-VOICE-HUB": "Desktop AI Voice Hub · FA-VOICE-HUB",
+    "互动语音智能垃圾桶 · doudou-bin": "Hybrid-Process Smart Sorting Bin · doudou-bin",
+    "机械含羞草（Mechanical Mimosa）": "Mechanical Mimosa Desk Lamp",
+    "机械含羞草 v0.9.12（双动力制造交付版）": "Mechanical Mimosa v0.9.12 (Dual-Drive Fabrication Edition)",
+    "柴火创客空间 × SEEED STUDIO · 数字制造交互驾驶舱 (V0.4)": "CHAIHUO MAKERSPACE × SEEED STUDIO · DIGITAL FABRICATION COCKPIT (V0.4)",
+    "柴火创客空间 × SEEED STUDIO · 数字制造交互驾驶舱 (V0.5)": "CHAIHUO MAKERSPACE × SEEED STUDIO · DIGITAL FABRICATION COCKPIT (V0.5)",
+    "柴火创客空间 × SEEED STUDIO · 数字制造交互驾驶舱": "CHAIHUO MAKERSPACE × SEEED STUDIO · DIGITAL FABRICATION COCKPIT",
+    "适用场景": "Use Case",
+    "所需制造设备": "Lab Machines Required",
+    "供电与安全预算": "Power & Safety Budget",
+    "可维护性指标": "Serviceability",
+    "等轴测": "Isometric",
+    "正视": "Front",
+    "侧视": "Side",
+    "俯视": "Top",
+    "零件矩阵：关": "Parts Matrix: Off",
+    "零件矩阵：开": "Parts Matrix: On",
+    "爆炸系数": "Explode",
+    "特征棱线": "Crease Edges",
+    "幽灵透视 (Ghost)": "Ghost / X-Ray",
+    "参考壳/板卡": "Reference Shell",
+    "重置视角": "Reset View",
+    "居中聚焦": "Focus (F)",
+    "仅看此件": "Isolate (I)",
+    "退出独显": "Exit Isolate",
+    "隐藏此件": "Hide (H)",
+    "下载 STL": "Download STL",
+    "显示全部": "Show All",
+    "单击选中 · 双击或点 🎯 独显聚焦 · 👁 隐藏": "Click select · Double-click / 🎯 isolate · 👁 hide",
+    "左键旋转 · 右键/Shift平移 · 滚轮缩放 · 点击/双击零件聚焦独显": "Orbit (Left) · Pan (Right/Shift) · Zoom (Scroll) · Click/Dbl-Click to Inspect",
+    "分步细化装配引导（步内点选零件高亮，双击可独显聚焦）": "Step-by-Step Assembly Guide (click highlight, double-click isolate)",
+    "点击上方步骤号或「下一步」开始逐层拆解装配；单击或双击任意零件即可近距离聚焦独显。": "Click a step or 'Next' to inspect layer by layer; click or double-click any part to zoom & isolate.",
+    "← 上一步": "← Prev",
+    "下一步 →": "Next →",
+    "▶ 自动播放": "▶ Auto Play",
+    "⏸ 暂停播放": "⏸ Pause",
+    "整机视图": "Full View",
+    "3D 打印与结构件": "3D-Printed & Structural Parts",
+    "自制 PCB 板卡": "Custom PCBs",
+    "外购电子与模组": "COTS Electronics & Modules",
+    "标准五金紧固件": "Hardware & Fasteners",
+    "标准五金与紧固件": "Hardware & Fasteners",
+    "03 电子工程接线图与工程剖面 / 概念图": "03 Wiring Diagram, Cross-Section & Concept Views",
+    "分步细化装配引导（步内点选零件高亮，不跳转整机）": "Step-by-Step Assembly Guide (click parts to highlight)",
+    "左键旋转 · 滚轮缩放 · 支持零件矩阵平铺与分步装配引导": "Drag to orbit · Scroll to zoom · Parts Matrix & step-by-step assembly",
+    "点击上方步骤号或「下一步」开始逐层拆解装配；也可点击右上角「零件矩阵」一键平铺清点全部零件。": "Click a step number or 'Next' to inspect assembly layer by layer, or toggle 'Parts Matrix' to lay out all parts.",
+    "01 交互式 3D 装配视口（WebGL 硬件深度缓冲 · 真 STL 离线渲染）": "01 Interactive 3D Assembly Viewport (WebGL · Offline STL)",
+    "02A KiCad 原生电路原理图（板内电气逻辑）": "02A Native KiCad 9 Schematic (On-Board Circuit Logic)",
+    "02 KiCad 原生双面覆铜 PCB 蓝图（F.Cu / B.Cu）": "02 Native KiCad 9 2-Layer Copper-Pour PCB Blueprints (F.Cu / B.Cu)",
+    "03 电子工程接线图与外观概念图": "03 Engineering Wiring Diagram & Concept Sketch",
+    "04 引脚映射表与 1:1 物料清单（BOM）": "04 Pinout Table & 1:1 Bill of Materials (BOM)",
+    "05 G1–G5 现场制造验收单与源文件下载": "05 G1–G5 Lab Verification Checklist & Source Downloads",
+    "⚡ 重要待办与待拍板决策（Action Required）": "⚡ Pending Decisions & Open Actions",
+    "阻塞待修": "Blocker",
+    "待拍板": "Decision",
+    "待实测": "Verify",
+    "待采购": "Procure",
+    "00 需求基线与边界（Stage 0 PRD）": "00 Requirements Baseline & Scope (Stage 0 PRD)",
+    "外观与工业设计方案对比（Stage 1 Concept Options）": "Industrial Design Concept Options (Stage 1)",
+    "外观与工业设计定型（概念方案 + 正交三视图）": "Industrial Design & Orthographic 3-View (Stage 1)",
+    "Stage 1 外观方案对比与正交三视图标定，拍板后进入参数化 3D 建模": "Stage 1 concept comparison & orthographic 3-view calibration before parametric 3D CAD",
+    "Stage 1B 正交三视图标定卡（FRONT | SIDE | TOP）": "Stage 1B Orthographic 3-View Reference Sheet (FRONT | SIDE | TOP)",
+    "1:1 真实 STL 工程剖面图（壁厚 / 轴插入 / 接口穿孔核验）": "1:1 Real STL Cross-Section (Wall Thickness / Shaft Engagement / Port Clearance)",
+    "3D 机械结构装配与 1:1 工程剖面（WebGL 硬件深度缓冲 · 真 STL）": "3D Mechanical Assembly & 1:1 Cross-Section (WebGL · Offline STL)",
+    "电路原理图与双面覆铜 PCB 蓝图（KiCad 9 原生导出）": "KiCad 9 Schematic & 2-Layer Copper-Pour PCB Blueprints",
+    "KiCad 原生电路原理图（板内电气逻辑 · kicad-cli sch export svg）": "Native KiCad 9 Schematic (On-Board Logic · kicad-cli sch export svg)",
+    "电子工程标准接线图（板外线束与接插件）": "Engineering Wiring Diagram (Off-Board Harnesses & Connectors)",
+    "板外线束、供电与接插件连接关系，与板内 KiCad 原理图独立分离": "Off-board harnesses, power rails & connectors, separated from on-board KiCad schematic",
+    "点击卡片对比风格与制造权衡，拍板后进入参数化 3D 建模": "Click a card to compare form & fabrication trade-offs before parametric 3D CAD",
+    "推荐方案": "Recommended",
+    "已选定": "Selected",
+    "S0 需求 PRD": "S0 PRD",
+    "S1 外观与方案": "S1 Concept ID",
+    "S2 实测与约束": "S2 Specs & Lock",
+    "S3 机电软生成": "S3 CAD/PCB/FW",
+    "S4 硬门禁体检": "S4 Hard Gates",
+    "S5 交付就绪": "S5 Ready",
+    "🌙 暗房": "🌙 Dark",
+    "☀ 浅色": "☀ Light",
+    "仅 F.Cu 顶层": "F.Cu Top Only",
+    "仅 B.Cu 底层": "B.Cu Bottom Only",
+    "F.Cu 顶层覆铜 + 丝印 + 板框": "F.Cu Top Copper + Silkscreen + Edge",
+    "B.Cu 底层覆铜 + 板框": "B.Cu Bottom Copper + Edge",
+    "顶层（F.Cu + 丝印）": "Top Layer (F.Cu + Silkscreen)",
+    "底层（B.Cu 覆铜）": "Bottom Layer (B.Cu Copper Pour)",
+    "双面并排": "Side-by-Side",
+    "电子工程接线图": "Engineering Wiring Diagram",
+    "外观概念图": "Concept Sketch",
+    "引脚映射表": "Pinout Mapping",
+    "1:1 物料清单（BOM）": "1:1 Bill of Materials (BOM)",
+    "源文件下载": "Manufacturing File Downloads",
+    "G1–G5 现场制造与验收进度（自动保存在浏览器）": "G1–G5 Lab Fabrication & Verification Checklist (Auto-Saved)",
+    "标准 EE 电源树与 5 路防呆线束图 5 路防呆接插件 · 轮辐 4 大开放扇区": "Standard EE Power Tree & 5-Channel Keyed Harness Diagram",
+    "v0.9.12 双路线电路原理图、2 层双面覆铜布线图与丝印检视器 KiCad 9.0.6 0错误 · 双面覆铜 · Gerber ZIP": "v0.9.12 Dual-Route Schematics, 2L Copper-Pour PCB & Silkscreen Inspector",
+    "v0.9.12 实物制造与操作手册（点击即弹窗阅读，零 .md 源码）": "v0.9.12 Fabrication & Operation Manuals (Formatted In-Page Reader)",
+    "v0.9.12 制造交付包（一键下载分类 ZIP + 6 大标准目录）": "v0.9.12 Fabrication Packages (One-Click ZIP + 6 Standard Folders)",
+    "Live 3D 工程视图卡片 单源真相 · 取代过期 2D 矢量插图": "Live 3D Engineering View Cards (Single Source of Truth)",
+    "← 返回驾驶舱主页": "← Back to Cockpit Home",
+    "制造计划与工艺卡": "Manufacturing Plan",
+    "制造计划与工艺卡（Manufacturing Plan）": "Manufacturing Plan & Fabrication Playbook",
+    "查看完整制造计划 →": "Open Manufacturing Plan →",
+    "打开完整制造计划 →": "Open Manufacturing Plan →",
+    "📋 打开完整制造计划与工艺卡 →": "📋 Open Manufacturing Plan & Playbook →",
+    "打开固件烧录指引 →": "Open Firmware & Flashing Guide →",
+    "独立工程子页：": "Companion Pages:",
+    "G1–G5 现场制造验收单与分类交付清单": "G1–G5 Lab Verification Checklist & Categorized Delivery Matrix",
+    "全部制造与工程文件（按用途分组 · 相对路径本地交付）": "All Fabrication & Engineering Files (Grouped by Role · Local Relative Delivery)",
+    "文件与相对路径": "File & Relative Path",
+    "用途与去向": "Role & Destination",
+    "大小": "Size",
+    "操作": "Action",
+    "下载": "Download",
+    "打开阅读 →": "Read Page →",
+    "下载 Gerber": "Download Gerber",
+    "01 · 3D 打印件 STL": "01 · 3D-Printable STLs",
+    "02 · PCB 制板包（Gerber）": "02 · PCB Fabrication Packages (Gerber)",
+    "03 · 电子工程源文件与蓝图": "03 · Electronics Sources & Blueprints",
+    "04 · 固件源码与烧录指引": "04 · Firmware & Flashing Guide",
+    "05 · BOM 与 3D 装配参考模型（⚠️ 勿直接打印）": "05 · BOM & 3D Assembly Reference Models (⚠️ Do Not Print)",
+    "06 · 工程文档、制造计划与避坑账本": "06 · Engineering Docs, Manufacturing Plan & Pitfalls Ledger",
+    "分批启动路线图": "Phased Fabrication Roadmap",
+    "✅ 批次 A｜现在即可启动": "✅ Batch A | Ready to Start Now",
+    "⏳ 批次 B｜需等实物核验 / 采购后定稿": "⏳ Batch B | Gated Pending Verification / Procurement",
+    "✅ 现在即可启动": "✅ Ready to Start Now",
+    "⏳ 需核验/采买后再定稿": "⏳ Gated Pending Verification",
+    "3D 打印工艺卡（仅含可打印件 · 已隔离 PCB 参考模型）": "3D Printing Job Sheet (Printable STLs Only · PCB Ref Models Isolated)",
+    "PCB 制板下单参数卡": "PCB Ordering Specification",
+    "采购与备料清单（1:1 BOM）": "Procurement & 1:1 BOM",
+    "焊接、烧录与首次限流通电顺序": "Soldering, Flashing & Current-Limited Bring-up",
+    "总装顺序与 G1–G5 现场验收闭环": "Assembly Sequence & G1–G5 Lab Acceptance"
+  };
+
+  const REPLACE_RULES = [
+    [/^外观与工业设计定型（概念方案 \+ 正交三视图）$/, "Industrial Design & Orthographic 3-View (Stage 1)"],
+    [/^3D 机械结构装配与 1:1 工程剖面（WebGL 硬件深度缓冲 · 真 STL）$/, "3D Mechanical Assembly & 1:1 Cross-Section (WebGL · Offline STL)"],
+    [/^电路原理图与双面覆铜 PCB 蓝图（KiCad 9 原生导出）$/, "KiCad 9 Schematic & 2-Layer Copper-Pour PCB Blueprints"],
+    [/^电子工程标准接线图（板外线束与接插件）$/, "Engineering Wiring Diagram (Off-Board Harnesses & Connectors)"],
+    [/^交互式 3D 装配视口（WebGL 硬件深度缓冲 · 真 STL 离线渲染）$/, "Interactive 3D Assembly Viewport (WebGL · Offline STL)"],
+    [/^KiCad 原生电路原理图（板内电气逻辑）$/, "Native KiCad 9 Schematic (On-Board Circuit Logic)"],
+    [/^KiCad 原生双面覆铜 PCB 蓝图（F\.Cu \/ B\.Cu）$/, "Native KiCad 9 2-Layer Copper-Pour PCB Blueprints (F.Cu / B.Cu)"],
+    [/^电子工程接线图与外观概念图$/, "Engineering Wiring Diagram & Concept Sketch"],
+    [/^电子工程接线图与工程剖面 \/ 概念图$/, "Wiring Diagram, Cross-Section & Concept Views"],
+    [/^引脚映射表与 1:1 物料清单（BOM）$/, "Pinout Table & 1:1 Bill of Materials (BOM)"],
+    [/^G1–G5 现场制造验收单与源文件下载$/, "G1–G5 Lab Verification Checklist & Source Downloads"],
+    [/^整机装配总览（共\s*(\d+)\s*步）$/, "Full Assembly Overview ($1 Steps)"],
+    [/^第\s*(\d+)\s*步$/, "Step $1"],
+    [/^全部板卡\s*\((\d+)\)$/, "All Boards ($1)"],
+    [/^(\d+)\s*项待处理$/, "$1 open"],
+    [/^(\d+)\s*项$/, "$1 items"],
+    [/^整机装配\s*·\s*(\d+)\s*件\s*STL/, "Full Assembly · $1 STLs"],
+    [/包络\s*/, "Envelope "],
+    [/^零件矩阵：关$/, "Parts Matrix: Off"],
+    [/^零件矩阵：开$/, "Parts Matrix: On"]
+  ];
+
+  const savedOrig = new WeakMap();
+  let currentLang = "zh";
+
+  function translateString(s) {
+    const t = s.trim();
+    if (!t) return null;
+    if (Object.prototype.hasOwnProperty.call(EXACT, t)) {
+      return s.replace(t, EXACT[t]);
+    }
+    let out = t;
+    let changed = false;
+    for (const [re, rep] of REPLACE_RULES) {
+      if (re.test(out)) {
+        out = out.replace(re, rep);
+        changed = true;
+      }
+    }
+    return changed ? s.replace(t, out) : null;
+  }
+
+  function walkTextNodes(root, fn) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const p = node.parentElement;
+        if (!p) return NodeFilter.FILTER_REJECT;
+        const tag = p.tagName;
+        if (tag === "SCRIPT" || tag === "STYLE" || tag === "SVG" || p.closest("#fabLangBar")) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return node.nodeValue && node.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    let n;
+    while ((n = walker.nextNode())) fn(n);
+  }
+
+  // Project title (hero <h1> and <title>) localized from the optional manifest `title_en`.
+  const titleZh = document.querySelector("h1[data-en-title]");
+  if (titleZh) titleZh.setAttribute("data-en-title", "LaserWave Seated Bear Waffle Nightlight");
+  const titleTag = document.querySelector("title[data-en-title]");
+  if (titleZh) titleZh.setAttribute("data-zh-title", titleZh.textContent);
+  if (titleTag) titleTag.setAttribute("data-zh-title", titleTag.getAttribute("data-zh-title") || titleTag.textContent.split(" · ")[0]);
+
+  function applyLang(lang) {
+    currentLang = lang;
+    const isEn = lang === "en";
+    document.documentElement.lang = isEn ? "en" : "zh-CN";
+    walkTextNodes(document.body, (node) => {
+      if (!savedOrig.has(node)) savedOrig.set(node, node.nodeValue);
+      const orig = savedOrig.get(node);
+      if (isEn) {
+        const tr = translateString(orig);
+        if (tr !== null) node.nodeValue = tr;
+      } else {
+        node.nodeValue = orig;
+      }
+    });
+    if (titleZh) {
+      const enT = titleZh.getAttribute("data-en-title");
+      if (enT) titleZh.textContent = isEn ? enT : titleZh.getAttribute("data-zh-title");
+    }
+    if (titleTag) {
+      const enT = titleTag.getAttribute("data-en-title");
+      if (enT) titleTag.textContent = (isEn ? enT : titleTag.getAttribute("data-zh-title")) + " · 柴火×Seeed 制造驾驶舱";
+    }
+    document.getElementById("fabLangZh").classList.toggle("active", !isEn);
+    document.getElementById("fabLangEn").classList.toggle("active", isEn);
+    try { localStorage.setItem("fab_lang", lang); } catch (e) {}
+  }
+
+  document.getElementById("fabLangZh").addEventListener("click", () => applyLang("zh"));
+  document.getElementById("fabLangEn").addEventListener("click", () => applyLang("en"));
+
+  // Re-translate dynamic button text (e.g., Parts Matrix toggle / Step transitions) when in EN mode
+  const btnMatrix = document.getElementById("btnMatrix");
+  if (btnMatrix) {
+    btnMatrix.addEventListener("click", () => {
+      if (currentLang === "en") {
+        setTimeout(() => {
+          const tr = translateString(btnMatrix.textContent || "");
+          if (tr) btnMatrix.textContent = tr;
+        }, 0);
+      }
+    });
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const q = params.get("lang");
+  let saved = null;
+  try { saved = localStorage.getItem("fab_lang"); } catch (e) {}
+  if (q === "en" || (!q && saved === "en")) {
+    applyLang("en");
+  }
+})();
+</script>
+
+</body>
+</html>
