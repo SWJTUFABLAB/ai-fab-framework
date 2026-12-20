@@ -680,6 +680,27 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
 
     wiring_svg = _read_svg_clean(_resolve_asset(guide_dir, m["wiring_svg"])[0]) if m.get("wiring_svg") else ""
     wiring_3d_payload = _compile_wiring_3d_payload(m, guide_dir)
+    kinematics_payload = None
+    if isinstance(m.get("kinematics"), dict):
+        kinematics_payload = m["kinematics"]
+    elif m.get("kinematics_json"):
+        kp, _ = _resolve_asset(guide_dir, str(m["kinematics_json"]))
+        if kp.is_file():
+            try:
+                raw_k = json.loads(kp.read_text(encoding="utf-8"))
+                if isinstance(raw_k, dict):
+                    kinematics_payload = raw_k
+            except Exception:
+                kinematics_payload = None
+    elif m.get("mech_spec"):
+        mp, _ = _resolve_asset(guide_dir, str(m["mech_spec"]))
+        if mp.is_file():
+            try:
+                raw_m = json.loads(mp.read_text(encoding="utf-8"))
+                if isinstance(raw_m, dict) and isinstance(raw_m.get("kinematics"), dict):
+                    kinematics_payload = raw_m["kinematics"]
+            except Exception:
+                kinematics_payload = None
     concept_svg = _read_svg_clean(_resolve_asset(guide_dir, m["concept_svg"])[0]) if m.get("concept_svg") else ""
     section_svg = _read_svg_clean(_resolve_asset(guide_dir, m["section_svg"])[0]) if m.get("section_svg") else ""
     section_planes: list[dict[str, str]] = []
@@ -894,6 +915,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
     hw_json = json.dumps(hardware_items, ensure_ascii=False)
     steps_json = json.dumps(assembly_steps, ensure_ascii=False)
     wiring3d_json = json.dumps(wiring_3d_payload, ensure_ascii=False)
+    kinematics_json = json.dumps(kinematics_payload, ensure_ascii=False)
     storage_key = f"fab_cockpit_chk_{case_id or title}"
 
     # 6-Stage Progressive Stepper HTML
@@ -1991,6 +2013,7 @@ html[data-theme="dark"] .w3d-btn:hover {{ background: #26303D; border-color: var
           <button id="btnXray" type="button" title="一键透视外壳查看内部 COTS 实模">透视内胆</button>
           <span id="hudInfo" style="margin-left:auto;color:#D4D4D8;"></span>
         </div>
+        <div id="kinHud" class="hud" style="display:none;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid rgba(255,255,255,0.08);padding-top:6px;"></div>
       </div>
       <div class="part-list-wrap">
         <div class="part-search-row">
@@ -2044,6 +2067,105 @@ const CTX_VOLS = {ctx_json};
 const HW_ITEMS = {hw_json};
 const STEPS = {steps_json};
 const WIRING_3D = {wiring3d_json};
+const KINEMATICS = {kinematics_json};
+const IDENT_ROT = new Float32Array([1,0,0, 0,1,0, 0,0,1]);
+const ZERO_VEC = [0,0,0];
+const IDENT_XF = {{ R: IDENT_ROT, T: ZERO_VEC }};
+const kinJointsById = {{}};
+const kinPartToJoint = {{}};
+const kinJointVals = {{}};
+const kinDrivenIds = new Set();
+if (KINEMATICS && Array.isArray(KINEMATICS.joints)) {{
+  for (const j of KINEMATICS.joints) {{
+    if (!j || !j.id) continue;
+    kinJointsById[j.id] = j;
+    kinJointVals[j.id] = Number(j.default || 0);
+    if (Array.isArray(j.parts)) {{
+      for (const pn of j.parts) kinPartToJoint[String(pn)] = j.id;
+    }}
+  }}
+  if (Array.isArray(KINEMATICS.couplings)) {{
+    for (const c of KINEMATICS.couplings) {{
+      if (c && c.driven_joint) kinDrivenIds.add(String(c.driven_joint));
+    }}
+  }}
+}}
+function applyKinCouplings() {{
+  if (!KINEMATICS || !Array.isArray(KINEMATICS.couplings)) return;
+  for (let pass = 0; pass < Math.max(1, KINEMATICS.couplings.length); pass++) {{
+    for (const c of KINEMATICS.couplings) {{
+      if (!c || !c.driver_joint || !c.driven_joint) continue;
+      if (Object.prototype.hasOwnProperty.call(kinJointVals, c.driver_joint)) {{
+        const ratio = Number(c.ratio !== undefined ? c.ratio : 1);
+        const offset = Number(c.offset || 0);
+        kinJointVals[c.driven_joint] = ratio * kinJointVals[c.driver_joint] + offset;
+      }}
+    }}
+  }}
+}}
+function rodriguesColMajor(ax, angRad) {{
+  const len = Math.hypot(ax[0], ax[1], ax[2]);
+  if (len < 1e-9) return IDENT_ROT;
+  const x = ax[0] / len, y = ax[1] / len, z = ax[2] / len;
+  const c = Math.cos(angRad), s = Math.sin(angRad), omc = 1 - c;
+  return new Float32Array([
+    c + x*x*omc,     y*x*omc + z*s, z*x*omc - y*s,
+    x*y*omc - z*s,   c + y*y*omc,   z*y*omc + x*s,
+    x*z*omc + y*s,   y*z*omc - x*s, c + z*z*omc
+  ]);
+}}
+function mulMat3Col(A, B) {{
+  const out = new Float32Array(9);
+  for (let col = 0; col < 3; col++) {{
+    for (let row = 0; row < 3; row++) {{
+      out[col*3 + row] =
+        A[0*3 + row] * B[col*3 + 0] +
+        A[1*3 + row] * B[col*3 + 1] +
+        A[2*3 + row] * B[col*3 + 2];
+    }}
+  }}
+  return out;
+}}
+function mulMat3Vec(M, v) {{
+  return [
+    M[0]*v[0] + M[3]*v[1] + M[6]*v[2],
+    M[1]*v[0] + M[4]*v[1] + M[7]*v[2],
+    M[2]*v[0] + M[5]*v[1] + M[8]*v[2]
+  ];
+}}
+function evalKinJointWorld(jid, visiting) {{
+  const j = kinJointsById[jid];
+  if (!j || visiting.has(jid)) return IDENT_XF;
+  visiting.add(jid);
+  const val = Number(kinJointVals[jid] || 0);
+  const jtype = String(j.type || '').toLowerCase();
+  const ax = Array.isArray(j.axis) && j.axis.length === 3 ? j.axis : [0,0,1];
+  let Rloc = IDENT_ROT, Tloc = [0,0,0];
+  if (jtype === 'prismatic') {{
+    const len = Math.hypot(ax[0], ax[1], ax[2]);
+    if (len > 1e-9) Tloc = [(ax[0]/len)*val, (ax[1]/len)*val, (ax[2]/len)*val];
+  }} else if (jtype === 'revolute' || jtype === 'four_bar') {{
+    const pv = Array.isArray(j.pivot_mm) && j.pivot_mm.length === 3 ? j.pivot_mm : [0,0,0];
+    Rloc = rodriguesColMajor(ax, val * Math.PI / 180);
+    const rp = mulMat3Vec(Rloc, pv);
+    Tloc = [pv[0] - rp[0], pv[1] - rp[1], pv[2] - rp[2]];
+  }}
+  const parent = String(j.parent || 'base');
+  let res = {{ R: Rloc, T: Tloc }};
+  if (parent !== 'base' && kinJointsById[parent]) {{
+    const px = evalKinJointWorld(parent, visiting);
+    const rpT = mulMat3Vec(px.R, Tloc);
+    res = {{ R: mulMat3Col(px.R, Rloc), T: [rpT[0] + px.T[0], rpT[1] + px.T[1], rpT[2] + px.T[2]] }};
+  }}
+  visiting.delete(jid);
+  return res;
+}}
+function getItemKinTransform(it) {{
+  if (!it || !it.file || !KINEMATICS) return IDENT_XF;
+  const jid = kinPartToJoint[it.file];
+  if (!jid) return IDENT_XF;
+  return evalKinJointWorld(jid, new Set());
+}}
 const itemGroupId = (it) => (it && it.group_id) ? it.group_id : (it ? it.id : null);
 const canvas = document.getElementById('cad3d');
 const gizmoCanvas = document.getElementById('cadGizmo');
@@ -2342,12 +2464,12 @@ function animateCamTo(toTarget, toDist, toYaw, toPitch, ms = 240) {{
 // Shaders: Camera-Relative Blinn-Phong + Fresnel + Real-Time Clipping Plane + Section Backface Tint
 const vsSrc = `
   attribute vec3 aPos; attribute vec3 aNrm;
-  uniform mat4 uMVP; uniform vec3 uShift;
+  uniform mat4 uMVP; uniform vec3 uShift; uniform mat3 uRot; uniform vec3 uTrans;
   varying vec3 vNrm; varying vec3 vWorldPos;
   void main() {{
-    vec3 wp = aPos + uShift;
+    vec3 wp = uRot * aPos + uTrans + uShift;
     vWorldPos = wp;
-    vNrm = aNrm;
+    vNrm = uRot * aNrm;
     gl_Position = uMVP * vec4(wp, 1.0);
   }}`;
 const fsSrc = `
@@ -2379,7 +2501,7 @@ const fsSrc = `
 function compileShader(type, src) {{
   const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s;
 }}
-let prog, aPos, aNrm, uMVP, uShift, uColor, uUnlit, uEye, uBoost, uLight1, uLight2, uMatParams, uClipPlane, uClipEnabled;
+let prog, aPos, aNrm, uMVP, uShift, uRot, uTrans, uColor, uUnlit, uEye, uBoost, uLight1, uLight2, uMatParams, uClipPlane, uClipEnabled;
 let gridMinorBuf, gridMinorCount = 0, gridMajorBuf, gridMajorCount = 0, originAxesBuf, gridStepMm = 10;
 let dynLineBuf, dynTriBuf;
 let pickFbo = null, pickTex = null, pickDepth = null, pickW = 0, pickH = 0;
@@ -2417,6 +2539,8 @@ if (gl) {{
   aNrm = gl.getAttribLocation(prog, 'aNrm');
   uMVP = gl.getUniformLocation(prog, 'uMVP');
   uShift = gl.getUniformLocation(prog, 'uShift');
+  uRot = gl.getUniformLocation(prog, 'uRot');
+  uTrans = gl.getUniformLocation(prog, 'uTrans');
   uColor = gl.getUniformLocation(prog, 'uColor');
   uUnlit = gl.getUniformLocation(prog, 'uUnlit');
   uEye = gl.getUniformLocation(prog, 'uEye');
@@ -2555,6 +2679,9 @@ function drawItemSolid(it, shift, rgba, unlit, boost = 0.0, matParams = null) {{
   }} else {{
     gl.disableVertexAttribArray(aNrm);
   }}
+  const _kxfS = getItemKinTransform(it);
+  gl.uniformMatrix3fv(uRot, false, _kxfS.R);
+  gl.uniform3fv(uTrans, _kxfS.T);
   gl.uniform3fv(uShift, shift);
   gl.uniform4fv(uColor, rgba);
   gl.uniform1f(uUnlit, unlit ? 1.0 : 0.0);
@@ -2569,6 +2696,9 @@ function drawItemSolid(it, shift, rgba, unlit, boost = 0.0, matParams = null) {{
 }}
 function drawItemEdges(it, shift, rgba) {{
   if (!it.eCount) return;
+  const _kxfE = getItemKinTransform(it);
+  gl.uniformMatrix3fv(uRot, false, _kxfE.R);
+  gl.uniform3fv(uTrans, _kxfE.T);
   gl.uniform3fv(uShift, shift);
   gl.uniform4fv(uColor, rgba);
   gl.uniform1f(uUnlit, 1.0);
@@ -2593,6 +2723,8 @@ function drawLines(buf, count, shift, rgba, offset = 0) {{
   gl.enableVertexAttribArray(aPos);
   gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
   gl.disableVertexAttribArray(aNrm);
+  gl.uniformMatrix3fv(uRot, false, IDENT_ROT);
+  gl.uniform3fv(uTrans, ZERO_VEC);
   gl.uniform3fv(uShift, shift);
   gl.uniform4fv(uColor, rgba);
   gl.uniform1f(uUnlit, 1.0);
@@ -2919,15 +3051,24 @@ function raycastSurface3D(clientX, clientY) {{
     const gid = itemGroupId(it);
     if (hiddenIds.has(gid)) continue;
     if (soloId && gid !== soloId) continue;
-    const sh = getItemShift(it), m = it._mesh;
+    const sh = getItemShift(it), m = it._mesh, kxf = getItemKinTransform(it);
     if (!m || !m.pos) continue;
     const pos = m.pos, idx = m.indexed ? m.idx : null;
     const nTri = Math.floor(m.count / 3);
+    const kR = kxf.R, kT = kxf.T;
     for (let t = 0; t < nTri; t++) {{
       const i0 = (idx ? idx[t*3] : t*3) * 3, i1 = (idx ? idx[t*3+1] : t*3+1) * 3, i2 = (idx ? idx[t*3+2] : t*3+2) * 3;
-      const ax=pos[i0]+sh[0], ay=pos[i0+1]+sh[1], az=pos[i0+2]+sh[2];
-      const e1x=pos[i1]+sh[0]-ax, e1y=pos[i1+1]+sh[1]-ay, e1z=pos[i1+2]+sh[2]-az;
-      const e2x=pos[i2]+sh[0]-ax, e2y=pos[i2+1]+sh[1]-ay, e2z=pos[i2+2]+sh[2]-az;
+      const ax = kR[0]*pos[i0] + kR[3]*pos[i0+1] + kR[6]*pos[i0+2] + kT[0] + sh[0];
+      const ay = kR[1]*pos[i0] + kR[4]*pos[i0+1] + kR[7]*pos[i0+2] + kT[1] + sh[1];
+      const az = kR[2]*pos[i0] + kR[5]*pos[i0+1] + kR[8]*pos[i0+2] + kT[2] + sh[2];
+      const bx = kR[0]*pos[i1] + kR[3]*pos[i1+1] + kR[6]*pos[i1+2] + kT[0] + sh[0];
+      const by = kR[1]*pos[i1] + kR[4]*pos[i1+1] + kR[7]*pos[i1+2] + kT[1] + sh[1];
+      const bz = kR[2]*pos[i1] + kR[5]*pos[i1+1] + kR[8]*pos[i1+2] + kT[2] + sh[2];
+      const cx = kR[0]*pos[i2] + kR[3]*pos[i2+1] + kR[6]*pos[i2+2] + kT[0] + sh[0];
+      const cy = kR[1]*pos[i2] + kR[4]*pos[i2+1] + kR[7]*pos[i2+2] + kT[1] + sh[1];
+      const cz = kR[2]*pos[i2] + kR[5]*pos[i2+1] + kR[8]*pos[i2+2] + kT[2] + sh[2];
+      const e1x=bx-ax, e1y=by-ay, e1z=bz-az;
+      const e2x=cx-ax, e2y=cy-ay, e2z=cz-az;
       const px=rd[1]*e2z-rd[2]*e2y, py=rd[2]*e2x-rd[0]*e2z, pz=rd[0]*e2y-rd[1]*e2x;
       const det = e1x*px + e1y*py + e1z*pz;
       if (Math.abs(det) < 1e-8) continue;
@@ -3350,6 +3491,61 @@ document.getElementById('btnPiClose').onclick = () => exitSoloAndReset(false);
 document.getElementById('btnShowAll').onclick = () => {{ hiddenIds.clear(); pickDirty = true; renderPartList(); render3D(); }};
 document.getElementById('btnResetCam').onclick = () => exitSoloAndReset(true);
 
+const kinHudEl = document.getElementById('kinHud');
+if (kinHudEl && KINEMATICS && Array.isArray(KINEMATICS.joints) && KINEMATICS.joints.length) {{
+  applyKinCouplings();
+  const drivers = KINEMATICS.joints.filter(j => j && j.id && !kinDrivenIds.has(j.id));
+  if (drivers.length) {{
+    kinHudEl.style.display = 'flex';
+    const sliders = [];
+    for (const j of drivers) {{
+      const rng = Array.isArray(j.range) && j.range.length === 2 ? j.range : [0, 0];
+      const unit = String(j.type || '').toLowerCase() === 'prismatic' ? 'mm' : '°';
+      const lbl = document.createElement('label');
+      lbl.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#E4E4E7;';
+      const title = document.createElement('span');
+      title.textContent = j.label || j.id;
+      const inp = document.createElement('input');
+      inp.type = 'range';
+      inp.min = String(rng[0]);
+      inp.max = String(rng[1]);
+      inp.step = unit === 'mm' ? '0.5' : '1';
+      inp.value = String(kinJointVals[j.id] || 0);
+      inp.style.cssText = 'width:82px;vertical-align:middle;';
+      const valSpan = document.createElement('span');
+      valSpan.style.cssText = 'min-width:42px;font-variant-numeric:tabular-nums;color:#A1A1AA;';
+      const updVal = () => {{ valSpan.textContent = Number(inp.value).toFixed(unit === 'mm' ? 1 : 0) + unit; }};
+      updVal();
+      inp.oninput = () => {{
+        kinJointVals[j.id] = Number(inp.value);
+        applyKinCouplings();
+        updVal();
+        pickDirty = true;
+        render3D();
+      }};
+      lbl.appendChild(title);
+      lbl.appendChild(inp);
+      lbl.appendChild(valSpan);
+      kinHudEl.appendChild(lbl);
+      sliders.push({{ j, inp, updVal }});
+    }}
+    const rst = document.createElement('button');
+    rst.type = 'button';
+    rst.textContent = '复位关节';
+    rst.onclick = () => {{
+      for (const s of sliders) {{
+        const dflt = Number(s.j.default || 0);
+        kinJointVals[s.j.id] = dflt;
+        s.inp.value = String(dflt);
+        s.updVal();
+      }}
+      applyKinCouplings();
+      pickDirty = true;
+      render3D();
+    }};
+    kinHudEl.appendChild(rst);
+  }}
+}}
 document.getElementById('explodeRange').oninput = e => {{ explode = e.target.value / 100; pickDirty = true; render3D(); }};
 document.getElementById('explodeMode').onchange = e => {{ explodeMode = e.target.value; pickDirty = true; render3D(); }};
 document.getElementById('opacityRange').oninput = e => {{ globalOpacity = e.target.value / 100; render3D(); }};

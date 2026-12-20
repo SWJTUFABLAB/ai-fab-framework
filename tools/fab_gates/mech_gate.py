@@ -19,7 +19,7 @@ Public rule mapping (15 rules, shared A/B/C contract):
   MECH-SWEEP-05  Cable passage rotation <= 270 deg, slack >= 15, bend >= 8
 
 Usage:
-    python3 mech_gate.py <mech-spec.json> [--out report.json]
+    python3 mech_gate.py <mech-spec.json> [--stl-dir DIR] [--kinematics FILE] [--out report.json]
 
 Units: mm, deg, kg*cm, A, N, uF. Missing or malformed safety-critical
 inputs produce explicit FAIL/WARN findings; nothing silently passes.
@@ -29,8 +29,10 @@ Pure standard library, Python 3.9 compatible.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import math
+import struct
 import sys
 from pathlib import Path
 from typing import Any
@@ -727,11 +729,451 @@ def _check_sweeps_and_cables(
 
 
 # ---------------------------------------------------------------------------
+# 3D multi-pose swept collision (fab-kinematics/v1)
+# ---------------------------------------------------------------------------
+
+Vec3 = tuple[float, float, float]
+Mat3 = tuple[Vec3, Vec3, Vec3]
+Tri3 = tuple[Vec3, Vec3, Vec3]
+BBox3 = tuple[float, float, float, float, float, float]
+
+
+def _v_add(a: Vec3, b: Vec3) -> Vec3:
+    return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
+
+
+def _v_sub(a: Vec3, b: Vec3) -> Vec3:
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def _v_dot(a: Vec3, b: Vec3) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _v_cross(a: Vec3, b: Vec3) -> Vec3:
+    return (
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    )
+
+
+def _v_norm(a: Vec3) -> Vec3 | None:
+    mag = math.sqrt(_v_dot(a, a))
+    if mag < EPS:
+        return None
+    return (a[0] / mag, a[1] / mag, a[2] / mag)
+
+
+def _mat3_identity() -> Mat3:
+    return ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+
+
+def _mat3_mul(a: Mat3, b: Mat3) -> Mat3:
+    return (
+        (
+            a[0][0] * b[0][0] + a[0][1] * b[1][0] + a[0][2] * b[2][0],
+            a[0][0] * b[0][1] + a[0][1] * b[1][1] + a[0][2] * b[2][1],
+            a[0][0] * b[0][2] + a[0][1] * b[1][2] + a[0][2] * b[2][2],
+        ),
+        (
+            a[1][0] * b[0][0] + a[1][1] * b[1][0] + a[1][2] * b[2][0],
+            a[1][0] * b[0][1] + a[1][1] * b[1][1] + a[1][2] * b[2][1],
+            a[1][0] * b[0][2] + a[1][1] * b[1][2] + a[1][2] * b[2][2],
+        ),
+        (
+            a[2][0] * b[0][0] + a[2][1] * b[1][0] + a[2][2] * b[2][0],
+            a[2][0] * b[0][1] + a[2][1] * b[1][1] + a[2][2] * b[2][1],
+            a[2][0] * b[0][2] + a[2][1] * b[1][2] + a[2][2] * b[2][2],
+        ),
+    )
+
+
+def _mat3_vec(m: Mat3, v: Vec3) -> Vec3:
+    return (
+        m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2],
+        m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2],
+        m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2],
+    )
+
+
+def _rodrigues_mat3(axis: Vec3, angle_rad: float) -> Mat3:
+    ux, uy, uz = axis
+    c = math.cos(angle_rad)
+    s = math.sin(angle_rad)
+    omc = 1.0 - c
+    return (
+        (c + ux * ux * omc, ux * uy * omc - uz * s, ux * uz * omc + uy * s),
+        (uy * ux * omc + uz * s, c + uy * uy * omc, uy * uz * omc - ux * s),
+        (uz * ux * omc - uy * s, uz * uy * omc + ux * s, c + uz * uz * omc),
+    )
+
+
+def _load_stl_triangles(path: Path) -> list[Tri3]:
+    """Load triangles from binary STL (with ASCII STL fallback), pure stdlib."""
+    data = path.read_bytes()
+    if len(data) >= 84:
+        tri_count = struct.unpack_from("<I", data, 80)[0]
+        if 84 + tri_count * 50 == len(data):
+            tris: list[Tri3] = []
+            unpack = struct.Struct("<3f3f3f3fH").unpack_from
+            offset = 84
+            for _ in range(tri_count):
+                vals = unpack(data, offset)
+                tris.append(
+                    (
+                        (vals[3], vals[4], vals[5]),
+                        (vals[6], vals[7], vals[8]),
+                        (vals[9], vals[10], vals[11]),
+                    )
+                )
+                offset += 50
+            return tris
+    # ASCII fallback
+    text = data.decode("utf-8", errors="ignore")
+    verts: list[Vec3] = []
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("vertex"):
+            parts = s.split()
+            if len(parts) == 4:
+                verts.append((float(parts[1]), float(parts[2]), float(parts[3])))
+    return [(verts[i], verts[i + 1], verts[i + 2]) for i in range(0, len(verts) - 2, 3)]
+
+
+def _transform_tris(tris: list[Tri3], rot: Mat3, trans: Vec3) -> list[Tri3]:
+    return [
+        (
+            _v_add(_mat3_vec(rot, a), trans),
+            _v_add(_mat3_vec(rot, b), trans),
+            _v_add(_mat3_vec(rot, c), trans),
+        )
+        for a, b, c in tris
+    ]
+
+
+def _tri_bbox(tri: Tri3) -> BBox3:
+    a, b, c = tri
+    return (
+        min(a[0], b[0], c[0]),
+        min(a[1], b[1], c[1]),
+        min(a[2], b[2], c[2]),
+        max(a[0], b[0], c[0]),
+        max(a[1], b[1], c[1]),
+        max(a[2], b[2], c[2]),
+    )
+
+
+def _mesh_bbox(tris: list[Tri3]) -> BBox3:
+    if not tris:
+        return (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    xs = [v[0] for t in tris for v in t]
+    ys = [v[1] for t in tris for v in t]
+    zs = [v[2] for t in tris for v in t]
+    return (min(xs), min(ys), min(zs), max(xs), max(ys), max(zs))
+
+
+def _bbox_overlap(a: BBox3, b: BBox3, pad: float = 0.0) -> bool:
+    return (
+        a[0] <= b[3] + pad and a[3] >= b[0] - pad
+        and a[1] <= b[4] + pad and a[4] >= b[1] - pad
+        and a[2] <= b[5] + pad and a[5] >= b[2] - pad
+    )
+
+
+def _segment_intersects_tri(p0: Vec3, p1: Vec3, tri: Tri3, tol: float = 1e-4) -> bool:
+    """Moller-Trumbore ray-segment vs triangle intersection.
+
+    Uses boundary-inclusive barycentric bounds (u, v) so co-aligned sliding
+    solids (e.g. a rack gliding along identical Z/Y planes) still trigger when
+    an edge pierces a face strictly between its endpoints (tol < t < 1 - tol).
+    """
+    a, b, c = tri
+    d = _v_sub(p1, p0)
+    e1 = _v_sub(b, a)
+    e2 = _v_sub(c, a)
+    h = _v_cross(d, e2)
+    det = _v_dot(e1, h)
+    if abs(det) < EPS:
+        return False
+    inv_det = 1.0 / det
+    s = _v_sub(p0, a)
+    u = _v_dot(s, h) * inv_det
+    if u < -1e-6 or u > 1.0 + 1e-6:
+        return False
+    q = _v_cross(s, e1)
+    v = _v_dot(d, q) * inv_det
+    if v < -1e-6 or u + v > 1.0 + 1e-6:
+        return False
+    t = _v_dot(e2, q) * inv_det
+    return tol < t < 1.0 - tol
+
+
+def _tris_intersect(t1: Tri3, t2: Tri3) -> bool:
+    return (
+        _segment_intersects_tri(t1[0], t1[1], t2)
+        or _segment_intersects_tri(t1[1], t1[2], t2)
+        or _segment_intersects_tri(t1[2], t1[0], t2)
+        or _segment_intersects_tri(t2[0], t2[1], t1)
+        or _segment_intersects_tri(t2[1], t2[2], t1)
+        or _segment_intersects_tri(t2[2], t2[0], t1)
+    )
+
+
+def _meshes_intersect(tris_a: list[Tri3], tris_b: list[Tri3]) -> bool:
+    """Broadphase AABB overlap + narrowphase triangle-triangle intersection."""
+    if not tris_a or not tris_b:
+        return False
+    ba = _mesh_bbox(tris_a)
+    bb = _mesh_bbox(tris_b)
+    if not _bbox_overlap(ba, bb, pad=-1e-4):
+        return False
+    overlap_box = (
+        max(ba[0], bb[0]), max(ba[1], bb[1]), max(ba[2], bb[2]),
+        min(ba[3], bb[3]), min(ba[4], bb[4]), min(ba[5], bb[5]),
+    )
+    cand_a = [(t, box) for t in tris_a if _bbox_overlap((box := _tri_bbox(t)), overlap_box)]
+    cand_b = [(t, box) for t in tris_b if _bbox_overlap((box := _tri_bbox(t)), overlap_box)]
+    for ta, boxa in cand_a:
+        for tb, boxb in cand_b:
+            if _bbox_overlap(boxa, boxb, pad=1e-6) and _tris_intersect(ta, tb):
+                return True
+    return False
+
+
+def _compose_affine(r_parent: Mat3, t_parent: Vec3, r_local: Mat3, t_local: Vec3) -> tuple[Mat3, Vec3]:
+    return _mat3_mul(r_parent, r_local), _v_add(_mat3_vec(r_parent, t_local), t_parent)
+
+
+def _joint_local_transform(joint: dict[str, Any], value: float) -> tuple[Mat3, Vec3]:
+    jtype = str(joint.get("type", "")).lower()
+    axis_raw = joint.get("axis")
+    if not isinstance(axis_raw, list) or len(axis_raw) != 3:
+        return _mat3_identity(), (0.0, 0.0, 0.0)
+    axis = _v_norm((float(axis_raw[0]), float(axis_raw[1]), float(axis_raw[2])))
+    if axis is None:
+        return _mat3_identity(), (0.0, 0.0, 0.0)
+    if jtype == "prismatic":
+        return _mat3_identity(), (axis[0] * value, axis[1] * value, axis[2] * value)
+    if jtype in ("revolute", "four_bar"):
+        pivot_raw = joint.get("pivot_mm", [0.0, 0.0, 0.0])
+        pivot = (float(pivot_raw[0]), float(pivot_raw[1]), float(pivot_raw[2]))
+        rot = _rodrigues_mat3(axis, math.radians(value))
+        rp = _mat3_vec(rot, pivot)
+        return rot, _v_sub(pivot, rp)
+    return _mat3_identity(), (0.0, 0.0, 0.0)
+
+
+def _eval_joint_world_transforms(
+    joints_by_id: dict[str, dict[str, Any]],
+    values: dict[str, float],
+) -> dict[str, tuple[Mat3, Vec3]]:
+    cache: dict[str, tuple[Mat3, Vec3]] = {}
+
+    def resolve(jid: str, visiting: set[str]) -> tuple[Mat3, Vec3]:
+        if jid in cache:
+            return cache[jid]
+        if jid in visiting or jid not in joints_by_id:
+            return _mat3_identity(), (0.0, 0.0, 0.0)
+        visiting.add(jid)
+        j = joints_by_id[jid]
+        parent = str(j.get("parent", "base") or "base")
+        r_loc, t_loc = _joint_local_transform(j, values.get(jid, 0.0))
+        if parent == "base" or parent not in joints_by_id:
+            res = (r_loc, t_loc)
+        else:
+            r_p, t_p = resolve(parent, visiting)
+            res = _compose_affine(r_p, t_p, r_loc, t_loc)
+        visiting.discard(jid)
+        cache[jid] = res
+        return res
+
+    for jid in joints_by_id:
+        resolve(jid, set())
+    return cache
+
+
+def _apply_couplings(
+    values: dict[str, float],
+    couplings: list[dict[str, Any]],
+) -> dict[str, float]:
+    out = dict(values)
+    for _ in range(max(1, len(couplings))):
+        for c in couplings:
+            if not isinstance(c, dict):
+                continue
+            drv = c.get("driver_joint")
+            drn = c.get("driven_joint")
+            if drv in out and isinstance(drn, str):
+                ratio = float(c.get("ratio", 1.0))
+                offset = float(c.get("offset", 0.0))
+                out[drn] = ratio * out[drv] + offset
+    return out
+
+
+def _sample_poses(
+    joints: list[dict[str, Any]],
+    couplings: list[dict[str, Any]],
+    sample_steps: int,
+) -> list[dict[str, float]]:
+    driven_ids = {str(c.get("driven_joint")) for c in couplings if isinstance(c, dict) and c.get("driven_joint")}
+    defaults: dict[str, float] = {
+        str(j["id"]): float(j.get("default", 0.0)) for j in joints if isinstance(j, dict) and j.get("id")
+    }
+    drivers = [j for j in joints if isinstance(j, dict) and j.get("id") and str(j["id"]) not in driven_ids]
+    if not drivers:
+        return [_apply_couplings(defaults, couplings)]
+
+    steps = max(5, min(73, int(sample_steps)))
+    poses: list[dict[str, float]] = []
+    seen: set[tuple[tuple[str, float], ...]] = set()
+
+    def push(raw: dict[str, float]) -> None:
+        full = _apply_couplings(raw, couplings)
+        key = tuple(sorted((k, round(v, 5)) for k, v in full.items()))
+        if key not in seen:
+            seen.add(key)
+            poses.append(full)
+
+    for drv in drivers:
+        rng = drv.get("range", [0.0, 0.0])
+        lo, hi = float(rng[0]), float(rng[1])
+        for i in range(steps):
+            t = i / (steps - 1) if steps > 1 else 0.0
+            raw = dict(defaults)
+            raw[str(drv["id"])] = lo + (hi - lo) * t
+            push(raw)
+
+    if 2 <= len(drivers) <= 4:
+        corners = [(float(d["range"][0]), float(d["range"][1])) for d in drivers]
+        for combo in itertools.product(*corners):
+            raw = dict(defaults)
+            for drv, val in zip(drivers, combo):
+                raw[str(drv["id"])] = val
+            push(raw)
+
+    return poses
+
+
+def check_kinematics_sweep_3d(
+    kinematics: Any,
+    stl_dir: Path,
+    failures: list[str],
+    warnings: list[str],
+    evaluated: set[str],
+) -> dict[str, Any]:
+    """Verify 3D multi-pose swept collision for a fab-kinematics/v1 contract."""
+    rule = "MECH-SWEEP-02"
+    evaluated.add(rule)
+    result: dict[str, Any] = {
+        "schema": "fab-kinematics/v1",
+        "stl_dir": str(stl_dir),
+        "poses_checked": 0,
+        "part_count": 0,
+        "collisions": [],
+    }
+    if not isinstance(kinematics, dict) or kinematics.get("schema") != "fab-kinematics/v1":
+        _fail(failures, rule, "kinematics must be an object with schema='fab-kinematics/v1'.", "E1_datasheet")
+        return result
+    joints = kinematics.get("joints")
+    if not isinstance(joints, list) or not joints:
+        _fail(failures, rule, "kinematics.joints must be a non-empty list.", "E1_datasheet")
+        return result
+    if not stl_dir.is_dir():
+        _fail(failures, rule, "--stl-dir '" + str(stl_dir) + "' is not a directory.", "E1_datasheet")
+        return result
+
+    joints_by_id: dict[str, dict[str, Any]] = {}
+    part_to_joint: dict[str, str] = {}
+    for j in joints:
+        if not isinstance(j, dict) or not j.get("id"):
+            _fail(failures, rule, "Each entry in kinematics.joints must be an object with 'id'.", "E1_datasheet")
+            return result
+        jid = str(j["id"])
+        joints_by_id[jid] = j
+        for p in j.get("parts", []) or []:
+            part_to_joint[str(p)] = jid
+
+    static_parts = [str(p) for p in (kinematics.get("static_parts") or [])]
+    all_parts = sorted(set(part_to_joint.keys()) | set(static_parts))
+    loaded_tris: dict[str, list[Tri3]] = {}
+    missing: list[str] = []
+    for pname in all_parts:
+        fpath = stl_dir / pname
+        if not fpath.is_file():
+            missing.append(pname)
+            continue
+        loaded_tris[pname] = _load_stl_triangles(fpath)
+    result["part_count"] = len(loaded_tris)
+    if missing:
+        _fail(failures, rule, "Missing STL files for 3D sweep check: " + ", ".join(missing) + ".", "E1_datasheet")
+        return result
+    if len(all_parts) < 2:
+        _warn(warnings, rule, "kinematics lists fewer than 2 STL parts; 3D swept collision check skipped.")
+        return result
+
+    ignore_pairs: set[tuple[str, str]] = set()
+    for pair in kinematics.get("ignore_pairs") or []:
+        if isinstance(pair, list) and len(pair) == 2:
+            a, b = sorted((str(pair[0]), str(pair[1])))
+            ignore_pairs.add((a, b))
+
+    couplings = kinematics.get("couplings") or []
+    sample_steps = kinematics.get("sample_steps", 21)
+    poses = _sample_poses(joints, couplings, sample_steps)
+    result["poses_checked"] = len(poses)
+
+    collisions: list[dict[str, Any]] = []
+    for pose in poses:
+        xforms = _eval_joint_world_transforms(joints_by_id, pose)
+        transformed: dict[str, list[Tri3]] = {}
+        for pname in all_parts:
+            if pname in part_to_joint:
+                rot, trans = xforms[part_to_joint[pname]]
+                transformed[pname] = _transform_tris(loaded_tris[pname], rot, trans)
+            else:
+                transformed[pname] = loaded_tris[pname]
+        for i in range(len(all_parts)):
+            pa = all_parts[i]
+            for j in range(i + 1, len(all_parts)):
+                pb = all_parts[j]
+                pair_key = (pa, pb) if pa < pb else (pb, pa)
+                if pair_key in ignore_pairs:
+                    continue
+                if part_to_joint.get(pa) == part_to_joint.get(pb):
+                    continue
+                if _meshes_intersect(transformed[pa], transformed[pb]):
+                    collisions.append({"part_a": pa, "part_b": pb, "pose": {k: round(v, 3) for k, v in pose.items()}})
+                    if len(collisions) >= 10:
+                        break
+            if len(collisions) >= 10:
+                break
+        if len(collisions) >= 10:
+            break
+
+    result["collisions"] = collisions
+    if collisions:
+        first = collisions[0]
+        _fail(
+            failures, rule,
+            "3D swept collision detected between '" + first["part_a"] + "' and '" + first["part_b"]
+            + "' at pose " + json.dumps(first["pose"], ensure_ascii=False)
+            + " (" + str(len(collisions)) + " hit(s) across " + str(len(poses)) + " pose(s)).",
+            "E2_calc",
+        )
+    return result
+
+
+# ---------------------------------------------------------------------------
 # Top-level entry
 # ---------------------------------------------------------------------------
 
 
-def check_mech_spec(spec: Any) -> dict[str, Any]:
+def check_mech_spec(
+    spec: Any,
+    stl_dir: Path | None = None,
+    kinematics: Any = None,
+) -> dict[str, Any]:
     failures: list[str] = []
     warnings: list[str] = []
     evaluated: set[str] = set()
@@ -788,6 +1230,13 @@ def check_mech_spec(spec: Any) -> dict[str, Any]:
         sweeps = {}
     metrics["sweeps_and_cables"] = _check_sweeps_and_cables(sweeps, failures, warnings, evaluated)
 
+    kin_payload = kinematics if kinematics is not None else spec.get("kinematics")
+    if stl_dir is not None:
+        if kin_payload is None:
+            _warn(warnings, "MECH-SWEEP-02", "--stl-dir provided without kinematics data; 3D swept collision check skipped.", "E1_datasheet")
+        else:
+            metrics["kinematics_sweep_3d"] = check_kinematics_sweep_3d(kin_payload, stl_dir, failures, warnings, evaluated)
+
     return _report(failures, warnings, metrics, evaluated)
 
 
@@ -829,15 +1278,32 @@ def _input_error_report(message: str) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Zero-dependency motion-mechanism safety gate")
     parser.add_argument("spec", type=Path, help="Path to mech-spec.json")
+    parser.add_argument("--stl-dir", type=Path, default=None, help="Directory containing exported STL files for 3D multi-pose swept collision checking")
+    parser.add_argument("--kinematics", type=Path, default=None, help="Optional fab-kinematics/v1 JSON file (overrides spec.kinematics)")
     parser.add_argument("--out", type=Path, default=None, help="Also write the standard JSON report to this path")
     args = parser.parse_args(argv)
+
+    kin_data: Any = None
+    if args.kinematics is not None:
+        try:
+            kin_data = json.loads(args.kinematics.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            report = _input_error_report("Cannot read/parse kinematics file '" + str(args.kinematics) + "': " + str(exc))
+            if args.out is not None:
+                try:
+                    args.out.parent.mkdir(parents=True, exist_ok=True)
+                    args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                except OSError as exc2:
+                    report = _input_error_report("Cannot write report '" + str(args.out) + "': " + str(exc2))
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return 1
 
     try:
         spec = json.loads(args.spec.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         report = _input_error_report("Cannot read/parse mech specification '" + str(args.spec) + "': " + str(exc))
     else:
-        report = check_mech_spec(spec)
+        report = check_mech_spec(spec, stl_dir=args.stl_dir, kinematics=kin_data)
 
     if args.out is not None:
         try:

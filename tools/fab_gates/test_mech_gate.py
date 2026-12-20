@@ -695,5 +695,222 @@ class BearingHousingPrimitiveTests(unittest.TestCase):
             mech_primitives.bearing_housing_spec("608zz", wall_mm=0.0)
 
 
+
+
+def _write_box_stl(path: Path, x0: float, y0: float, z0: float, x1: float, y1: float, z1: float) -> None:
+    """Write a minimal watertight 12-triangle binary STL box."""
+    import struct
+    v = [
+        (x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+        (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1),
+    ]
+    tris = [
+        (0, 2, 1), (0, 3, 2),
+        (4, 5, 6), (4, 6, 7),
+        (0, 1, 5), (0, 5, 4),
+        (2, 3, 7), (2, 7, 6),
+        (0, 4, 7), (0, 7, 3),
+        (1, 2, 6), (1, 6, 5),
+    ]
+    buf = bytearray(80)
+    buf += struct.pack("<I", len(tris))
+    for i0, i1, i2 in tris:
+        buf += struct.pack("<3f", 0.0, 0.0, 0.0)
+        for idx in (i0, i1, i2):
+            buf += struct.pack("<3f", *v[idx])
+        buf += struct.pack("<H", 0)
+    path.write_bytes(bytes(buf))
+
+
+class TestKinematicsSweep3D(unittest.TestCase):
+    """Sprint M3: 3D multi-pose swept collision checking against fab-kinematics/v1."""
+
+    def _setup_pair(self, tmp: Path, arm_box, obstacle_box):
+        _write_box_stl(tmp / "arm.stl", *arm_box)
+        _write_box_stl(tmp / "post.stl", *obstacle_box)
+
+    def test_revolute_sweep_clear_passes(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            self._setup_pair(d, (5.0, -2.0, 0.0, 20.0, 2.0, 4.0), (0.0, 25.0, 0.0, 6.0, 30.0, 6.0))
+            spec = pass_fixture()
+            spec["kinematics"] = {
+                "schema": "fab-kinematics/v1",
+                "static_parts": ["post.stl"],
+                "joints": [
+                    {
+                        "id": "yaw",
+                        "type": "revolute",
+                        "axis": [0, 0, 1],
+                        "pivot_mm": [0, 0, 0],
+                        "range": [0, 90],
+                        "default": 0,
+                        "parts": ["arm.stl"],
+                    }
+                ],
+                "sample_steps": 11,
+            }
+            rep = check_mech_spec(spec, stl_dir=d)
+            self.assertEqual(rep["status"], "PASS", rep["failures"])
+            self.assertEqual(rep["metrics"]["kinematics_sweep_3d"]["poses_checked"], 11)
+            self.assertEqual(rep["metrics"]["kinematics_sweep_3d"]["collisions"], [])
+
+    def test_revolute_sweep_collision_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            # Arm along +X rotates around Z into post on +Y
+            self._setup_pair(d, (5.0, -2.0, 0.0, 25.0, 2.0, 4.0), (-2.0, 15.0, 0.0, 2.0, 22.0, 4.0))
+            spec = pass_fixture()
+            spec["kinematics"] = {
+                "schema": "fab-kinematics/v1",
+                "static_parts": ["post.stl"],
+                "joints": [
+                    {
+                        "id": "yaw",
+                        "type": "revolute",
+                        "axis": [0, 0, 1],
+                        "pivot_mm": [0, 0, 0],
+                        "range": [0, 90],
+                        "default": 0,
+                        "parts": ["arm.stl"],
+                    }
+                ],
+                "sample_steps": 11,
+            }
+            rep = check_mech_spec(spec, stl_dir=d)
+            self.assertEqual(rep["status"], "FAIL")
+            self.assertTrue(any("MECH-SWEEP-02" in f and "3D swept collision" in f for f in rep["failures"]))
+            self.assertTrue(rep["metrics"]["kinematics_sweep_3d"]["collisions"])
+
+    def test_ignore_pairs_suppresses_collision(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            self._setup_pair(d, (5.0, -2.0, 0.0, 25.0, 2.0, 4.0), (-2.0, 15.0, 0.0, 2.0, 22.0, 4.0))
+            spec = pass_fixture()
+            spec["kinematics"] = {
+                "schema": "fab-kinematics/v1",
+                "static_parts": ["post.stl"],
+                "ignore_pairs": [["post.stl", "arm.stl"]],
+                "joints": [
+                    {
+                        "id": "yaw",
+                        "type": "revolute",
+                        "axis": [0, 0, 1],
+                        "pivot_mm": [0, 0, 0],
+                        "range": [0, 90],
+                        "default": 0,
+                        "parts": ["arm.stl"],
+                    }
+                ],
+                "sample_steps": 9,
+            }
+            rep = check_mech_spec(spec, stl_dir=d)
+            self.assertEqual(rep["status"], "PASS", rep["failures"])
+
+    def test_coupled_prismatic_collision_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            self._setup_pair(d, (0.0, 0.0, 0.0, 5.0, 5.0, 5.0), (12.0, 0.0, 0.0, 18.0, 5.0, 5.0))
+            spec = pass_fixture()
+            spec["kinematics"] = {
+                "schema": "fab-kinematics/v1",
+                "static_parts": ["post.stl"],
+                "joints": [
+                    {
+                        "id": "pinion",
+                        "type": "revolute",
+                        "axis": [0, 0, 1],
+                        "pivot_mm": [0, 0, 0],
+                        "range": [0, 90],
+                        "default": 0,
+                        "parts": [],
+                    },
+                    {
+                        "id": "rack",
+                        "type": "prismatic",
+                        "axis": [1, 0, 0],
+                        "range": [0, 20],
+                        "default": 0,
+                        "parts": ["arm.stl"],
+                    },
+                ],
+                "couplings": [
+                    {
+                        "driver_joint": "pinion",
+                        "driven_joint": "rack",
+                        "ratio": 0.2,
+                        "offset": 0.0,
+                        "kind": "rack_pinion",
+                    }
+                ],
+                "sample_steps": 10,
+            }
+            rep = check_mech_spec(spec, stl_dir=d)
+            self.assertEqual(rep["status"], "FAIL")
+            self.assertTrue(any("3D swept collision" in f for f in rep["failures"]))
+
+    def test_cli_stl_dir_and_kinematics_file(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            self._setup_pair(d, (5.0, -2.0, 0.0, 20.0, 2.0, 4.0), (0.0, 25.0, 0.0, 6.0, 30.0, 6.0))
+            spec_p = d / "mech-spec.json"
+            kin_p = d / "kinematics.json"
+            spec_p.write_text(json.dumps(pass_fixture()), encoding="utf-8")
+            kin_p.write_text(
+                json.dumps(
+                    {
+                        "schema": "fab-kinematics/v1",
+                        "static_parts": ["post.stl"],
+                        "joints": [
+                            {
+                                "id": "yaw",
+                                "type": "revolute",
+                                "axis": [0, 0, 1],
+                                "pivot_mm": [0, 0, 0],
+                                "range": [0, 90],
+                                "default": 0,
+                                "parts": ["arm.stl"],
+                            }
+                        ],
+                        "sample_steps": 7,
+                    }
+                ),
+                encoding="utf-8",
+            )
+            proc = subprocess.run(
+                [sys.executable, str(GATE_PATH), str(spec_p), "--stl-dir", str(d), "--kinematics", str(kin_p)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            payload = json.loads(proc.stdout)
+            self.assertEqual(payload["status"], "PASS")
+            self.assertEqual(payload["metrics"]["kinematics_sweep_3d"]["poses_checked"], 7)
+
+    def test_missing_stl_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            spec = pass_fixture()
+            spec["kinematics"] = {
+                "schema": "fab-kinematics/v1",
+                "static_parts": ["missing_base.stl"],
+                "joints": [
+                    {
+                        "id": "yaw",
+                        "type": "revolute",
+                        "axis": [0, 0, 1],
+                        "pivot_mm": [0, 0, 0],
+                        "range": [0, 90],
+                        "default": 0,
+                        "parts": ["missing_arm.stl"],
+                    }
+                ],
+            }
+            rep = check_mech_spec(spec, stl_dir=d)
+            self.assertEqual(rep["status"], "FAIL")
+            self.assertTrue(any("Missing STL" in f for f in rep["failures"]))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
