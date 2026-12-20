@@ -20,6 +20,7 @@
 | Q-0008 | P1 | AI-06、AI-09 | 什么样的 Lesson 才能在下一任务中被 Agent 正确检索、复用、验证或否定？ | 一条真实实验经验卡 + 一次跨任务复用记录 | blocked：等待首个真实实验 |
 | Q-0009 | P2 | AI-06、FA-00 | AI 参与后，哪些基础技能仍需亲手训练，哪些只要求审核能力？ | 人类最低能力清单的实验化评价方案 | queued |
 | Q-0010 | P2 | AI-08、AI-09 | 如何表示结论冲突、版本替代、经验失效和资源弃用，而不丢失历史？ | 冲突／替代关系的最小数据示例 | queued |
+| Q-0011 | P1 | AI-04、FA-02、FA-03 | 如何将「AI 30 秒 WOW 外观流 + 有机外衣/参数化 COTS 内胆混合管线」与真实 Image-to-3D 网格（自动水密抽壳、锥形免内撑承插口、QEM 减面）整合进主线？ | 已完成 [RES-0020](../research/RES-0020-ai-wow-id-and-hybrid-organic-shell-pipeline.md)、[EXP-0104](../experiments/EXP-0104-star-nightlight-hybrid-shell.md)（E3 实物闭环）、[EXP-0105](../experiments/EXP-0105-cloud-nightlight-hybrid-reuse.md)（云朵跨形态零改模复用）、通用引擎 `tools/fab_cad/organic_shell.py`、可选适配器 `tools/adapters/image_to_3d/`、`dfm_gate.py` 低 Z 内腔悬垂告警与 `build_cockpit.py` 浏览器 CMF/透视内胆升级，[LSN-0033](lessons/LSN-0033-hybrid-organic-shell-and-parametric-cots-chassis-e3.md) 已晋级 `validated_pattern` | validated |
 
 ## 入队规则
 

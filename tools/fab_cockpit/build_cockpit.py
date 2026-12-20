@@ -1716,6 +1716,8 @@ html[data-theme="dark"] .dl-btn-page {{ background: var(--teal); color: #0B1117;
           <button id="btnEdges" type="button" class="on" title="快捷键 E">棱线</button>
           <button id="btnGhost" type="button">幽灵</button>
           {ctx_btn_html}
+          <select id="cmfPreset" title="浏览器实时 CMF 材质预演"><option value="original">CMF: 原设</option><option value="matte_pla">磨砂白 PLA</option><option value="warm_diffuser">半透暖光</option><option value="walnut">胡桃木</option><option value="matte_metal">哑光金属</option></select>
+          <button id="btnXray" type="button" title="一键透视外壳查看内部 COTS 实模">透视内胆</button>
           <span id="hudInfo" style="margin-left:auto;color:#D4D4D8;"></span>
         </div>
       </div>
@@ -1984,6 +1986,15 @@ let explodeMode = 'axial'; // 'axial' (Z) | 'radial'
 let globalOpacity = 1.0;
 let orthoMode = false;
 let ghost = false, showCtx = true, showEdges = true, matrixMode = false;
+let cmfPreset = 'original', xrayMode = false;
+const CMF_PRESETS = {{
+  original: null,
+  matte_pla: {{ rgb: [0.93, 0.92, 0.89], alpha: 1.0, matParams: [0.06, 12.0, 0.0] }},
+  warm_diffuser: {{ rgb: [1.0, 0.91, 0.72], alpha: 0.78, matParams: [0.12, 20.0, 0.28] }},
+  walnut: {{ rgb: [0.42, 0.27, 0.17], alpha: 1.0, matParams: [0.14, 24.0, 0.0] }},
+  matte_metal: {{ rgb: [0.64, 0.67, 0.71], alpha: 1.0, matParams: [0.46, 56.0, 0.0] }},
+}};
+const DEFAULT_MAT_PARAMS = [0.17, 32.0, 0.0];
 let selectedId = null, soloId = null, hoveredId = null;
 const hiddenIds = new Set();
 let activeStepIdx = -1;
@@ -2086,6 +2097,7 @@ const fsSrc = `
   precision mediump float;
   uniform vec4 uColor; uniform float uUnlit; uniform vec3 uEye; uniform float uBoost;
   uniform vec3 uLight1; uniform vec3 uLight2;
+  uniform vec3 uMatParams;
   uniform vec4 uClipPlane; uniform float uClipEnabled;
   varying vec3 vNrm; varying vec3 vWorldPos;
   void main() {{
@@ -2099,10 +2111,10 @@ const fsSrc = `
     float d2 = max(dot(n, uLight2), 0.0) * 0.28;
     float hemi = 0.28 + 0.12 * (n.z * 0.5 + 0.5);
     vec3 h1 = normalize(uLight1 + v);
-    float spec = pow(max(dot(n, h1), 0.0), 32.0) * 0.17;
+    float spec = pow(max(dot(n, h1), 0.0), max(1.0, uMatParams.y)) * uMatParams.x;
     float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.11;
     vec3 col = isBack && uClipEnabled > 0.5 ? mix(uColor.rgb * 0.62, vec3(0.95, 0.45, 0.14), 0.26) : uColor.rgb;
-    vec3 base = col * min(1.16, hemi + d1 + d2) + vec3(spec) + col * rim;
+    vec3 base = col * min(1.16, hemi + d1 + d2) + vec3(spec) + col * rim + col * uMatParams.z;
     base = mix(base, vec3(1.0, 0.95, 0.80), uBoost * 0.24);
     gl_FragColor = vec4(min(base, vec3(1.0)), uColor.a);
   }}`;
@@ -2110,7 +2122,7 @@ const fsSrc = `
 function compileShader(type, src) {{
   const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s;
 }}
-let prog, aPos, aNrm, uMVP, uShift, uColor, uUnlit, uEye, uBoost, uLight1, uLight2, uClipPlane, uClipEnabled;
+let prog, aPos, aNrm, uMVP, uShift, uColor, uUnlit, uEye, uBoost, uLight1, uLight2, uMatParams, uClipPlane, uClipEnabled;
 let gridMinorBuf, gridMinorCount = 0, gridMajorBuf, gridMajorCount = 0, originAxesBuf, gridStepMm = 10;
 let dynLineBuf, dynTriBuf;
 let pickFbo = null, pickTex = null, pickDepth = null, pickW = 0, pickH = 0;
@@ -2154,6 +2166,7 @@ if (gl) {{
   uBoost = gl.getUniformLocation(prog, 'uBoost');
   uLight1 = gl.getUniformLocation(prog, 'uLight1');
   uLight2 = gl.getUniformLocation(prog, 'uLight2');
+  uMatParams = gl.getUniformLocation(prog, 'uMatParams');
   uClipPlane = gl.getUniformLocation(prog, 'uClipPlane');
   uClipEnabled = gl.getUniformLocation(prog, 'uClipEnabled');
   dynLineBuf = gl.createBuffer();
@@ -2273,7 +2286,7 @@ function getProjView(cw, ch) {{
   return {{ eye, proj, view, mvp: mul4(proj, view) }};
 }}
 
-function drawItemSolid(it, shift, rgba, unlit, boost = 0.0) {{
+function drawItemSolid(it, shift, rgba, unlit, boost = 0.0, matParams = null) {{
   if (!it.vCount) return;
   gl.bindBuffer(gl.ARRAY_BUFFER, it.vBuf);
   gl.enableVertexAttribArray(aPos);
@@ -2289,6 +2302,7 @@ function drawItemSolid(it, shift, rgba, unlit, boost = 0.0) {{
   gl.uniform4fv(uColor, rgba);
   gl.uniform1f(uUnlit, unlit ? 1.0 : 0.0);
   gl.uniform1f(uBoost, boost);
+  gl.uniform3fv(uMatParams, matParams || DEFAULT_MAT_PARAMS);
   if (it.indexed) {{
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, it.iBuf);
     gl.drawElements(gl.TRIANGLES, it.vCount, it.idxType, 0);
@@ -2502,7 +2516,11 @@ function render3D() {{
     const shift = getItemShift(it);
     const isSel = selectedId && gid === selectedId;
     const isHov = hoveredId && gid === hoveredId && !isSel;
+    const preset = (!it._isCtx && CMF_PRESETS[cmfPreset]) ? CMF_PRESETS[cmfPreset] : null;
+    const drawRgb = preset ? preset.rgb : it.rgb;
+    const matParams = preset ? preset.matParams : DEFAULT_MAT_PARAMS;
     let baseAlpha = it._isCtx ? (matrixMode ? Math.max(it.alpha, 0.88) : it.alpha) : ((typeof it.opacity === 'number' && it.opacity >= 0.05) ? it.opacity : 1.0);
+    if (preset && preset.alpha < 0.99) baseAlpha = Math.min(baseAlpha, preset.alpha);
     if (!it._isCtx && !isSel) baseAlpha = Math.min(baseAlpha, globalOpacity);
     let alpha = baseAlpha;
 
@@ -2517,11 +2535,15 @@ function render3D() {{
       const isDim = (selectedId && !isSel) || (ghost && !isSel);
       if (isDim) alpha = Math.min(0.14, baseAlpha);
     }}
+    if (xrayMode && !soloId) {{
+      if (!it._isCtx) alpha = Math.min(alpha, 0.30);
+      else alpha = Math.max(alpha, 0.96);
+    }}
 
     if (alpha < 0.99) {{
       const wc = getItemWorldCenter(it);
       const d2 = (wc[0]-eye[0])**2 + (wc[1]-eye[1])**2 + (wc[2]-eye[2])**2;
-      transparent.push({{ it, shift, alpha, isSel, isHov, d2 }});
+      transparent.push({{ it, shift, alpha, isSel, isHov, d2, drawRgb, matParams }});
     }} else {{
       if (it.shape === 'cots_model') {{
         gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -2530,7 +2552,7 @@ function render3D() {{
         gl.disable(gl.CULL_FACE);
         gl.enable(gl.POLYGON_OFFSET_FILL);
       }}
-      drawItemSolid(it, shift, [it.rgb[0], it.rgb[1], it.rgb[2], 1.0], false, isSel ? 1.0 : (isHov ? 0.55 : 0.0));
+      drawItemSolid(it, shift, [drawRgb[0], drawRgb[1], drawRgb[2], 1.0], false, isSel ? 1.0 : (isHov ? 0.55 : 0.0), matParams);
       if (showEdges && it.eCount) {{
         drawItemEdges(it, shift, isSel ? [0.06, 0.46, 0.43, 0.72] : (isHov ? [0.85, 0.47, 0.02, 0.70] : [0.09, 0.09, 0.11, 0.34]));
       }}
@@ -2542,10 +2564,10 @@ function render3D() {{
   // Back-to-front depth-sorted transparency (eliminates alpha order artifacts)
   transparent.sort((a, b) => b.d2 - a.d2);
   gl.depthMask(false);
-  for (const {{ it, shift, alpha, isSel, isHov }} of transparent) {{
-    drawItemSolid(it, shift, [it.rgb[0], it.rgb[1], it.rgb[2], alpha], false, isSel ? 0.75 : (isHov ? 0.45 : 0.0));
+  for (const {{ it, shift, alpha, isSel, isHov, drawRgb, matParams }} of transparent) {{
+    drawItemSolid(it, shift, [drawRgb[0], drawRgb[1], drawRgb[2], alpha], false, isSel ? 0.75 : (isHov ? 0.45 : 0.0), matParams);
     if (showEdges && alpha >= 0.16 && it.eCount) {{
-      drawItemEdges(it, shift, isSel ? [0.06, 0.46, 0.43, 0.65] : [it.rgb[0]*0.4, it.rgb[1]*0.4, it.rgb[2]*0.4, Math.min(0.48, alpha * 0.58)]);
+      drawItemEdges(it, shift, isSel ? [0.06, 0.46, 0.43, 0.65] : [drawRgb[0]*0.4, drawRgb[1]*0.4, drawRgb[2]*0.4, Math.min(0.48, alpha * 0.58)]);
     }}
   }}
   gl.depthMask(true);
@@ -3075,6 +3097,19 @@ document.getElementById('explodeMode').onchange = e => {{ explodeMode = e.target
 document.getElementById('opacityRange').oninput = e => {{ globalOpacity = e.target.value / 100; render3D(); }};
 document.getElementById('btnEdges').onclick = e => {{ showEdges = !showEdges; e.target.classList.toggle('on', showEdges); render3D(); }};
 document.getElementById('btnGhost').onclick = e => {{ ghost = !ghost; e.target.classList.toggle('on', ghost); render3D(); }};
+const selCmf = document.getElementById('cmfPreset');
+if (selCmf) selCmf.onchange = e => {{ cmfPreset = e.target.value; render3D(); }};
+const btnXray = document.getElementById('btnXray');
+if (btnXray) btnXray.onclick = e => {{
+  xrayMode = !xrayMode;
+  e.target.classList.toggle('on', xrayMode);
+  if (xrayMode && !showCtx) {{
+    showCtx = true;
+    const bCtx = document.getElementById('btnContext');
+    if (bCtx) bCtx.classList.add('on');
+  }}
+  render3D();
+}};
 const btnCtx = document.getElementById('btnContext');
 if (btnCtx) btnCtx.onclick = e => {{
   showCtx = !showCtx; e.target.classList.toggle('on', showCtx);

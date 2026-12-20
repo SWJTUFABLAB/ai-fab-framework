@@ -1,0 +1,52 @@
+{
+  "gate": "cots_clearance_gate",
+  "project": "云朵智能夜灯｜有机外衣跨形态复用 + 零改模 COTS 内胆验证",
+  "manifest": "/Users/leonfeng/Baiduyun/柴火创客空间/空间改造/ai-digital-fabrication/experiments/EXP-0105-cloud-nightlight-hybrid-reuse/guide/cockpit-manifest.json",
+  "overall": "PASS",
+  "summary": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "id": "COTS-COLL-01",
+      "target": "Seeed Studio XIAO ESP32-C3 (实模 GLB)",
+      "status": "PASS",
+      "measured_mm": 0.319,
+      "required_mm": 0.3,
+      "detail": "No penetration; min clearance = 0.319 mm (>= 0.30 mm)"
+    },
+    {
+      "id": "COTS-PORT-01",
+      "target": "Seeed Studio XIAO ESP32-C3 (实模 GLB):USB_C",
+      "status": "PASS",
+      "measured_mm": 18.0,
+      "required_mm": 18.0,
+      "world_port_xyz_mm": [
+        22.23,
+        0.0,
+        6.91
+      ],
+      "world_axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "detail": "Port 'USB_C' (11.0x6.5mm x 18.0mm corridor) unobstructed"
+    },
+    {
+      "id": "COTS-INS-01",
+      "target": "Seeed Studio XIAO ESP32-C3 (实模 GLB)",
+      "status": "PASS",
+      "measured_mm": 30.0,
+      "required_mm": 0.0,
+      "insert_dir": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "detail": "Insertion path along [0.0, 0.0, 1.0] is unobstructed"
+    }
+  ]
+}

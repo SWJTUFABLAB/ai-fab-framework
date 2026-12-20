@@ -1,0 +1,41 @@
+{
+  "id": "image_to_3d",
+  "name": "Image-to-3D Organic Shell Adapter (Hunyuan3D / Tripo / Meshy CLI)",
+  "domain": "cad",
+  "capabilities": [
+    "cad.image_to_3d_mesh",
+    "cad.organic_outer_shell_input"
+  ],
+  "profiles": [
+    "fablab-full"
+  ],
+  "license": "Apache-2.0 / Commercial-API-BYOK",
+  "isolation": "subprocess",
+  "read_only_default": true,
+  "min_version": "0.1.0",
+  "recommended_version": "1.0.0",
+  "fallback_to": "tools/fab_cad/organic_shell.py",
+  "probe": {
+    "binaries": [
+      "hunyuan3d-cli",
+      "tripo-cli",
+      "meshy-cli"
+    ],
+    "env_vars": [
+      "IMAGE_TO_3D_CLI",
+      "TRIPO_API_KEY",
+      "MESHY_API_KEY",
+      "HUNYUAN3D_ENDPOINT"
+    ],
+    "extra_paths": [],
+    "version_args": [
+      "--version"
+    ],
+    "run_version_probe": true
+  },
+  "install_hints": {
+    "macos": "Optional: install a local/BYOK Image-to-3D CLI (hunyuan3d-cli / tripo-cli / meshy-cli) or set IMAGE_TO_3D_CLI, then pipe its raw STL into tools/fab_cad/organic_shell.py:build_organic_shell_from_stl().",
+    "linux": "Optional: install a local/BYOK Image-to-3D CLI or set IMAGE_TO_3D_CLI; core repo falls back cleanly to pure-NumPy 3D SDF in tools/fab_cad/organic_shell.py.",
+    "windows": "Optional: configure IMAGE_TO_3D_CLI or BYOK API key; otherwise use tools/fab_cad/organic_shell.py directly with zero external dependencies."
+  }
+}

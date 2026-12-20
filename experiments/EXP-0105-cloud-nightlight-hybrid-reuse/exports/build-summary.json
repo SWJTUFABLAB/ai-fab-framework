@@ -1,0 +1,40 @@
+{
+  "experiment": "EXP-0105",
+  "title": "Cloud Smart Night Light (Second-Shape Cross-Reuse of EXP-0104 COTS Base)",
+  "reused_base": {
+    "source": "experiments/EXP-0104-star-nightlight-hybrid-shell/exports/star-chassis-base.stl",
+    "local_copy": "exports/shared-chassis-base.stl",
+    "sha256": "c2d1f632e1007d0400c08a1d51c906a9d4ebae70f35eeb98520d7ebed2f7fa1e",
+    "byte_identical": true
+  },
+  "collar_contract": {
+    "collar_od_mm": 58.5,
+    "base_pocket_id_mm": 59.0,
+    "slip_clearance_per_side_mm": 0.25,
+    "wall_mm": 2.6,
+    "taper_slope": 0.78
+  },
+  "shell": {
+    "file": "cloud-diffuser-shell.stl",
+    "print_file": "cloud-diffuser-shell-print.stl",
+    "triangles": 100816,
+    "grid_shape": [
+      66,
+      40,
+      50
+    ],
+    "wall_mm": 2.6,
+    "collar_od_mm": 58.5,
+    "build_sec": 0.23,
+    "bbox_min": [
+      -53.48,
+      -29.24,
+      14.2
+    ],
+    "bbox_max": [
+      52.97,
+      29.31,
+      79.48
+    ]
+  }
+}

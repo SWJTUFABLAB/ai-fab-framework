@@ -583,6 +583,21 @@ def run_dfm_gate(
         for f in files
         if f["unsupported_flat_overhangs"]
     ]
+    low_z_interior_overhang_parts = []
+    for f in files:
+        low_z = [
+            isl
+            for isl in f["unsupported_flat_overhangs"]
+            if isl["z_above_bed_mm"] < 25.0 and isl["area_mm2"] >= 150.0
+        ]
+        if low_z:
+            low_z_interior_overhang_parts.append({
+                "file": f["file"],
+                "island_count": len(low_z),
+                "max_island_area_mm2": low_z[0]["area_mm2"],
+                "min_z_above_bed_mm": min(x["z_above_bed_mm"] for x in low_z),
+                "islands": low_z,
+            })
     cantilever_overhang_rib_parts = [
         {
             "file": f["file"],
@@ -653,6 +668,21 @@ def run_dfm_gate(
             "Root internal brackets/cradles directly to the floor (no mushroom-head floating shelves), "
             "add 45-deg self-supporting chamfers under bayonet lugs/ledges, flip/split the part, or "
             "pass `--allow-supports` only if slicer supports are explicitly planned."
+        )
+    if low_z_interior_overhang_parts and allow_supports:
+        lz_items = []
+        for p in low_z_interior_overhang_parts:
+            top = p["islands"][0]
+            lz_items.append(
+                f"{p['file']} ({p['island_count']} island(s), max={top['area_mm2']} mm2 "
+                f"at z+{top['z_above_bed_mm']}mm, center={top['centroid_mm']})"
+            )
+        hints.append(
+            f"LOW_Z_INTERIOR_OVERHANG [WARN]: {'; '.join(lz_items)}. Even with `--allow-supports`, "
+            "large flat downward islands (>=150 mm2) at z < 25 mm above the build plate typically indicate "
+            "an unintended internal collar ceiling/step that traps dense tree supports inside a narrow cavity "
+            "(LSN-0033). Replace flat internal ceilings with a <=40-deg self-supporting conical transition "
+            "into the inner wall."
         )
     if cantilever_overhang_rib_parts and not allow_supports:
         cr_items = []
@@ -753,6 +783,7 @@ def run_dfm_gate(
         "fdm_micro_parts_lt_1cm3": micro_parts,
         "high_overhang_parts": high_overhang,
         "unsupported_flat_overhang_parts": unsupported_flat_overhang_parts,
+        "low_z_interior_overhang_parts": low_z_interior_overhang_parts,
         "cantilever_overhang_rib_parts": cantilever_overhang_rib_parts,
         "fragile_vertical_pin_parts": fragile_vertical_pin_parts,
         "low_bottom_contact_parts": low_contact_parts,

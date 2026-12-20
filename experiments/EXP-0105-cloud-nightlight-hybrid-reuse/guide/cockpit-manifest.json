@@ -1,0 +1,121 @@
+{
+  "case_id": "EXP-0105",
+  "title": "云朵智能夜灯｜有机外衣跨形态复用 + 零改模 COTS 内胆验证",
+  "title_en": "Cloud Smart Night Light (Organic Shell Cross-Shape Reuse Validation)",
+  "subtitle": "EXP-0105 跨形态复用实验：调用 tools/fab_cad/organic_shell.py 生成 2.6 mm 均匀壁厚柔光云朵壳，100% 字节级零修改复用 EXP-0104 的 Ø68×20 mm Seeed XIAO ESP32-C3 底座内胆",
+  "version": "v1.0",
+  "stage": 4,
+  "language": "zh-CN",
+  "badges": [
+    {"label": "EXP-0105 跨形态复用", "tone": "ok"},
+    {"label": "DFM 2-Manifold PASS", "tone": "ok"},
+    {"label": "COTS 实模门禁 PASS", "tone": "ok"},
+    {"label": "底座零改模复用", "tone": "ok"}
+  ],
+  "maker_summary": {
+    "audience": "桌面云朵柔光智能夜灯 · 验证「一套 COTS 内胆 × 多套有机外衣」通用引擎（Q-0011 / LSN-0033）",
+    "equipment": ["Bambu Lab A1 (0.4 mm 喷嘴 / 0.20 mm 层高)", "暖白/乳白透光 PLA + 哑光深灰/胡桃木 PLA"],
+    "power": "USB-C 5V / <= 500 mA（XIAO ESP32-C3 + WS2812B 7-LED 柔光灯环）",
+    "serviceability": "免胶水插槽滑配（+0.25 mm/侧），同一底座可在星星壳与云朵壳之间 3 秒换装"
+  },
+  "prd_summary": {
+    "goal": "验证 tools/fab_cad/organic_shell.py 能否在零改动 EXP-0104 参数化底座（Ø59.0 mm 承插槽）的前提下，快速生成第二款截然不同的有机柔光外衣（5 瓣饱满云朵），并通过 DFM、COTS 与 <6 MB 离线驾驶舱全部门禁。",
+    "states": [
+      "暖白呼吸夜灯模式（默认 2700K 柔和漫反射）",
+      "Wi-Fi / Home Assistant 调光与情景色温切换",
+      "与 EXP-0104 星星灯罩共用同一 XIAO 底座，实现免工具快速换壳"
+    ],
+    "in_scope": [
+      "调用 tools/fab_cad/organic_shell.py 生成 5 瓣云朵 2.6 mm 均匀壁厚外衣 + 38° 自支撑敞口锥形裙边",
+      "100% 字节级复用 EXP-0104 的 star-chassis-base.stl（零重新建模）",
+      "验证 dfm_gate.py（含 LSN-0033 低 Z 内腔悬垂检测）、cots_clearance_gate.py 与 CMF/透视内胆 3D 驾驶舱"
+    ],
+    "out_of_scope": [
+      "本实验聚焦几何引擎复用与门禁验证，不含额外定制 PCB"
+    ]
+  },
+  "parts": [
+    {
+      "id": "shared_chassis_base",
+      "name": "复用 COTS 底座内胆 (EXP-0104 同款)",
+      "stl": "../exports/shared-chassis-base.stl",
+      "color": "#52525B",
+      "opacity": 1.0,
+      "category": "printed",
+      "step": 1,
+      "process": "FDM 免支撑 · 字节级复用 EXP-0104 底座",
+      "qty": 1,
+      "note": "Ø68×20 mm · Ø59.0 mm 承插槽 · 内置 XIAO 导轨 + 45° 人字顶 USB-C 窗"
+    },
+    {
+      "id": "cloud_diffuser_shell",
+      "name": "有机 5 瓣云朵柔光外衣 (Cloud Shell)",
+      "stl": "../exports/cloud-diffuser-shell.stl",
+      "color": "#FEF3C7",
+      "opacity": 0.55,
+      "category": "printed",
+      "step": 2,
+      "process": "FDM 树状支撑（仅底板） · 暖白透光 PLA",
+      "qty": 1,
+      "note": "organic_shell.py 生成 · 2.6 mm 均匀壁厚 · 38° 自支撑敞口锥形裙边（0 内腔平悬垂）"
+    }
+  ],
+  "context_volumes": [
+    {
+      "id": "xiao_esp32c3",
+      "name": "Seeed Studio XIAO ESP32-C3 (实模 GLB)",
+      "shape": "cots_model",
+      "model": "xiao-esp32c3",
+      "position": [11.0, 0.0, 4.3],
+      "rotation_deg": [0, 0, 0],
+      "category": "electronics",
+      "step": 1,
+      "clearance_mm": 0.3,
+      "insert_dir": [0, 0, 1],
+      "note": "SKU 113991054 · 底部 Z=4.3 mm，USB-C 朝向 +X 背窗；可在 3D 视口点击「透视内胆」与 CMF 材质切换实时预演"
+    }
+  ],
+  "hardware_items": [
+    {
+      "name": "WS2812B 7-LED 圆形灯环（Ø23 mm）",
+      "category": "electronics",
+      "qty": 1,
+      "spec": "粘贴于底座中心，3 线直连 XIAO 5V/GND/D0"
+    },
+    {
+      "name": "3M VHB 0.4 mm 双面缓冲胶贴",
+      "category": "fasteners",
+      "qty": 1,
+      "spec": "将 XIAO ESP32-C3 固定于导轨内"
+    }
+  ],
+  "assembly_steps": [
+    {
+      "step": 1,
+      "title": "复用底座与 XIAO ESP32-C3 内胆就位",
+      "desc": "直接复用已打印好的 EXP-0104 底座（Ø68×20 mm，内置 XIAO ESP32-C3 与 WS2812B 灯环），无需重新打印或改接线。",
+      "parts": ["shared_chassis_base"]
+    },
+    {
+      "step": 2,
+      "title": "扣合有机云朵柔光外衣",
+      "desc": "将云朵外衣底部 Ø58.5 mm 隐藏承插裙边对准底座 Ø59.0 mm 承插槽（+0.25 mm/侧滑配）垂直压合至 Z=14.0 mm 台阶。",
+      "parts": ["cloud_diffuser_shell"]
+    }
+  ],
+  "pins": [
+    {"pin": "5V (VBUS)", "signal": "LED_5V", "device": "WS2812B 7-LED 灯环", "note": "直取 USB-C 5V，软件限流 <= 400 mA"},
+    {"pin": "GND", "signal": "GND", "device": "WS2812B 7-LED 灯环", "note": "共地"},
+    {"pin": "D0 (GPIO2)", "signal": "LED_DIN", "device": "WS2812B 7-LED 灯环", "note": "串接 330 Ω 限流电阻（可选）"}
+  ],
+  "pcb": {
+    "mode": "cots_reference",
+    "title": "复用 Seeed Studio XIAO ESP32-C3 现成 COTS 主控直连 WS2812B 灯环，无需自制 PCB。"
+  },
+  "checklist": [
+    {"gate": "G1", "item": "底座复用校验：shared-chassis-base.stl 与 EXP-0104 底座字节级一致（Ø59.0 mm 槽 vs Ø58.5 mm 云朵裙边）"},
+    {"gate": "G2", "item": "DFM 门禁校验：2-manifold 水密、0 低 Z 内腔平悬垂、壁厚 >= 2.6 mm"},
+    {"gate": "G3", "item": "COTS 门禁校验：XIAO ESP32-C3 实模零碰撞、USB-C 插拔窗口无干涉"},
+    {"gate": "G4", "item": "离线驾驶舱校验：HTML < 6 MB，支持 5 套 CMF 材质预演与一键透视内胆"}
+  ]
+}

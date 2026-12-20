@@ -1,0 +1,49 @@
+{
+  "experiment": "EXP-0104",
+  "title": "Star-Shaped Smart Night Light (Hybrid Organic Shell + Parametric COTS Chassis)",
+  "interface_contract_mm": {
+    "base_od": 68.0,
+    "base_height": 20.0,
+    "pocket_id": 59.0,
+    "collar_od": 58.5,
+    "fdm_slip_clearance_per_side": 0.25,
+    "shell_wall_mm": 2.6,
+    "xiao_position_mm": [
+      11.0,
+      0.0,
+      4.3
+    ]
+  },
+  "parts": [
+    {
+      "file": "star-diffuser-shell.stl",
+      "triangles": 146304,
+      "build_sec": 0.33,
+      "bbox_min": [
+        -48.69,
+        -29.27,
+        14.2
+      ],
+      "bbox_max": [
+        48.7,
+        29.28,
+        106.09
+      ]
+    },
+    {
+      "file": "star-chassis-base.stl",
+      "triangles": 136112,
+      "build_sec": 0.09,
+      "bbox_min": [
+        -34.0,
+        -34.0,
+        0.0
+      ],
+      "bbox_max": [
+        34.0,
+        34.0,
+        20.0
+      ]
+    }
+  ]
+}

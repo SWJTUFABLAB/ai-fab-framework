@@ -1,0 +1,144 @@
+{
+  "case_id": "EXP-0104",
+  "title": "星星型智能夜灯｜AI 有机外衣 + 参数化 COTS 内胆原型",
+  "title_en": "Star-Shaped Smart Night Light (Hybrid Organic Shell + Parametric COTS Chassis)",
+  "subtitle": "EXP-0104 混合制造管线验证：3D 隐式 SDF 均匀壁厚柔光星壳（2.2 mm） × 参数化 Seeed XIAO ESP32-C3 底座内胆（+0.25 mm FDM 公差 / 45° 免支撑 USB-C 窗口）",
+  "version": "v0.1-proto",
+  "stage": 4,
+  "language": "zh-CN",
+  "badges": [
+    {"label": "EXP-0104 原型实验", "tone": "ok"},
+    {"label": "DFM 2-Manifold PASS", "tone": "ok"},
+    {"label": "COTS 实模门禁验证", "tone": "ok"},
+    {"label": "Bambu Lab A1 可打", "tone": "warn"}
+  ],
+  "maker_summary": {
+    "audience": "桌面柔光智能夜灯 · 混合制造管线摸底原型（RES-0020）",
+    "equipment": ["Bambu Lab A1 (0.4 mm 喷嘴 / 0.20 mm 层高)", "纯白/暖白哑光透光 PLA + 深色/木纹 PLA"],
+    "power": "USB-C 5V / <= 500 mA（XIAO ESP32-C3 + 顶部 WS2812B 柔光灯珠）",
+    "serviceability": "免胶水插槽滑配（+0.25 mm/侧），上壳直拔维护内部 XIAO 主控"
+  },
+  "prd_summary": {
+    "goal": "用一个小物件实测「AI 有机曲面外衣 + 参数化 COTS 刚性内胆」混合管线，验证能否同时达成 30 秒 WOW 级有机造型与 0.25 mm 工业级装配精度。",
+    "states": [
+      "暖白呼吸夜灯模式（默认 2700K 柔和漫反射）",
+      "Wi-Fi / Home Assistant / Matter 远程调光与色温切换",
+      "低功耗定时息灯（USB-C 常供电，免电池安全桌面方案）"
+    ],
+    "in_scope": [
+      "Stage 1 写实概念定妆图（暖白磨砂饱满五角星 + 胡桃木圆形底座）",
+      "纯 Python+NumPy 3D 隐式 SDF 均匀 2.2 mm 壁厚抽壳 + 保水密四面体网格",
+      "参数化 Ø68×20 mm 底座 + Seeed XIAO ESP32-C3 限位导轨 + 45° 免支撑 USB-C 窗口",
+      "dfm_gate.py 与 cots_clearance_gate.py 双硬门禁实测 + 离线 WebGL 3D 驾驶舱"
+    ],
+    "out_of_scope": [
+      "本期为机械外壳与 COTS 内胆装配摸底，不含定制 PCB 与完整固件代码"
+    ]
+  },
+  "concept_render": {
+    "mode": "guided_i2i",
+    "provider": "Gemini Image Generation"
+  },
+  "concept_options": [
+    {
+      "title": "方案 A｜饱满枕状暖白五角星 + 圆形实木质感底座",
+      "style": "有机柔光雕塑 · 30s WOW",
+      "image": "../assets/star-concept.jpg",
+      "recommended": true,
+      "selected": true,
+      "summary": "饱满圆润的枕状五角星柔光罩直立于 Ø68 mm 圆形底座之上，星壳底部隐藏圆柱承插裙边无缝落入底座凹槽，背部隐藏式 USB-C 接口。",
+      "pros": [
+        "纯曲面枕状造型彻底摆脱参数化「盒子感」，第一眼具备桌面潮玩/灯具级 WOW 质感",
+        "所有电子件与接口公差全部锁死在 Ø68×20 mm 刚性底座内胆，外衣更换零改模"
+      ],
+      "cons": [
+        "左右两个水平星臂底面存在局部悬垂，单件一体无缝打印需开启树状支撑（仅接触打印板）"
+      ],
+      "print_time": "预计 Bambu Lab A1 总打印时长约 2h 45m（底座 45m + 星壳 2h）"
+    }
+  ],
+  "parts": [
+    {
+      "id": "star_chassis_base",
+      "name": "参数化 COTS 底座内胆 (Base)",
+      "stl": "../exports/star-chassis-base.stl",
+      "color": "#B45309",
+      "opacity": 1.0,
+      "category": "printed",
+      "step": 1,
+      "process": "FDM 免支撑 · 深胡桃木/哑光深灰 PLA",
+      "qty": 1,
+      "note": "Ø68×20 mm · 0° 悬垂免支撑 · 内置 XIAO 导轨 + 45° 人字顶 USB-C 窗"
+    },
+    {
+      "id": "star_diffuser_shell",
+      "name": "有机饱满五角星柔光外衣 (Star Shell)",
+      "stl": "../exports/star-diffuser-shell.stl",
+      "color": "#FEF3C7",
+      "opacity": 0.48,
+      "category": "printed",
+      "step": 2,
+      "process": "FDM 树状支撑（仅底板） · 暖白透光 PLA",
+      "qty": 1,
+      "note": "3D SDF 均匀 2.2 mm 壁厚 · 隐藏 Ø58.5 mm 承插裙边（+0.25 mm/侧滑配）"
+    }
+  ],
+  "context_volumes": [
+    {
+      "id": "xiao_esp32c3",
+      "name": "Seeed Studio XIAO ESP32-C3 (实模 GLB)",
+      "shape": "cots_model",
+      "model": "xiao-esp32c3",
+      "position": [11.0, 0.0, 4.3],
+      "rotation_deg": [0, 0, 0],
+      "category": "electronics",
+      "step": 1,
+      "clearance_mm": 0.3,
+      "insert_dir": [0, 0, 1],
+      "note": "SKU 113991054 · 底部 Z=4.3 mm（距底板预留 0.5 mm 3M VHB 缓冲胶间隙），USB-C 朝向 +X 背窗"
+    }
+  ],
+  "hardware_items": [
+    {
+      "name": "WS2812B 7-LED 圆形灯环（Ø23 mm）",
+      "category": "electronics",
+      "qty": 1,
+      "spec": "粘贴于 XIAO 上方或底座中心，3 线直连 XIAO 5V/GND/D0"
+    },
+    {
+      "name": "3M VHB 0.4 mm 双面缓冲胶贴",
+      "category": "fasteners",
+      "qty": 1,
+      "spec": "将 XIAO ESP32-C3 固定于导轨内（Z=3.6..4.0 mm）"
+    }
+  ],
+  "assembly_steps": [
+    {
+      "step": 1,
+      "title": "底座内胆就位与 XIAO ESP32-C3 落槽",
+      "desc": "免支撑打印 Ø68×20 mm 底座，将 XIAO ESP32-C3 沿 +Z 垂直落入两条底部限位导轨，确认背部 USB-C 弯头/直头插头无干涉穿出。",
+      "parts": ["star_chassis_base"]
+    },
+    {
+      "step": 2,
+      "title": "扣合有机五角星柔光外衣",
+      "desc": "将暖白透光 PLA 打印的五角星外衣底部 Ø58.5 mm 隐藏裙边对准底座 Ø59.0 mm 承插槽（+0.25 mm/侧滑配）垂直压合至 Z=14.0 mm 止口台阶。",
+      "parts": ["star_diffuser_shell"]
+    }
+  ],
+  "pins": [
+    {"pin": "5V (VBUS)", "signal": "LED_5V", "device": "WS2812B 7-LED 灯环", "note": "直取 USB-C 5V，软件限流 <= 400 mA"},
+    {"pin": "GND", "signal": "GND", "device": "WS2812B 7-LED 灯环", "note": "共地"},
+    {"pin": "D0 (GPIO2)", "signal": "LED_DIN", "device": "WS2812B 7-LED 灯环", "note": "串接 330 Ω 限流电阻（可选）"}
+  ],
+  "pcb": {
+    "mode": "cots_reference",
+    "title": "本原型采用 Seeed Studio XIAO ESP32-C3 现成 COTS 主控直连 WS2812B 灯环，无需自制 PCB。"
+  },
+  "checklist": [
+    {"gate": "G1", "item": "底座星槽承插公差确认：Ø59.0 mm 槽 vs Ø58.5 mm 裙边（单边 +0.25 mm 滑配）"},
+    {"gate": "G2", "item": "Bambu Studio 切片：底座免支撑；星壳开启「树状支撑（仅接触热床）」+ 0.20 mm 层高 + 3 墙（实心柔光壁）"},
+    {"gate": "G3", "item": "XIAO ESP32-C3 插入导轨并试插 USB-C 线确认无干涉"},
+    {"gate": "G4", "item": "点亮 WS2812B 暖白光检查 2.2 mm 均匀壁厚透光均匀度（无明显亮斑或暗角）"}
+  ]
+}
