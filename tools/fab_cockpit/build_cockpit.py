@@ -3287,14 +3287,21 @@ window.addEventListener('resize', () => {{ pickDirty = true; render3D(); }});
     cv.style.transform = `translate(${{tx}}px, ${{ty}}px) scale(${{scale}})`;
     drawCaliper();
   }}
+  function svgCssSize(svg) {{
+    const wAttr = svg.width && svg.width.baseVal && svg.width.baseVal.value;
+    const hAttr = svg.height && svg.height.baseVal && svg.height.baseVal.value;
+    if (wAttr > 0 && hAttr > 0) return [wAttr, hAttr];
+    const r = svg.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0 && scale > 0) return [r.width / scale, r.height / scale];
+    const vb = svg.viewBox && svg.viewBox.baseVal;
+    return [(vb && vb.width) ? vb.width : 600, (vb && vb.height) ? vb.height : 360];
+  }}
   function fitCenter() {{
     const svg = activeSvg();
     if (!svg) return;
-    const vb = svg.viewBox && svg.viewBox.baseVal;
-    const sw = (vb && vb.width) ? vb.width : (svg.getBoundingClientRect().width || 600);
-    const sh = (vb && vb.height) ? vb.height : (svg.getBoundingClientRect().height || 360);
+    const [sw, sh] = svgCssSize(svg);
     const vw = vp.clientWidth || 800, vh = vp.clientHeight || 420;
-    scale = Math.min(1.15, Math.min((vw - 24) / sw, (vh - 20) / sh));
+    scale = Math.min(2.0, Math.min((vw - 24) / sw, (vh - 20) / sh));
     tx = (vw - sw * scale) * 0.5;
     ty = (vh - sh * scale) * 0.5;
     applyTransform();
@@ -3305,12 +3312,16 @@ window.addEventListener('resize', () => {{ pickDirty = true; render3D(); }});
     const rect = vp.getBoundingClientRect();
     const vx = clientX - rect.left, vy = clientY - rect.top;
     const svgX = (vx - tx) / scale, svgY = (vy - ty) / scale;
+    const [sw, sh] = svgCssSize(svg);
+    const vb = svg.viewBox && svg.viewBox.baseVal;
+    const ux = (vb && vb.width > 0 && sw > 0) ? (vb.x + svgX * (vb.width / sw)) : svgX;
+    const uy = (vb && vb.height > 0 && sh > 0) ? (vb.y + svgY * (vb.height / sh)) : svgY;
     const vu0 = parseFloat(svg.dataset.vu0), vz1 = parseFloat(svg.dataset.vz1);
     const sc = parseFloat(svg.dataset.scale), hh = parseFloat(svg.dataset.headerH || '54');
     if (Number.isFinite(vu0) && Number.isFinite(vz1) && Number.isFinite(sc) && sc > 0) {{
       return {{
         hasMm: true, axisU: svg.dataset.axisU || 'U',
-        u: vu0 + svgX / sc, z: vz1 - (svgY - hh) / sc,
+        u: vu0 + ux / sc, z: vz1 - (uy - hh) / sc,
         svgX, svgY
       }};
     }}
