@@ -18,6 +18,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 from laser_gate import (  # noqa: E402
+    EXTENDED_RULE_IDS,
     RULE_IDS,
     SVG_GEOMETRY_RULE_IDS,
     analyze_nesting_svg,
@@ -1006,6 +1007,209 @@ class LaserPrimitiveTests(unittest.TestCase):
             self.assertIn("300×200 mm", mfg_body)
             self.assertIn("600×400 mm", mfg_body)
             self.assertNotIn("3D 打印工艺卡（仅含可打印件", mfg_body)
+
+    def test_springfit_slot_panel_spec_geometry_svg_and_watertight_stl(self) -> None:
+        from tools.fab_gates.stl_gate import check_stl_watertight
+        panel = laser_primitives.springfit_slot_panel_spec(
+            100.0, 60.0, 3.0, edge="top", slot_depth_mm=18.0, beam_w_mm=2.5, bump_mm=0.45, root_radius_mm=1.1
+        )
+        self.assertEqual(panel["primitive"], "springfit_slot")
+        self.assertTrue(panel["topology_contract"]["closed_outline"])
+        self.assertTrue(panel["topology_contract"]["springfit_compliant"])
+        m = panel["springfit_metrics"]
+        self.assertLessEqual(m["estimated_root_strain"], m["max_allowable_strain"])
+        self.assertAlmostEqual(m["stiffness_index_t_over_L_cubed"], (2.5 / 18.0) ** 3, places=6)
+        self.assertGreaterEqual(m["remaining_ligament_mm"], 40.0)
+
+        # Reject sharp root < 1.0 mm, stiff beam (< 4x beam_w), and over-strain
+        with self.assertRaises(ValueError):
+            laser_primitives.springfit_slot_panel_spec(100.0, 60.0, 3.0, root_radius_mm=0.5)
+        with self.assertRaises(ValueError):
+            laser_primitives.springfit_slot_panel_spec(100.0, 60.0, 3.0, slot_depth_mm=8.0, beam_w_mm=2.5)
+        with self.assertRaises(ValueError):
+            laser_primitives.springfit_slot_panel_spec(
+                100.0, 60.0, 3.0, slot_depth_mm=10.5, beam_w_mm=2.5, max_deflection_mm=1.4, max_allowable_strain=0.02
+            )
+
+        with tempfile.TemporaryDirectory(prefix="laser-springfit-") as temp_dir:
+            root = Path(temp_dir)
+            svg_path = root / "springfit.svg"
+            laser_primitives.export_panels_to_svg(
+                [{"name": "spring_rib", "x_mm": 15, "y_mm": 15, "w_mm": 100, "h_mm": 60, "outline_mm": panel["outline_mm"]}],
+                [300, 200],
+                svg_path,
+            )
+            svg_rep = check_svg_only(svg_path, bed_mm=(300.0, 200.0), margin_mm=10.0, thickness_mm=3.0)
+            self.assertEqual(svg_rep["failure_count"], 0, svg_rep)
+
+            stl_path = root / "springfit.stl"
+            laser_primitives.extrude_panel_to_stl(
+                {"name": "spring_rib", "w_mm": 100, "h_mm": 60, "outline_mm": panel["outline_mm"]},
+                thickness_mm=3.0,
+                out_stl_path=stl_path,
+            )
+            stl_rep = check_stl_watertight([stl_path])
+            self.assertEqual(stl_rep["status"], "PASS", stl_rep)
+            self.assertEqual(stl_rep["open_edges"], 0, stl_rep)
+
+    def test_foolproof_asymmetric_finger_joint_poka_yoke(self) -> None:
+        panel_a = laser_primitives.finger_joint_panel_spec(
+            120.0, 80.0, 3.0, edges={"top": "tab", "bottom": "flat", "left": "flat", "right": "flat"},
+            shoulder_w_mm=8.0, foolproof=True,
+        )
+        panel_b = laser_primitives.finger_joint_panel_spec(
+            120.0, 80.0, 3.0, edges={"bottom": "slot", "top": "flat", "left": "flat", "right": "flat"},
+            shoulder_w_mm=8.0, foolproof=True,
+        )
+        self.assertTrue(panel_a["foolproof_asymmetric"])
+        self.assertTrue(panel_b["topology_contract"]["foolproof_asymmetric"])
+        ea, eb = panel_a["edges"]["top"], panel_b["edges"]["bottom"]
+        self.assertEqual(ea["asymmetric_shift_mm"], 2.0)
+        self.assertEqual(eb["asymmetric_shift_mm"], -2.0)
+        self.assertEqual(ea["start_shoulder_w_mm"], 10.0)
+        self.assertEqual(ea["end_shoulder_w_mm"], 8.0)
+        self.assertEqual(eb["start_shoulder_w_mm"], 8.0)
+        self.assertEqual(eb["end_shoulder_w_mm"], 10.0)
+        # Opposite-traversal mating edges share identical finger count & zero length residual
+        self.assertEqual(ea["finger_count"], eb["finger_count"])
+        self.assertAlmostEqual(ea["edge_length_residual_mm"], 0.0, places=6)
+        self.assertAlmostEqual(eb["edge_length_residual_mm"], 0.0, places=6)
+        # Flipping 180 deg mismatches shoulders (10.0 vs 8.0)
+        self.assertNotEqual(ea["start_shoulder_w_mm"], ea["end_shoulder_w_mm"])
+
+    def test_living_hinge_zero_kerf_svg_attr_and_ligament_gate(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="laser-hinge-kerf0-") as temp_dir:
+            hinge = laser_primitives.living_hinge_pattern_spec(60.0, 20.0)
+            svg_path = Path(temp_dir) / "hinge.svg"
+            laser_primitives.export_panels_to_svg(
+                [{"name": "bend_wall", "x_mm": 15, "y_mm": 15, "w_mm": 60, "h_mm": 20, "hinge_slits": hinge["slits"]}],
+                [300, 200],
+                svg_path,
+            )
+            text = svg_path.read_text(encoding="utf-8")
+            self.assertIn('data-hinge-zone="true" data-kerf-offset="0"', text)
+
+        # Ligament < 0.5 mm -> FAIL LASER-JOINT-04
+        spec_fail = pass_fixture()
+        spec_fail["joints"]["living_hinge"][0]["slit_pitch_mm"] = 0.55  # 0.55 - 0.15 = 0.40 mm < 0.5 mm
+        rep_fail = check_laser_spec(spec_fail)
+        self.assertEqual(rep_fail["status"], "FAIL", rep_fail)
+        self.assertIn("LASER-JOINT-04", failure_rule_ids(rep_fail))
+
+        # 0.5 <= ligament < 1.2 mm -> WARN LASER-JOINT-04
+        spec_warn = pass_fixture()
+        spec_warn["joints"]["living_hinge"][0]["slit_pitch_mm"] = 1.0  # 1.0 - 0.15 = 0.85 mm
+        rep_warn = check_laser_spec(spec_warn)
+        self.assertEqual(rep_warn["status"], "WARN", rep_warn)
+        self.assertEqual(rep_warn["failure_count"], 0)
+        self.assertTrue(any("LASER-JOINT-04" in w for w in rep_warn["warnings"]), rep_warn["warnings"])
+
+    def test_double_kerf_guard_fails_kerf_01(self) -> None:
+        spec = pass_fixture()
+        spec["machine"]["cam_kerf_offset_mm"] = 0.08
+        rep = check_laser_spec(spec)
+        self.assertEqual(rep["status"], "FAIL", rep)
+        self.assertIn("LASER-KERF-01", failure_rule_ids(rep))
+        self.assertTrue(rep["metrics"]["extended_process"].get("double_kerf_detected"))
+
+    def test_extended_rule_mat_04_diode_and_thick_plywood(self) -> None:
+        self.assertEqual(EXTENDED_RULE_IDS, ("LASER-MAT-04", "LASER-POST-01", "LASER-OPT-01", "LASER-THERM-01"))
+
+        # Blue diode + clear acrylic -> FAIL LASER-MAT-04 + WARN missing kerf_x/kerf_y
+        spec = acrylic_fixture()
+        spec["machine"]["laser_source"] = "blue_diode"
+        spec["material"]["color_opacity"] = "clear"
+        rep = check_laser_spec(spec)
+        self.assertEqual(rep["status"], "FAIL", rep)
+        self.assertIn("LASER-MAT-04", failure_rule_ids(rep))
+        self.assertTrue(any("kerf_x_mm" in w for w in rep["warnings"]), rep["warnings"])
+        self.assertEqual(rep["metrics"]["extended_rule_coverage"]["LASER-MAT-04"], "FAIL")
+
+        # CO2 + 15 mm plywood -> WARN LASER-MAT-04
+        spec_ply = pass_fixture()
+        spec_ply["machine"]["laser_source"] = "CO2"
+        spec_ply["material"]["thickness_nominal_mm"] = 15.0
+        spec_ply["material"]["thickness_measured_mm"] = 15.0
+        spec_ply["joints"]["finger"][0].update({"thickness_mm": 15.0, "finger_w_mm": 24.0})
+        spec_ply["joints"]["tslot"][0].update({"thickness_mm": 15.0, "screw_len_mm": 22.0})
+        del spec_ply["joints"]["living_hinge"]
+        rep_ply = check_laser_spec(spec_ply)
+        self.assertEqual(rep_ply["status"], "WARN", rep_ply)
+        self.assertTrue(any("LASER-MAT-04" in w for w in rep_ply["warnings"]), rep_ply["warnings"])
+
+    def test_extended_rule_post_01_acrylic_bonding_and_cleaning(self) -> None:
+        spec_ca = acrylic_fixture()
+        spec_ca["process"] = {"adhesive": "502"}
+        rep_ca = check_laser_spec(spec_ca)
+        self.assertIn("LASER-POST-01", failure_rule_ids(rep_ca))
+
+        spec_ipa = acrylic_fixture()
+        spec_ipa["process"] = {"cleaner": "ipa"}
+        rep_ipa = check_laser_spec(spec_ipa)
+        self.assertIn("LASER-POST-01", failure_rule_ids(rep_ipa))
+
+        spec_solv = acrylic_fixture()
+        spec_solv["process"] = {"adhesive": "weld_on_4"}
+        rep_solv = check_laser_spec(spec_solv)
+        self.assertEqual(rep_solv["status"], "WARN", rep_solv)
+        self.assertTrue(any("LASER-POST-01" in w for w in rep_solv["warnings"]), rep_solv["warnings"])
+
+        spec_solv["process"]["annealed_80c"] = True
+        rep_ok = check_laser_spec(spec_solv)
+        self.assertEqual(rep_ok["status"], "PASS", rep_ok)
+        self.assertEqual(rep_ok["metrics"]["extended_rule_coverage"]["LASER-POST-01"], "PASS")
+
+    def test_extended_rule_opt_01_edge_lit_and_diffuser(self) -> None:
+        # Edge-lit with extruded acrylic -> FAIL
+        spec_bad = acrylic_fixture()
+        spec_bad["material"]["name"] = "extruded_acrylic"
+        spec_bad["material"]["color_opacity"] = "clear"
+        spec_bad["optics"] = {"has_edge_lit_panel": True}
+        rep_bad = check_laser_spec(spec_bad)
+        self.assertIn("LASER-OPT-01", failure_rule_ids(rep_bad))
+
+        # Edge-lit with 4 mm clear cast acrylic -> PASS
+        spec_ok = acrylic_fixture()
+        spec_ok["material"]["color_opacity"] = "clear"
+        spec_ok["optics"] = {"has_edge_lit_panel": True}
+        rep_ok = check_laser_spec(spec_ok)
+        self.assertEqual(rep_ok["status"], "PASS", rep_ok)
+        self.assertEqual(rep_ok["metrics"]["extended_rule_coverage"]["LASER-OPT-01"], "PASS")
+
+        # Diffuser < 15 mm with SMD LED -> WARN; with high_density_cob_led=True -> PASS
+        spec_diff = pass_fixture()
+        spec_diff["optics"] = {"has_led_diffuser": True, "led_to_diffuser_mm": 10.0}
+        rep_diff = check_laser_spec(spec_diff)
+        self.assertEqual(rep_diff["status"], "WARN", rep_diff)
+        self.assertTrue(any("LASER-OPT-01" in w for w in rep_diff["warnings"]), rep_diff["warnings"])
+
+        spec_diff["optics"]["high_density_cob_led"] = True
+        self.assertEqual(check_laser_spec(spec_diff)["status"], "PASS")
+
+    def test_extended_rule_therm_01_thermal_and_lipo_safety(self) -> None:
+        spec_a = acrylic_fixture()
+        spec_a["thermal"] = {"max_contact_temp_c": 90.0, "has_high_power_led_strip": True, "aluminum_heatsink_channel": False}
+        rep_a = check_laser_spec(spec_a)
+        self.assertIn("LASER-THERM-01", failure_rule_ids(rep_a))
+        self.assertEqual(rep_a["failure_count"], 2)
+
+        spec_w = pass_fixture()
+        spec_w["thermal"] = {"max_contact_temp_c": 110.0, "has_lipo_pouch": True, "lipo_foam_padding": False}
+        rep_w = check_laser_spec(spec_w)
+        self.assertIn("LASER-THERM-01", failure_rule_ids(rep_w))
+        self.assertEqual(rep_w["failure_count"], 2)
+
+        spec_ok = acrylic_fixture()
+        spec_ok["thermal"] = {
+            "max_contact_temp_c": 65.0,
+            "has_high_power_led_strip": True,
+            "aluminum_heatsink_channel": True,
+            "has_lipo_pouch": True,
+            "lipo_foam_padding": True,
+        }
+        rep_ok = check_laser_spec(spec_ok)
+        self.assertEqual(rep_ok["status"], "PASS", rep_ok)
+        self.assertEqual(rep_ok["metrics"]["extended_rule_coverage"]["LASER-THERM-01"], "PASS")
 
 
 if __name__ == "__main__":

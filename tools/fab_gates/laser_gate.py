@@ -46,6 +46,12 @@ RULE_IDS: tuple[str, ...] = (
     "LASER-NEST-01", "LASER-NEST-02", "LASER-NEST-03", "LASER-NEST-04",
     "LASER-MAT-01", "LASER-MAT-02", "LASER-MAT-03",
 )
+EXTENDED_RULE_IDS: tuple[str, ...] = (
+    "LASER-MAT-04",
+    "LASER-POST-01",
+    "LASER-OPT-01",
+    "LASER-THERM-01",
+)
 SVG_GEOMETRY_RULE_IDS: tuple[str, ...] = (
     "SVG-CONTAIN-01",
     "SVG-OPEN-SLOT-01",
@@ -53,6 +59,18 @@ SVG_GEOMETRY_RULE_IDS: tuple[str, ...] = (
     "SVG-LIGAMENT-01",
 )
 SVG_BOUNDARY_TOL_MM = 0.15
+
+BLUE_DIODE_TOKENS = {"diode", "blue", "450nm", "455nm", "blue_diode", "blue_diode_450nm"}
+DIODE_BLOCKED_ACRYLIC_OPACITY = {"clear", "transparent", "translucent", "white", "light_blue", "frosted_clear"}
+ACRYLIC_BANNED_ADHESIVES = {"502", "ca", "ca_glue", "super_glue", "superglue", "cyanoacrylate", "acetone"}
+ACRYLIC_SOLVENT_ADHESIVES = {"weld_on_3", "weld_on_4", "weldon_3", "weldon_4", "solvent_cement", "dichloromethane", "acrylic_solvent"}
+ACRYLIC_BANNED_CLEANERS = {"ipa", "isopropyl", "isopropyl_alcohol", "alcohol", "ethanol", "acetone"}
+MAX_CO2_PLYWOOD_MM = 12.0
+MIN_HINGE_LIGAMENT_FAIL_MM = 0.5
+MIN_HINGE_LIGAMENT_WARN_MM = 1.2
+MAX_ACRYLIC_CONTACT_TEMP_C = 82.0
+MAX_WOOD_CONTACT_TEMP_C = 100.0
+MIN_SMD_DIFFUSER_MM = 15.0
 SVG_OVERLAP_TOL_MM = 0.05
 SVG_LIGAMENT_FAIL_DEFAULT_MM = 2.0
 SVG_LIGAMENT_WARN_DEFAULT_MM = 3.5
@@ -635,8 +653,27 @@ def _check_living_hinges(
                 f"{label} bridge {bridge:.2f} mm < {MIN_HINGE_BRIDGE_MM:.1f} mm; the alternating bridges carry the whole hinge load and snap on the first fold.",
                 "E2_calc",
             )
-        if pitch is not None and kerf is not None and pitch <= kerf + EPS:
-            _fail(failures, "LASER-JOINT-04", f"{label} slit pitch {pitch:.2f} mm <= kerf {kerf:.2f} mm; adjacent slits merge and the hinge falls apart.", "E2_calc")
+        if pitch is not None and kerf is not None:
+            ligament_mm = pitch - kerf
+            report["ligament_between_slits_mm"] = round(ligament_mm, 6)
+            if pitch <= kerf + EPS:
+                _fail(failures, "LASER-JOINT-04", f"{label} slit pitch {pitch:.2f} mm <= kerf {kerf:.2f} mm; adjacent slits merge and the hinge falls apart.", "E2_calc")
+            elif ligament_mm < MIN_HINGE_LIGAMENT_FAIL_MM - EPS:
+                _fail(
+                    failures,
+                    "LASER-JOINT-04",
+                    f"{label} remaining ligament (pitch {pitch:.2f} - kerf {kerf:.2f} = {ligament_mm:.2f} mm) < {MIN_HINGE_LIGAMENT_FAIL_MM:.1f} mm; "
+                    "slit strips char through or snap immediately.",
+                    "E2_calc",
+                )
+            elif ligament_mm < MIN_HINGE_LIGAMENT_WARN_MM - EPS:
+                _warn(
+                    warnings,
+                    "LASER-JOINT-04",
+                    f"{label} remaining ligament {ligament_mm:.2f} mm < recommended {MIN_HINGE_LIGAMENT_WARN_MM:.1f} mm; "
+                    "widen slit pitch or verify on a bend coupon to prevent charring/cracking.",
+                    "E2_calc",
+                )
         if bend_len is not None and pitch is not None and pitch > 0.0:
             slits = int(math.floor(bend_len / pitch))
             report["slit_count"] = slits
@@ -2078,11 +2115,229 @@ def _check_nesting(
 # Entry point
 # --------------------------------------------------------------------------
 
-def _rule_coverage(evaluated: set[str], failures: list[str], warnings: list[str]) -> dict[str, str]:
+def _norm_token(value: Any) -> str:
+    if not isinstance(value, str):
+        return ""
+    return re.sub(r"[^a-z0-9]+", "_", value.strip().lower()).strip("_")
+
+
+def _check_extended_process_rules(
+    spec: dict[str, Any],
+    material: dict[str, Any],
+    machine: dict[str, Any],
+    material_report: dict[str, Any],
+    reference_thickness: float | None,
+    finger_reports: list[dict[str, Any]],
+    failures: list[str],
+    warnings: list[str],
+    evaluated: set[str],
+) -> dict[str, Any]:
+    """Evaluate extended domain rules: double-kerf guard, LASER-MAT-04, LASER-POST-01, LASER-OPT-01, LASER-THERM-01."""
+    report: dict[str, Any] = {}
+    process = spec.get("process") if isinstance(spec.get("process"), dict) else {}
+    product = spec.get("product") if isinstance(spec.get("product"), dict) else {}
+    optics = spec.get("optics") if isinstance(spec.get("optics"), dict) else {}
+    thermal = spec.get("thermal") if isinstance(spec.get("thermal"), dict) else {}
+
+    is_acrylic = bool(material_report.get("is_acrylic"))
+    is_wood = bool(material_report.get("is_wood"))
+    mat_tokens = set(material_report.get("tokens", []))
+
+    # Double-kerf protection (LASER-KERF-01 / LASER-PIT-010)
+    kerf_owner = _norm_token(_value(process, "kerf_compensation_owner", "kerf_owner") or _value(material, "kerf_compensation_owner"))
+    cam_offset = _optional_number(machine, ("cam_kerf_offset_mm", "software_kerf_offset_mm"))
+    if cam_offset is None:
+        cam_offset = _optional_number(process, ("cam_kerf_offset_mm", "software_kerf_offset_mm"))
+    any_cad_compensated = kerf_owner in {"cad_baked", "cad", "svg_baked"} or any(
+        j.get("kerf_compensated") is True for j in finger_reports
+    )
+    if cam_offset is not None and cam_offset > EPS and any_cad_compensated:
+        _fail(
+            failures,
+            "LASER-KERF-01",
+            f"Double kerf compensation detected: CAD/joint geometry already bakes kerf compensation while "
+            f"CAM/machine cam_kerf_offset_mm={cam_offset:.3f} mm > 0; pick ONE owner (CAD baked OR CAM offset) "
+            "so joints are not over-compensated by 2x kerf.",
+            "E2_calc",
+        )
+        report["double_kerf_detected"] = True
+
+    # LASER-MAT-04: laser source wavelength & material compatibility
+    source_raw = _value(machine, "laser_source", "source_type", "laser_type")
+    wavelength_nm = _optional_number(machine, ("wavelength_nm", "laser_wavelength_nm"))
+    color_opacity = _norm_token(_value(material, "color_opacity", "opacity", "color"))
+    source_tokens = _tokens(source_raw)
+    is_blue_diode = bool(BLUE_DIODE_TOKENS & source_tokens) or (
+        wavelength_nm is not None and 400.0 - EPS <= wavelength_nm <= 480.0 + EPS
+    )
+    is_co2 = ("co2" in source_tokens) or (wavelength_nm is not None and wavelength_nm >= 9000.0 - EPS)
+    mat04_active = bool(source_raw or wavelength_nm is not None or color_opacity or (is_wood and reference_thickness is not None and reference_thickness > MAX_CO2_PLYWOOD_MM + EPS))
+    if mat04_active:
+        evaluated.add("LASER-MAT-04")
+        report["laser_source"] = source_raw or (f"{wavelength_nm:g}nm" if wavelength_nm is not None else None)
+        report["color_opacity"] = color_opacity or None
+        if is_blue_diode:
+            if is_acrylic and color_opacity in DIODE_BLOCKED_ACRYLIC_OPACITY:
+                _fail(
+                    failures,
+                    "LASER-MAT-04",
+                    f"Blue diode laser (450 nm) cannot cut '{color_opacity}' acrylic because the beam transmits "
+                    "straight through transparent/white/light-blue PMMA; switch to a 10.6 um CO2 laser or opaque dark acrylic.",
+                    "E1_datasheet",
+                )
+            kerf_x = _optional_number(machine, ("kerf_x_mm", "kerf_x"))
+            kerf_y = _optional_number(machine, ("kerf_y_mm", "kerf_y"))
+            if kerf_x is None or kerf_y is None:
+                _warn(
+                    warnings,
+                    "LASER-MAT-04",
+                    "Blue diode laser has a rectangular spot with anisotropic X/Y kerf; declare and calibrate "
+                    "machine.kerf_x_mm and machine.kerf_y_mm separately.",
+                    "E3_measured",
+                )
+        if (is_co2 or not is_blue_diode) and ("plywood" in mat_tokens or "ply" in mat_tokens) and reference_thickness is not None and reference_thickness > MAX_CO2_PLYWOOD_MM + EPS:
+            _warn(
+                warnings,
+                "LASER-MAT-04",
+                f"Plywood thickness {reference_thickness:.2f} mm exceeds {MAX_CO2_PLYWOOD_MM:.0f} mm practical CO2 laser cut limit; "
+                "consider CNC routing or laminating thinner 3-6 mm plies.",
+                "E1_datasheet",
+            )
+
+    # LASER-POST-01: acrylic bonding & cleaning chemical redlines
+    adhesive = _norm_token(_value(process, "adhesive", "glue") or _value(material, "adhesive", "glue"))
+    cleaner = _norm_token(_value(process, "cleaner", "cleaning_agent", "solvent_cleaner") or _value(material, "cleaner"))
+    annealed = _value(process, "annealed_80c", "annealed")
+    if annealed is None:
+        annealed = _value(material, "annealed_80c", "annealed")
+    if adhesive or cleaner or annealed is not None:
+        evaluated.add("LASER-POST-01")
+        report["adhesive"] = adhesive or None
+        report["cleaner"] = cleaner or None
+        report["annealed_80c"] = annealed
+        if is_acrylic:
+            if adhesive in ACRYLIC_BANNED_ADHESIVES:
+                _fail(
+                    failures,
+                    "LASER-POST-01",
+                    f"Adhesive '{adhesive}' (CA/502/acetone) causes white blooming and stress crazing on acrylic; "
+                    "use capillary acrylic solvent cement (Weld-On #3/#4) or optical UV adhesive.",
+                    "E1_datasheet",
+                )
+            if cleaner in ACRYLIC_BANNED_CLEANERS:
+                _fail(
+                    failures,
+                    "LASER-POST-01",
+                    f"Cleaner '{cleaner}' (alcohol/IPA/acetone) triggers immediate micro-crazing on laser-cut acrylic edges; "
+                    "clean with mild soapy water only.",
+                    "E1_datasheet",
+                )
+            if adhesive in ACRYLIC_SOLVENT_ADHESIVES and annealed is not True:
+                _warn(
+                    warnings,
+                    "LASER-POST-01",
+                    f"Solvent cement '{adhesive}' used on laser-cut acrylic without annealed_80c=true; "
+                    "anneal cut edges at ~80 C before capillary bonding to prevent stress crazing.",
+                    "E1_datasheet",
+                )
+
+    # LASER-OPT-01: edge-lit acrylic & LED diffusion cavity
+    has_edge_lit = _value(optics, "has_edge_lit_panel")
+    if has_edge_lit is None:
+        has_edge_lit = _value(product, "has_edge_lit_panel")
+    has_diffuser = _value(optics, "has_led_diffuser")
+    if has_diffuser is None:
+        has_diffuser = _value(product, "has_led_diffuser")
+    led_dist = _optional_number(optics, ("led_to_diffuser_mm", "diffuser_distance_mm"))
+    if led_dist is None:
+        led_dist = _optional_number(product, ("led_to_diffuser_mm", "diffuser_distance_mm"))
+    is_cob = _value(optics, "high_density_cob_led")
+    if is_cob is None:
+        is_cob = _value(product, "high_density_cob_led")
+    if has_edge_lit is not None or has_diffuser is not None or led_dist is not None:
+        evaluated.add("LASER-OPT-01")
+        if has_edge_lit is True:
+            is_cast = "cast" in mat_tokens
+            is_clear = (color_opacity in {"clear", "transparent"} or "clear" in mat_tokens)
+            t_ok = reference_thickness is not None and (3.0 - EPS <= reference_thickness <= 6.0 + EPS)
+            if not (is_acrylic and is_cast and is_clear and t_ok):
+                _fail(
+                    failures,
+                    "LASER-OPT-01",
+                    "Edge-lit optical panel requires 3-6 mm clear cast acrylic (extruded or opaque acrylic degrades "
+                    "frosting contrast and internal light guidance).",
+                    "E1_datasheet",
+                )
+        if has_diffuser is True and led_dist is not None and led_dist < MIN_SMD_DIFFUSER_MM - EPS and is_cob is not True:
+            _warn(
+                warnings,
+                "LASER-OPT-01",
+                f"LED-to-diffuser spacing {led_dist:.1f} mm < {MIN_SMD_DIFFUSER_MM:.0f} mm without high_density_cob_led=true; "
+                "individual SMD LED hot spots will be visible through the diffuser.",
+                "E2_calc",
+            )
+
+    # LASER-THERM-01: thermal deflection & LiPo puncture safety
+    max_temp = _optional_number(thermal, ("max_contact_temp_c", "max_temp_c"))
+    if max_temp is None:
+        max_temp = _optional_number(product, ("max_contact_temp_c", "max_temp_c"))
+    high_power_led = _value(thermal, "has_high_power_led_strip")
+    if high_power_led is None:
+        high_power_led = _value(product, "has_high_power_led_strip")
+    alu_channel = _value(thermal, "aluminum_heatsink_channel")
+    if alu_channel is None:
+        alu_channel = _value(product, "aluminum_heatsink_channel")
+    has_lipo = _value(thermal, "has_lipo_pouch")
+    if has_lipo is None:
+        has_lipo = _value(product, "has_lipo_pouch")
+    lipo_foam = _value(thermal, "lipo_foam_padding")
+    if lipo_foam is None:
+        lipo_foam = _value(product, "lipo_foam_padding")
+    if max_temp is not None or high_power_led is not None or has_lipo is not None:
+        evaluated.add("LASER-THERM-01")
+        if is_acrylic:
+            if max_temp is not None and max_temp > MAX_ACRYLIC_CONTACT_TEMP_C + EPS:
+                _fail(
+                    failures,
+                    "LASER-THERM-01",
+                    f"Contact temperature {max_temp:.1f} C exceeds cast acrylic softening limit ({MAX_ACRYLIC_CONTACT_TEMP_C:.0f} C).",
+                    "E1_datasheet",
+                )
+            if high_power_led is True and alu_channel is not True:
+                _fail(
+                    failures,
+                    "LASER-THERM-01",
+                    "High-power LED strip mounted against acrylic requires aluminum_heatsink_channel=true to prevent thermal warping.",
+                    "E1_datasheet",
+                )
+        if is_wood and max_temp is not None and max_temp > MAX_WOOD_CONTACT_TEMP_C + EPS:
+            _fail(
+                failures,
+                "LASER-THERM-01",
+                f"Contact temperature {max_temp:.1f} C exceeds wood/MDF safe continuous limit ({MAX_WOOD_CONTACT_TEMP_C:.0f} C).",
+                "E1_datasheet",
+            )
+        if has_lipo is True and lipo_foam is not True:
+            _fail(
+                failures,
+                "LASER-THERM-01",
+                "LiPo pouch cell inside a laser-cut enclosure requires lipo_foam_padding=true (EVA/silicone buffer) "
+                "so sharp laser-cut tabs/edges cannot puncture the pouch.",
+                "E1_datasheet",
+            )
+    return report
+
+
+def _rule_coverage(
+    evaluated: set[str],
+    failures: list[str],
+    warnings: list[str],
+    rule_ids: Iterable[str] = RULE_IDS,
+) -> dict[str, str]:
     failed_rules = {match.group(0) for finding in failures if (match := RULE_ID_RE.search(finding))}
     warned_rules = {match.group(0) for finding in warnings if (match := RULE_ID_RE.search(finding))}
     coverage: dict[str, str] = {}
-    for rule in RULE_IDS:
+    for rule in rule_ids:
         if rule in failed_rules:
             coverage[rule] = "FAIL"
         elif rule in warned_rules:
@@ -2165,6 +2420,18 @@ def check_laser_spec(
     if not any(groups.values()):
         _warn(warnings, "LASER-JOINT-01", "No joints declared; enclosure assembly (finger / T-slot / living hinge) is unverified.", "E1_datasheet")
 
+    extended_report = _check_extended_process_rules(
+        spec,
+        material if isinstance(material, dict) else {},
+        machine,
+        material_report,
+        reference_thickness,
+        finger_reports,
+        failures,
+        warnings,
+        evaluated,
+    )
+
     svg_report: dict[str, Any] = {}
     if svg_path is not None:
         bed_raw = nesting.get("bed_mm", machine.get("bed_mm")) if isinstance(nesting, dict) else machine.get("bed_mm")
@@ -2192,7 +2459,8 @@ def check_laser_spec(
         svg_layers_classified=bool(svg_report.get("layers_classified")),
     )
 
-    coverage = _rule_coverage(evaluated, failures, warnings)
+    coverage = _rule_coverage(evaluated, failures, warnings, RULE_IDS)
+    extended_coverage = _rule_coverage(evaluated, failures, warnings, EXTENDED_RULE_IDS)
     metrics.update(
         {
             "material": material_report,
@@ -2200,7 +2468,9 @@ def check_laser_spec(
             "joints": {"finger": finger_reports, "tslot": tslot_reports, "living_hinge": hinge_reports},
             "nesting": nesting_report,
             "svg": svg_report,
+            "extended_process": extended_report,
             "rule_coverage": coverage,
+            "extended_rule_coverage": extended_coverage,
             "rules_evaluated": sum(1 for value in coverage.values() if value != "NOT_EVALUATED"),
         }
     )

@@ -112,36 +112,82 @@ def _edge_segments(
     finger_w: float,
     shoulder: float,
     tab_extra: float,
-) -> tuple[list[dict[str, Any]], int]:
-    """Lay out one edge: shoulder, alternating tab/slot, shoulder. Returns (segments, finger count)."""
+    *,
+    asymmetric_shift_mm: float = 0.0,
+) -> tuple[list[dict[str, Any]], int, float, float]:
+    """Lay out one edge: start shoulder, alternating tab/slot, end shoulder.
+
+    When ``asymmetric_shift_mm != 0`` (FoolProofJoint poka-yoke), the extra shift
+    is added to the start shoulder (for positive shift) or end shoulder (for
+    negative shift) so neither shoulder ever drops below ``shoulder`` and mating
+    opposite-traversal edges with ``+s`` and ``-s`` share identical usable spans
+    and finger counts while physically blocking 180-degree flipped assembly.
+    """
     if pattern == "flat":
-        return [{"kind": "flat", "start_mm": 0.0, "length_mm": length}], 0
-    usable = length - 2.0 * shoulder
+        return [{"kind": "flat", "start_mm": 0.0, "length_mm": length}], 0, 0.0, 0.0
+    shift = float(asymmetric_shift_mm)
+    if not math.isfinite(shift):
+        raise ValueError(f"asymmetric_shift_mm must be finite; got {asymmetric_shift_mm!r}")
+    start_shoulder = shoulder + max(0.0, shift)
+    end_shoulder = shoulder + max(0.0, -shift)
+    usable = length - start_shoulder - end_shoulder
     if usable <= 0.0:
-        raise ValueError(f"Edge length {length:.3f} mm cannot hold two {shoulder:.3f} mm shoulders")
+        raise ValueError(
+            f"Edge length {length:.3f} mm cannot hold shoulders {start_shoulder:.3f} + {end_shoulder:.3f} mm"
+        )
     # An odd finger count makes the edge start and end on the same kind, so a
     # 'tab' edge and its mating 'slot' edge share one segmentation.
     count = max(1, int(math.floor(usable / finger_w + 0.5)))
     if count % 2 == 0:
         count -= 1
     tab_count = (count + 1) // 2 if pattern == "tab" else count // 2
-    slot_count = count - tab_count
     base = (usable - tab_count * tab_extra) / count
     if base < MIN_EDGE_FINGER_MM:
         raise ValueError(
-            f"Edge length {length:.3f} mm cannot hold {count} fingers of {finger_w:.3f} mm with {shoulder:.3f} mm shoulders "
-            f"(only {base:.3f} mm per finger would remain)"
+            f"Edge length {length:.3f} mm cannot hold {count} fingers of {finger_w:.3f} mm with shoulders "
+            f"{start_shoulder:.3f}/{end_shoulder:.3f} mm (only {base:.3f} mm per finger would remain)"
         )
-    segments: list[dict[str, Any]] = [{"kind": "shoulder", "start_mm": 0.0, "length_mm": shoulder}]
+    segments: list[dict[str, Any]] = [{"kind": "shoulder", "start_mm": 0.0, "length_mm": start_shoulder}]
     kinds = ("tab", "slot") if pattern == "tab" else ("slot", "tab")
-    cursor = shoulder
+    cursor = start_shoulder
     for index in range(count):
         kind = kinds[index % 2]
         width = base + (tab_extra if kind == "tab" else 0.0)
         segments.append({"kind": kind, "start_mm": cursor, "length_mm": width})
         cursor += width
-    segments.append({"kind": "shoulder", "start_mm": cursor, "length_mm": shoulder})
-    return segments, count
+    segments.append({"kind": "shoulder", "start_mm": cursor, "length_mm": end_shoulder})
+    return segments, count, start_shoulder, end_shoulder
+
+
+def _normalize_edge_shifts(
+    asymmetric_shift_mm: float | dict[str, float],
+    patterns: dict[str, str],
+    foolproof: bool,
+) -> dict[str, float]:
+    if isinstance(asymmetric_shift_mm, dict):
+        shifts = {edge: 0.0 for edge in EDGE_ORDER}
+        for key, value in asymmetric_shift_mm.items():
+            name = str(key).strip().lower()
+            if name not in EDGE_ORDER:
+                raise ValueError(f"Unknown edge {key!r} in asymmetric_shift_mm; expected one of {EDGE_ORDER}")
+            val = float(value)
+            if not math.isfinite(val):
+                raise ValueError(f"asymmetric_shift_mm[{key!r}] must be finite; got {value!r}")
+            shifts[name] = val if patterns[name] != "flat" else 0.0
+        return shifts
+    base_shift = float(asymmetric_shift_mm)
+    if not math.isfinite(base_shift):
+        raise ValueError(f"asymmetric_shift_mm must be finite; got {asymmetric_shift_mm!r}")
+    if foolproof and abs(base_shift) < 1e-9:
+        base_shift = 2.0
+    if abs(base_shift) < 1e-9:
+        return {edge: 0.0 for edge in EDGE_ORDER}
+    # When foolproof is enabled with a scalar shift, apply +shift on tab edges and -shift on slot edges
+    # so mating panels (tab vs slot traversed in opposite directions) lock into a single valid orientation.
+    return {
+        edge: (0.0 if patterns[edge] == "flat" else (base_shift if (not foolproof or patterns[edge] == "tab") else -base_shift))
+        for edge in EDGE_ORDER
+    }
 
 
 def finger_joint_panel_spec(
@@ -154,6 +200,8 @@ def finger_joint_panel_spec(
     *,
     shoulder_w_mm: float = 6.0,
     fit_clearance_mm: float = 0.1,
+    asymmetric_shift_mm: float | dict[str, float] = 0.0,
+    foolproof: bool = False,
 ) -> dict[str, Any]:
     """Return a rectangular panel whose four edges carry tab/slot finger patterns.
 
@@ -165,7 +213,10 @@ def finger_joint_panel_spec(
     shoulder line rectangle and ``bbox_mm`` reports the true extents.
 
     Tab width is widened by ``2 * kerf - fit_clearance`` so the assembled
-    clearance equals ``fit_clearance_mm`` after both parts are cut.
+    clearance equals ``fit_clearance_mm`` after both parts are cut. Setting
+    ``foolproof=True`` or non-zero ``asymmetric_shift_mm`` shifts the finger
+    array asymmetrically (FoolProofJoint poka-yoke) so mating panels cannot be
+    assembled flipped 180 degrees.
     """
     width = _positive(w_mm, "w_mm")
     height = _positive(h_mm, "h_mm")
@@ -177,6 +228,7 @@ def finger_joint_panel_spec(
     if not math.isfinite(clearance) or abs(clearance) >= finger / 2.0:
         raise ValueError(f"fit_clearance_mm must be finite and smaller than half the finger width; got {fit_clearance_mm!r}")
     patterns = _normalize_edges(edges)
+    edge_shifts = _normalize_edge_shifts(asymmetric_shift_mm, patterns, foolproof)
     tab_extra = 2.0 * kerf - clearance
 
     frames: dict[str, tuple[tuple[float, float], tuple[float, float], tuple[float, float]]] = {
@@ -192,7 +244,9 @@ def finger_joint_panel_spec(
     outline: list[tuple[float, float]] = []
     for edge in EDGE_ORDER:
         (sx, sy), (dx, dy), (nx, ny) = frames[edge]
-        segments, count = _edge_segments(lengths[edge], patterns[edge], finger, shoulder, tab_extra)
+        segments, count, start_sh, end_sh = _edge_segments(
+            lengths[edge], patterns[edge], finger, shoulder, tab_extra, asymmetric_shift_mm=edge_shifts[edge]
+        )
         tabs = [segment for segment in segments if segment["kind"] == "tab"]
         slots = [segment for segment in segments if segment["kind"] == "slot"]
         residual = lengths[edge] - sum(segment["length_mm"] for segment in segments)
@@ -220,6 +274,9 @@ def finger_joint_panel_spec(
             "tab_w_mm": round(tabs[0]["length_mm"], 6) if tabs else None,
             "slot_w_mm": round(slots[0]["length_mm"], 6) if slots else None,
             "shoulder_w_mm": shoulder,
+            "start_shoulder_w_mm": round(start_sh, 6) if patterns[edge] != "flat" else 0.0,
+            "end_shoulder_w_mm": round(end_sh, 6) if patterns[edge] != "flat" else 0.0,
+            "asymmetric_shift_mm": round(edge_shifts[edge], 6),
             "edge_length_residual_mm": round(residual, 6),
             "start_xy": [sx, sy],
             "direction": [dx, dy],
@@ -235,6 +292,7 @@ def finger_joint_panel_spec(
     closed_outline = _dedupe(outline)
     xs = [point[0] for point in closed_outline]
     ys = [point[1] for point in closed_outline]
+    is_foolproof = any(abs(v) >= 1e-6 for v in edge_shifts.values())
     return {
         "panel_mm": {"w": width, "h": height},
         "bbox_mm": [round(min(xs), 6), round(min(ys), 6), round(max(xs), 6), round(max(ys), 6)],
@@ -243,6 +301,7 @@ def finger_joint_panel_spec(
         "fit_clearance_mm": clearance,
         "shoulder_w_mm": shoulder,
         "tab_extra_mm": round(tab_extra, 6),
+        "foolproof_asymmetric": is_foolproof,
         "kerf_rule": "clearance_after_cut = slot_drawn - tab_drawn + 2*kerf; tab_w = finger_w + 2*kerf - fit_clearance",
         "edges": edge_reports,
         "outline_mm": closed_outline,
@@ -250,6 +309,7 @@ def finger_joint_panel_spec(
             "closed_outline": _is_closed(outline),
             "outline_vertices": len(closed_outline),
             "open_edges": 0,
+            "foolproof_asymmetric": is_foolproof,
             "tab_edges": [edge for edge in EDGE_ORDER if edge_reports[edge]["pattern"] == "tab"],
             "slot_edges": [edge for edge in EDGE_ORDER if edge_reports[edge]["pattern"] == "slot"],
         },
@@ -936,6 +996,183 @@ def cantilever_snap_panel_spec(
     }
 
 
+def springfit_slot_panel_spec(
+    w_mm: float,
+    h_mm: float,
+    thickness_mm: float,
+    *,
+    edge: str = "top",
+    slot_pos_mm: float | None = None,
+    slot_depth_mm: float = 18.0,
+    beam_w_mm: float = 2.5,
+    bump_mm: float = 0.45,
+    relief_w_mm: float = 2.2,
+    root_radius_mm: float = 1.1,
+    lead_in_chamfer_mm: float = 0.6,
+    kerf_mm: float = 0.15,
+    max_deflection_mm: float = 1.2,
+    max_allowable_strain: float = 0.025,
+) -> dict[str, Any]:
+    """Return a panel with a kerf-tolerant SpringFit cantilever-spring slot (HPI UIST 2019).
+
+    Replaces one rigid slot wall with a slender bending cantilever beam backed by
+    a stress-relieved relief pocket (circular root fillet >= 1.0 mm) and an inward
+    contact bump. Bending stiffness scales as ``(beam_w / slot_depth)^3``, allowing
+    consistent hand-assembly holding force across +/- 0.5-1.5 mm sheet-thickness
+    and kerf drift without cracking acrylic or jamming plywood.
+    """
+    width = _positive(w_mm, "w_mm")
+    height = _positive(h_mm, "h_mm")
+    thickness = _positive(thickness_mm, "thickness_mm")
+    depth = _positive(slot_depth_mm, "slot_depth_mm")
+    beam_w = _positive(beam_w_mm, "beam_w_mm")
+    bump = _positive(bump_mm, "bump_mm")
+    relief_w = _positive(relief_w_mm, "relief_w_mm")
+    root_r = _positive(root_radius_mm, "root_radius_mm")
+    chamfer = _positive(lead_in_chamfer_mm, "lead_in_chamfer_mm", allow_zero=True)
+    kerf = _positive(kerf_mm, "kerf_mm", allow_zero=True)
+    max_defl = _positive(max_deflection_mm, "max_deflection_mm")
+    max_strain = _positive(max_allowable_strain, "max_allowable_strain")
+
+    edge_norm = str(edge).strip().lower()
+    if edge_norm not in EDGE_ORDER:
+        raise ValueError(f"edge must be one of {EDGE_ORDER}; got {edge!r}")
+    if root_r < 1.0 - 1e-9:
+        raise ValueError(f"root_radius_mm {root_r:.2f} < 1.0 mm; sharp SpringFit roots crack under cyclic deflection")
+    if beam_w < 2.0 - 1e-9:
+        raise ValueError(f"beam_w_mm {beam_w:.2f} < 2.0 mm; spring beam is too fragile for laser cutting")
+    if depth < 4.0 * beam_w - 1e-9:
+        raise ValueError(
+            f"slot_depth_mm {depth:.2f} < 4 * beam_w_mm ({4.0 * beam_w:.2f}); cantilever spring is too stiff"
+        )
+    if max_defl > 1.5 + 1e-9:
+        raise ValueError(f"max_deflection_mm {max_defl:.2f} > 1.5 mm exceeds SpringFit elastic design envelope")
+    if relief_w < 2.0 * root_r - 1e-9:
+        relief_w = 2.0 * root_r
+    if relief_w < max_defl + 0.4 - 1e-9:
+        raise ValueError(
+            f"relief_w_mm {relief_w:.2f} is too narrow for max_deflection_mm {max_defl:.2f} (+ 0.4 mm clearance)"
+        )
+
+    drawn_slot_w = thickness - kerf + bump
+    contact_gap = drawn_slot_w - bump + kerf
+    if drawn_slot_w - bump < 0.8 - 1e-9:
+        raise ValueError(f"SpringFit contact bump {bump:.2f} mm leaves < 0.8 mm open throat in {drawn_slot_w:.2f} mm slot")
+    if chamfer > depth * 0.25:
+        raise ValueError(f"lead_in_chamfer_mm {chamfer:.2f} exceeds 25% of slot_depth_mm {depth:.2f}")
+
+    est_strain = 1.5 * beam_w * max_defl / (depth * depth)
+    if est_strain > max_strain + 1e-9:
+        raise ValueError(
+            f"Estimated SpringFit root strain {est_strain:.4f} exceeds max_allowable_strain {max_strain:.4f}; "
+            "increase slot_depth_mm or narrow beam_w_mm"
+        )
+
+    edge_span = width if edge_norm in ("top", "bottom") else height
+    depth_span = height if edge_norm in ("top", "bottom") else width
+    min_shoulder = max(2.0 * thickness, 5.0)
+    min_ligament = max(1.5 * thickness, 5.0)
+    pos = edge_span * 0.5 if slot_pos_mm is None else _positive(slot_pos_mm, "slot_pos_mm")
+    hw = drawn_slot_w * 0.5
+    left_extent = hw + chamfer
+    right_extent = hw + beam_w + relief_w
+    if pos - left_extent < min_shoulder - 1e-9 or pos + right_extent > edge_span - min_shoulder + 1e-9:
+        raise ValueError(
+            f"SpringFit slot at pos_mm={pos:.2f} leaves < {min_shoulder:.2f} mm shoulder on {edge_norm}"
+        )
+    if depth_span - depth < min_ligament - 1e-9:
+        raise ValueError(
+            f"slot_depth_mm {depth:.2f} leaves only {depth_span - depth:.2f} mm ligament (< {min_ligament:.2f} mm)"
+        )
+
+    r = relief_w * 0.5
+    arc_steps = 6
+    root_cv = -(depth - r)
+    root_cu = pos + hw + beam_w + r
+
+    # Local (u along edge, v outward; v < 0 goes inward into panel)
+    local_pts: list[tuple[float, float]] = []
+    if chamfer > 1e-9:
+        local_pts.extend([(pos - hw - chamfer, 0.0), (pos - hw, -chamfer)])
+    else:
+        local_pts.append((pos - hw, 0.0))
+    # Rigid left wall -> slot floor -> compliant right wall with inward contact bump
+    local_pts.extend([
+        (pos - hw, -depth),
+        (pos + hw, -depth),
+        (pos + hw, -depth * 0.45),
+        (pos + hw - bump, -depth * 0.22),
+        (pos + hw, -max(chamfer, 0.5)),
+        (pos + hw, 0.0),
+        (pos + hw + beam_w, 0.0),
+    ])
+    # Semicircular stress-relieved pocket behind the spring beam
+    for k in range(arc_steps + 1):
+        ang = math.pi + math.pi * (k / arc_steps)
+        local_pts.append((root_cu + r * math.cos(ang), root_cv + r * math.sin(ang)))
+    local_pts.append((pos + hw + beam_w + relief_w, 0.0))
+
+    def _map_edge(e_name: str, u: float, v: float) -> tuple[float, float]:
+        if e_name == "top":
+            return (u, height + v)
+        if e_name == "right":
+            return (width + v, height - u)
+        if e_name == "bottom":
+            return (width - u, -v)
+        return (-v, u)
+
+    corners_cw = {
+        "top": ((0.0, height), (width, height)),
+        "right": ((width, height), (width, 0.0)),
+        "bottom": ((width, 0.0), (0.0, 0.0)),
+        "left": ((0.0, 0.0), (0.0, height)),
+    }
+    outline: list[tuple[float, float]] = []
+    for e_name in EDGE_ORDER:
+        c0, c1 = corners_cw[e_name]
+        outline.append(c0)
+        if e_name == edge_norm:
+            outline.extend(_map_edge(e_name, u, v) for u, v in local_pts)
+        outline.append(c1)
+    if outline:
+        outline.append(outline[0])
+    closed_outline = _dedupe(outline)
+    xs = [p[0] for p in closed_outline]
+    ys = [p[1] for p in closed_outline]
+    return {
+        "primitive": "springfit_slot",
+        "panel_mm": {"w": width, "h": height},
+        "bbox_mm": [round(min(xs), 6), round(min(ys), 6), round(max(xs), 6), round(max(ys), 6)],
+        "thickness_mm": thickness,
+        "kerf_mm": kerf,
+        "edge": edge_norm,
+        "springfit_metrics": {
+            "slot_pos_mm": round(pos, 6),
+            "slot_depth_mm": round(depth, 6),
+            "beam_w_mm": round(beam_w, 6),
+            "bump_mm": round(bump, 6),
+            "relief_w_mm": round(relief_w, 6),
+            "root_radius_mm": round(root_r, 6),
+            "drawn_slot_w_mm": round(drawn_slot_w, 6),
+            "nominal_contact_gap_mm": round(contact_gap - bump, 6),
+            "slenderness_ratio": round(depth / beam_w, 4),
+            "stiffness_index_t_over_L_cubed": round((beam_w / depth) ** 3, 6),
+            "max_deflection_mm": round(max_defl, 6),
+            "estimated_root_strain": round(est_strain, 6),
+            "max_allowable_strain": round(max_strain, 6),
+            "remaining_ligament_mm": round(depth_span - depth, 6),
+        },
+        "outline_mm": closed_outline,
+        "holes": [],
+        "topology_contract": {
+            "closed_outline": _is_closed(outline),
+            "outline_vertices": len(closed_outline),
+            "open_notches_merged": True,
+            "springfit_compliant": True,
+        },
+    }
+
+
 # --------------------------------------------------------------------------
 # SVG export
 # --------------------------------------------------------------------------
@@ -1045,7 +1282,7 @@ def export_panels_to_svg(panels: Sequence[dict[str, Any]], bed_mm: Sequence[floa
             )
         if slit_chunks:
             inner_chunks.append(
-                f'    <g id="hinge-{_xml_escape(name)}" data-panel="{_xml_escape(name)}" data-hinge-zone="true">'
+                f'    <g id="hinge-{_xml_escape(name)}" data-panel="{_xml_escape(name)}" data-hinge-zone="true" data-kerf-offset="0">'
             )
             inner_chunks.extend(f"      {chunk}" for chunk in slit_chunks)
             inner_chunks.append("    </g>")
@@ -1648,6 +1885,7 @@ __all__ = [
     "waffle_rib_panel_spec",
     "laminated_layer_panel_spec",
     "cantilever_snap_panel_spec",
+    "springfit_slot_panel_spec",
     "export_panels_to_svg",
     "extrude_panel_to_stl",
     "export_panels_to_stl_ssot",
