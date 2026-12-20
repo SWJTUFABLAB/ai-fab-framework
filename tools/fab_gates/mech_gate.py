@@ -29,6 +29,7 @@ Pure standard library, Python 3.9 compatible.
 from __future__ import annotations
 
 import argparse
+import csv
 import itertools
 import json
 import math
@@ -68,13 +69,23 @@ RADIAL_LOAD_MAX_N = 1.5
 CABLE_ROTATION_MAX_DEG = 270.0
 CABLE_SLACK_MIN_MM = 15.0
 CABLE_BEND_MIN_MM = 8.0
+SLIDE_LD_MIN = 1.5
+SLIDE_CLEARANCE_MIN_MM = 0.05
+SLIDE_CLEARANCE_MAX_MM = 0.40
+SLIDE_CANTILEVER_FAIL_RATIO = 1.5
 
 VALID_COUPLINGS = {"spline", "d_shaft_setscrew", "keyed"}
 VALID_PROTECTIONS = {"soft_limit", "limit_switch", "current_sense", "self_locking"}
 METAL_TOKENS = ("metal", "steel", "stainless", "brass", "bronze", "aluminum", "aluminium", "iron", "copper", "zinc")
+CURRENT_SENSE_BOM_TOKENS = (
+    "ina219", "ina226", "ina3221", "acs712", "current_sense", "current sensor",
+    "shunt", "sense resistor", "tmc2209", "stallguard", "检流", "电流检测", "电流传感器", "采样电阻",
+)
+SLIP_RING_BOM_TOKENS = ("slip ring", "slip_ring", "slipring", "滑环")
 ALL_RULES = [
     "MECH-TORQ-01", "MECH-TORQ-02", "MECH-TORQ-03", "MECH-TORQ-04", "MECH-TORQ-05",
     "MECH-GEAR-01", "MECH-GEAR-02", "MECH-GEAR-03", "MECH-GEAR-04", "MECH-GEAR-05",
+    "MECH-SLIDE-01",
     "MECH-SWEEP-01", "MECH-SWEEP-02", "MECH-SWEEP-03", "MECH-SWEEP-04", "MECH-SWEEP-05",
 ]
 
@@ -728,6 +739,232 @@ def _check_sweeps_and_cables(
     return {"min_sweep_clearance_mm": clearance, "cable_passages": cable_reports}
 
 
+def _check_rack_pinions(
+    rack_items: list[Any],
+    failures: list[str],
+    warnings: list[str],
+    evaluated: set[str],
+) -> list[dict[str, Any]]:
+    reports: list[dict[str, Any]] = []
+    for idx, raw in enumerate(rack_items):
+        for rid in ("MECH-GEAR-01", "MECH-GEAR-02", "MECH-GEAR-03", "MECH-GEAR-05"):
+            evaluated.add(rid)
+        if not isinstance(raw, dict):
+            _fail(failures, "MECH-GEAR-01", "rack_pinion[" + str(idx) + "] is not an object.", "E1_datasheet")
+            continue
+        item = raw
+        label = _name(item, "rack_pinion[" + str(idx) + "]")
+        rep: dict[str, Any] = {"name": label}
+        reports.append(rep)
+
+        m = _num(item, "module_mm", label, "MECH-GEAR-01", failures, strictly_positive=True)
+        if m is not None and m < FDM_MODULE_MIN_MM - EPS:
+            _fail(failures, "MECH-GEAR-01", label + ": module " + _fmt(m, 2) + " mm < 1.0 mm (0.4 mm nozzle FDM red line).")
+        zp = _num(item, "pinion_teeth", label, "MECH-GEAR-01", failures, strictly_positive=True)
+        zr = _num(item, "rack_teeth", label, "MECH-GEAR-01", failures, strictly_positive=True)
+        if zp is not None:
+            if abs(zp - round(zp)) > 1e-6:
+                _fail(failures, "MECH-GEAR-01", label + ".pinion_teeth must be an integer.", "E1_datasheet")
+            else:
+                zint = int(round(zp))
+                rep["pinion_teeth"] = zint
+                if zint < TEETH_HARD_MIN:
+                    _fail(failures, "MECH-GEAR-01", label + ": pinion_teeth = " + str(zint) + " < 12 (severe undercut).")
+                elif zint < TEETH_WARN_MIN:
+                    _warn(warnings, "MECH-GEAR-01", label + ": pinion_teeth = " + str(zint) + " in 12..16 has mild undercut; prefer >= 17.")
+        if zr is not None and (abs(zr - round(zr)) > 1e-6 or int(round(zr)) < 4):
+            _fail(failures, "MECH-GEAR-01", label + ".rack_teeth must be an integer >= 4.", "E1_datasheet")
+
+        delta = _as_float(item.get("center_distance_offset_mm"))
+        if delta is None:
+            delta = _as_float(item.get("delta_a_mm"))
+        if delta is None:
+            _fail(failures, "MECH-GEAR-02", label + ".center_distance_offset_mm is missing.", "E1_datasheet")
+        else:
+            rep["center_distance_offset_mm"] = round(delta, 5)
+            if delta < DELTA_A_JAM_MM - EPS:
+                _fail(failures, "MECH-GEAR-02", label + ": center_distance_offset " + _fmt(delta) + " mm < 0.08 mm; rack-pinion will jam.")
+            elif delta > DELTA_A_SKIP_MM + EPS:
+                _fail(failures, "MECH-GEAR-02", label + ": center_distance_offset " + _fmt(delta) + " mm > 0.50 mm; teeth will skip.")
+            elif delta < DELTA_A_BAND[0] - EPS or delta > DELTA_A_BAND[1] + EPS:
+                _warn(warnings, "MECH-GEAR-02", label + ": center_distance_offset " + _fmt(delta) + " mm outside [0.10, 0.40] mm band.")
+
+        fw = _num(item, "face_width_mm", label, "MECH-GEAR-03", failures, strictly_positive=True)
+        if fw is not None and m is not None:
+            fw_min = max(FACE_WIDTH_ABS_MIN_MM, 3.0 * m)
+            rep["face_width_min_mm"] = round(fw_min, 4)
+            if fw < fw_min - EPS:
+                _fail(failures, "MECH-GEAR-03", label + ": face width " + _fmt(fw, 2) + " mm < max(4.0, 3.0*m) = " + _fmt(fw_min, 2) + " mm.")
+
+        usable = _as_float(item.get("usable_travel_mm"))
+        req_stroke = _as_float(item.get("stroke_required_mm"))
+        if usable is not None and req_stroke is not None:
+            rep["travel_margin_mm"] = round(usable - req_stroke, 4)
+            if usable < req_stroke - EPS:
+                _fail(failures, "MECH-GEAR-03", label + ": usable_travel_mm " + _fmt(usable, 2) + " < stroke_required_mm " + _fmt(req_stroke, 2) + ".")
+
+        pinion_mat = str(item.get("pinion_material", "")).strip().lower()
+        rack_mat = str(item.get("rack_material", "")).strip().lower()
+        if pinion_mat and rack_mat:
+            if any(tok in pinion_mat for tok in METAL_TOKENS) and "pla" in rack_mat:
+                backing = _as_float(item.get("backing_height_mm"))
+                if backing is not None and backing < PLA_IMPACT_RIM_MIN_MM - EPS:
+                    _fail(failures, "MECH-GEAR-05", label + ": metal pinion drives thin-backing PLA rack (" + _fmt(backing, 2) + " mm < 4.0 mm).")
+    return reports
+
+
+def _check_linear_guides(
+    guides: list[Any],
+    kin_payload: Any,
+    failures: list[str],
+    warnings: list[str],
+    evaluated: set[str],
+) -> list[dict[str, Any]]:
+    reports: list[dict[str, Any]] = []
+    rule = "MECH-SLIDE-01"
+    evaluated.add(rule)
+    has_prismatic = False
+    if isinstance(kin_payload, dict):
+        for j in kin_payload.get("joints") or []:
+            if isinstance(j, dict) and str(j.get("type", "")).lower() == "prismatic":
+                has_prismatic = True
+                break
+
+    if not guides:
+        if has_prismatic:
+            evaluated.add(rule)
+            _warn(
+                warnings, rule,
+                "kinematics declares a prismatic joint but spec.linear_guides is missing/empty; "
+                "declare linear_guides (guide_length_mm, guide_width_mm, radial_clearance_mm, guide_count, cantilever_offset_mm) "
+                "to verify MECH-SLIDE-01 L/D >= 1.5 and anti-binding clearance.",
+                "E1_datasheet",
+            )
+        return reports
+
+    for idx, raw in enumerate(guides):
+        evaluated.add(rule)
+        if not isinstance(raw, dict):
+            _fail(failures, rule, "linear_guides[" + str(idx) + "] is not an object.", "E1_datasheet")
+            continue
+        g = raw
+        label = _name(g, "linear_guides[" + str(idx) + "]")
+        rep: dict[str, Any] = {"name": label}
+        reports.append(rep)
+
+        glen = _num(g, "guide_length_mm", label, rule, failures, strictly_positive=True)
+        gwid = _as_float(g.get("guide_width_mm"))
+        if gwid is None:
+            gwid = _as_float(g.get("guide_diameter_mm"))
+        if gwid is None or gwid <= 0.0:
+            _fail(failures, rule, label + ".guide_width_mm (or guide_diameter_mm) must be > 0.", "E1_datasheet")
+            gwid = None
+
+        min_eng = _as_float(g.get("min_engaged_length_mm"))
+        eff_len = glen if (glen is not None and min_eng is None) else (
+            min(glen, min_eng) if (glen is not None and min_eng is not None) else min_eng
+        )
+        if eff_len is not None and gwid is not None:
+            ld = eff_len / gwid
+            rep["effective_length_mm"] = round(eff_len, 4)
+            rep["ld_ratio"] = round(ld, 4)
+            if ld < SLIDE_LD_MIN - EPS:
+                _fail(
+                    failures, rule,
+                    label + ": worst-case L/D = " + _fmt(ld, 2) + " (" + _fmt(eff_len, 1) + " / " + _fmt(gwid, 1)
+                    + " mm) < 1.5; linear slide will bind (drawer-effect jamming).",
+                )
+
+        clr = _as_float(g.get("radial_clearance_mm"))
+        if clr is not None:
+            rep["radial_clearance_mm"] = round(clr, 4)
+            if clr < SLIDE_CLEARANCE_MIN_MM - EPS:
+                _fail(failures, rule, label + ": radial_clearance_mm " + _fmt(clr, 2) + " mm < 0.05 mm; FDM slide will seize.")
+            elif clr > SLIDE_CLEARANCE_MAX_MM + EPS:
+                _fail(
+                    failures, rule,
+                    label + ": radial_clearance_mm " + _fmt(clr, 2) + " mm > 0.40 mm; slot is too loose to constrain "
+                    "pitch/roll (use 0.15..0.35 mm sliding clearance or real linear rails).",
+                )
+
+        gcount_raw = _as_float(g.get("guide_count"))
+        gcount = int(round(gcount_raw)) if gcount_raw is not None and gcount_raw >= 1 else 1
+        rep["guide_count"] = gcount
+        cantilever = _as_float(g.get("cantilever_offset_mm"))
+        if cantilever is not None:
+            rep["cantilever_offset_mm"] = round(cantilever, 4)
+            if gcount == 1 and eff_len is not None:
+                if cantilever > SLIDE_CANTILEVER_FAIL_RATIO * eff_len + EPS:
+                    _fail(
+                        failures, rule,
+                        label + ": single-sided guide carries eccentric load offset " + _fmt(cantilever, 1)
+                        + " mm > 1.5 * engaged length (" + _fmt(SLIDE_CANTILEVER_FAIL_RATIO * eff_len, 1)
+                        + " mm); carriage will tilt and bind under load. Add an opposing guide rail or center the drive.",
+                    )
+                elif cantilever > eff_len + EPS:
+                    _warn(
+                        warnings, rule,
+                        label + ": single-sided guide eccentric offset " + _fmt(cantilever, 1)
+                        + " mm exceeds engaged length " + _fmt(eff_len, 1) + " mm; consider dual-rail guidance.",
+                    )
+    return reports
+
+
+def _check_bom_crosscheck(
+    actuators: list[Any],
+    sweeps: dict[str, Any],
+    bom_path: Path,
+    failures: list[str],
+    warnings: list[str],
+    evaluated: set[str],
+) -> dict[str, Any]:
+    res: dict[str, Any] = {"bom_path": str(bom_path), "checked": False, "row_count": 0}
+    if not bom_path.is_file():
+        _fail(failures, "MECH-TORQ-04", "--bom file '" + str(bom_path) + "' not found.", "E1_datasheet")
+        return res
+    try:
+        with bom_path.open("r", encoding="utf-8", newline="") as fh:
+            rows = list(csv.DictReader(fh))
+    except OSError as exc:
+        _fail(failures, "MECH-TORQ-04", "Cannot read --bom '" + str(bom_path) + "': " + str(exc), "E1_datasheet")
+        return res
+    res["checked"] = True
+    res["row_count"] = len(rows)
+    blob = " ".join(
+        str(r.get(k, "")) for r in rows for k in ("item", "catalog_ref", "notes", "part", "name", "description")
+    ).lower()
+
+    has_current_sense_hw = any(tok in blob for tok in CURRENT_SENSE_BOM_TOKENS)
+    res["has_current_sense_hw"] = has_current_sense_hw
+    for idx, raw in enumerate(actuators):
+        if not isinstance(raw, dict):
+            continue
+        prot = raw.get("stall_protection")
+        tokens = [prot.strip().lower()] if isinstance(prot, str) else (
+            [str(p).strip().lower() for p in prot] if isinstance(prot, list) else []
+        )
+        if "current_sense" in tokens and not has_current_sense_hw:
+            evaluated.add("MECH-TORQ-04")
+            _fail(
+                failures, "MECH-TORQ-04",
+                _name(raw, "actuators[" + str(idx) + "]") + ": declares stall_protection='current_sense' "
+                "but bom.csv contains no current-sensing hardware (e.g. INA219/ACS712/shunt/TMC2209).",
+                "E1_datasheet",
+            )
+
+    has_slip_ring_hw = any(tok in blob for tok in SLIP_RING_BOM_TOKENS)
+    res["has_slip_ring_hw"] = has_slip_ring_hw
+    for idx, raw in enumerate(sweeps.get("cable_passages") or []):
+        if isinstance(raw, dict) and raw.get("slip_ring") is True and not has_slip_ring_hw:
+            evaluated.add("MECH-SWEEP-05")
+            _fail(
+                failures, "MECH-SWEEP-05",
+                _name(raw, "cable_passages[" + str(idx) + "]") + ": declares slip_ring=true but bom.csv has no slip ring.",
+                "E1_datasheet",
+            )
+    return res
+
+
 # ---------------------------------------------------------------------------
 # 3D multi-pose swept collision (fab-kinematics/v1)
 # ---------------------------------------------------------------------------
@@ -1173,6 +1410,7 @@ def check_mech_spec(
     spec: Any,
     stl_dir: Path | None = None,
     kinematics: Any = None,
+    bom_path: Path | None = None,
 ) -> dict[str, Any]:
     failures: list[str] = []
     warnings: list[str] = []
@@ -1194,9 +1432,21 @@ def check_mech_spec(
         actuators = []
     metrics.update(_check_actuators(actuators, power_rail, failures, warnings, evaluated))
 
+    rack_raw = spec.get("rack_pinions")
+    if rack_raw is None and "rack_pinion" in spec:
+        rp_single = spec.get("rack_pinion")
+        rack_items: list[Any] = [rp_single] if isinstance(rp_single, dict) else (rp_single if isinstance(rp_single, list) else [])
+    elif isinstance(rack_raw, list):
+        rack_items = rack_raw
+    else:
+        rack_items = []
+    if rack_items:
+        metrics["rack_pinions"] = _check_rack_pinions(rack_items, failures, warnings, evaluated)
+
     gear_pairs = spec.get("gear_pairs")
     if gear_pairs is None:
-        _warn(warnings, "MECH-GEAR-01", "gear_pairs not declared; MECH-GEAR-01/02/03/05 not evaluated (declare [] if not applicable).", "E1_datasheet")
+        if not rack_items:
+            _warn(warnings, "MECH-GEAR-01", "gear_pairs not declared; MECH-GEAR-01/02/03/05 not evaluated (declare [] if not applicable).", "E1_datasheet")
         metrics["gear_pairs"] = []
     elif not isinstance(gear_pairs, list):
         _fail(failures, "MECH-GEAR-01", "gear_pairs must be a list.", "E1_datasheet")
@@ -1231,6 +1481,16 @@ def check_mech_spec(
     metrics["sweeps_and_cables"] = _check_sweeps_and_cables(sweeps, failures, warnings, evaluated)
 
     kin_payload = kinematics if kinematics is not None else spec.get("kinematics")
+    guides_raw = spec.get("linear_guides")
+    if guides_raw is not None and not isinstance(guides_raw, list):
+        _fail(failures, "MECH-SLIDE-01", "linear_guides must be a list.", "E1_datasheet")
+        metrics["linear_guides"] = []
+    else:
+        metrics["linear_guides"] = _check_linear_guides(guides_raw or [], kin_payload, failures, warnings, evaluated)
+
+    if bom_path is not None:
+        metrics["bom_crosscheck"] = _check_bom_crosscheck(actuators, sweeps, bom_path, failures, warnings, evaluated)
+
     if stl_dir is not None:
         if kin_payload is None:
             _warn(warnings, "MECH-SWEEP-02", "--stl-dir provided without kinematics data; 3D swept collision check skipped.", "E1_datasheet")
@@ -1280,6 +1540,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("spec", type=Path, help="Path to mech-spec.json")
     parser.add_argument("--stl-dir", type=Path, default=None, help="Directory containing exported STL files for 3D multi-pose swept collision checking")
     parser.add_argument("--kinematics", type=Path, default=None, help="Optional fab-kinematics/v1 JSON file (overrides spec.kinematics)")
+    parser.add_argument("--bom", type=Path, default=None, help="Optional bom.csv path to cross-check declared current_sense / slip_ring hardware")
     parser.add_argument("--out", type=Path, default=None, help="Also write the standard JSON report to this path")
     args = parser.parse_args(argv)
 
@@ -1303,7 +1564,7 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         report = _input_error_report("Cannot read/parse mech specification '" + str(args.spec) + "': " + str(exc))
     else:
-        report = check_mech_spec(spec, stl_dir=args.stl_dir, kinematics=kin_data)
+        report = check_mech_spec(spec, stl_dir=args.stl_dir, kinematics=kin_data, bom_path=args.bom)
 
     if args.out is not None:
         try:

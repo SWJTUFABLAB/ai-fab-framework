@@ -1232,42 +1232,95 @@ def rack_to_watertight_stl(
     return result
 
 
-def generate_mech_test_coupon_spec() -> dict[str, Any]:
-    """1:1 ~30-min FDM tolerance coupon covering shaft bores, 608ZZ/MR105ZZ seats, and m=1.5 gear pair."""
+def generate_mech_test_coupon_spec(
+    *,
+    module_mm: float = 1.5,
+    pinion_teeth: int = 14,
+    backlash_mm: float = 0.20,
+    face_width_mm: float = 6.0,
+    bore_d_mm: float = 5.2,
+    rack_spec: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """1:1 ~30-min FDM tolerance coupon covering shaft bores, 608ZZ/MR105ZZ seats, and project-matched gear/rack."""
+    m = _require_positive("module_mm", module_mm)
+    z = int(pinion_teeth)
+    if z != pinion_teeth or z < 4:
+        raise ValueError("pinion_teeth must be an integer >= 4")
+    fw = _require_positive("face_width_mm", face_width_mm)
+    bore = _require_positive("bore_d_mm", bore_d_mm)
+    bl = float(backlash_mm)
+    if not math.isfinite(bl) or bl < 0.0:
+        raise ValueError("backlash_mm must be >= 0")
+
+    features: dict[str, Any] = {
+        "d5_shaft_bores_mm": [5.1, 5.2, 5.3, 5.4],
+        "m3_clearance_bores_mm": [3.2, 3.3, 3.4],
+        "bearing_608zz_seat_d_mm": 21.85,
+        "bearing_mr105zz_seat_d_mm": 9.85,
+        "gear_pair_module_mm": m,
+        "gear_pair_z": [z, z],
+        "gear_pair_backlash_mm": bl,
+        "gear_pair_face_width_mm": fw,
+        "gear_pair_bore_d_mm": bore,
+        "bottom_chamfer_mm": 0.40,
+    }
+    caliper_fields = [
+        "actual_608zz_fit",
+        "actual_mr105zz_fit",
+        "best_d5_bore_mm",
+        "gear_mesh_feel",
+        "filament_material",
+        "printer_nozzle_mm",
+    ]
+    if rack_spec is not None:
+        features["rack_coupon"] = {
+            "module_mm": float(rack_spec["module_mm"]),
+            "rack_teeth": int(rack_spec["rack_teeth"]),
+            "face_width_mm": float(rack_spec["face_width_mm"]),
+            "backlash_mm": float(rack_spec.get("backlash_mm", bl)),
+        }
+        caliper_fields.append("rack_mesh_feel")
+
     return {
         "kind": "mech_tolerance_coupon",
         "evidence_level": "E2_calc",
         "target_print_time_min": 30,
         "plate_mm": [96.0, 44.0, 5.0],
-        "features": {
-            "d5_shaft_bores_mm": [5.1, 5.2, 5.3, 5.4],
-            "m3_clearance_bores_mm": [3.2, 3.3, 3.4],
-            "bearing_608zz_seat_d_mm": 21.85,
-            "bearing_mr105zz_seat_d_mm": 9.85,
-            "gear_pair_module_mm": 1.5,
-            "gear_pair_z": [14, 14],
-            "gear_pair_backlash_mm": 0.20,
-            "bottom_chamfer_mm": 0.40,
-        },
-        "caliper_record_fields": [
-            "actual_608zz_fit",
-            "actual_mr105zz_fit",
-            "best_d5_bore_mm",
-            "gear_mesh_feel",
-            "filament_material",
-            "printer_nozzle_mm",
-        ],
+        "features": features,
+        "caliper_record_fields": caliper_fields,
     }
 
 
-def generate_mech_test_coupon_stl(out_dir: str | Any) -> dict[str, Any]:
+def generate_mech_test_coupon_stl(
+    out_dir: str | Any,
+    *,
+    module_mm: float = 1.5,
+    pinion_teeth: int = 14,
+    backlash_mm: float = 0.20,
+    face_width_mm: float = 6.0,
+    bore_d_mm: float = 5.2,
+    rack_spec: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Generate watertight 1:1 FDM tolerance coupon STLs into `out_dir`."""
     from pathlib import Path
     from fab_cad.primitives import make_square_flange_with_round_hole, translate, write_binary_stl
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    spec = generate_mech_test_coupon_spec()
+    spec = generate_mech_test_coupon_spec(
+        module_mm=module_mm,
+        pinion_teeth=pinion_teeth,
+        backlash_mm=backlash_mm,
+        face_width_mm=face_width_mm,
+        bore_d_mm=bore_d_mm,
+        rack_spec=rack_spec,
+    )
+    m = spec["features"]["gear_pair_module_mm"]
+    z = spec["features"]["gear_pair_z"][0]
+    bl = spec["features"]["gear_pair_backlash_mm"]
+    fw = spec["features"]["gear_pair_face_width_mm"]
+    bore = spec["features"]["gear_pair_bore_d_mm"]
+
     tris = []
     for idx, d in enumerate(spec["features"]["d5_shaft_bores_mm"]):
         cx = 8.0 + idx * 18.0
@@ -1279,28 +1332,42 @@ def generate_mech_test_coupon_stl(out_dir: str | Any) -> dict[str, Any]:
     write_binary_stl(plate_path, tris, header="mech tolerance coupon plate")
     plate_check = verify_watertight_edges(tris)
 
-    gear = involute_spur_gear_spec(module_mm=1.5, teeth=14, face_width_mm=6.0, backlash_mm=0.20, bore_d_mm=5.2)
+    m_tag = f"{m:g}".replace(".", "p")
+    gear = involute_spur_gear_spec(module_mm=m, teeth=z, face_width_mm=fw, backlash_mm=bl, bore_d_mm=bore)
     gear_res = extrude_star_outline_to_stl(
         gear["outline"],
-        height_mm=6.0,
-        bore_d_mm=5.2,
+        height_mm=fw,
+        bore_d_mm=bore,
         bottom_chamfer_mm=0.40,
-        out_path=out / "mech_tolerance_coupon_gear_m1p5_z14.stl",
+        out_path=out / f"mech_tolerance_coupon_gear_m{m_tag}_z{z}.stl",
     )
-    pair_tris = gear_res["tris"] + translate(gear_res["tris"], dx=1.5 * 14 + 0.25, dy=0.0, dz=0.0)
+    pair_dx = m * z + max(0.25, bl)
+    pair_tris = gear_res["tris"] + translate(gear_res["tris"], dx=pair_dx, dy=0.0, dz=0.0)
     pair_path = out / "mech_tolerance_coupon_gear_pair.stl"
     write_binary_stl(pair_path, pair_tris, header="mech tolerance coupon gear pair")
 
+    files: dict[str, str] = {
+        "coupon_plate_stl": str(plate_path),
+        "gear_single_stl": gear_res["stl_path"],
+        "gear_pair_stl": str(pair_path),
+    }
+    checks: dict[str, Any] = {
+        "coupon_plate": plate_check,
+        "gear_single": gear_res["watertight_check"],
+        "gear_pair": verify_watertight_edges(pair_tris),
+    }
+    if rack_spec is not None:
+        rm_tag = f"{float(rack_spec['module_mm']):g}".replace(".", "p")
+        rz = int(rack_spec["rack_teeth"])
+        rack_res = rack_to_watertight_stl(
+            rack_spec,
+            out_path=out / f"mech_tolerance_coupon_rack_m{rm_tag}_z{rz}.stl",
+        )
+        files["rack_stl"] = rack_res["stl_path"]
+        checks["rack"] = rack_res["watertight_check"]
+
     return {
         "spec": spec,
-        "files": {
-            "coupon_plate_stl": str(plate_path),
-            "gear_single_stl": gear_res["stl_path"],
-            "gear_pair_stl": str(pair_path),
-        },
-        "watertight_checks": {
-            "coupon_plate": plate_check,
-            "gear_single": gear_res["watertight_check"],
-            "gear_pair": verify_watertight_edges(pair_tris),
-        },
+        "files": files,
+        "watertight_checks": checks,
     }

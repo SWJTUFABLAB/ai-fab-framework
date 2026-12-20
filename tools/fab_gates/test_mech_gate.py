@@ -912,5 +912,104 @@ class TestKinematicsSweep3D(unittest.TestCase):
             self.assertTrue(any("Missing STL" in f for f in rep["failures"]))
 
 
+class RackSlideBomCrossCheckTests(unittest.TestCase):
+    @staticmethod
+    def _fail_rules(rep: dict[str, Any]) -> set[str]:
+        return {f.split()[0] for f in rep["failures"]}
+
+    def test_rack_pinion_pass_and_fail(self) -> None:
+        import copy
+
+        spec = pass_fixture()
+        spec["gear_pairs"] = []
+        spec["rack_pinion"] = {
+            "name": "lift_rack",
+            "module_mm": 1.25,
+            "pinion_teeth": 18,
+            "rack_teeth": 15,
+            "center_distance_offset_mm": 0.27,
+            "face_width_mm": 8.0,
+            "usable_travel_mm": 43.2,
+            "stroke_required_mm": 30.0,
+            "pinion_material": "PLA",
+            "rack_material": "PLA",
+        }
+        rep = check_mech_spec(spec)
+        self.assertEqual(rep["status"], "PASS", rep)
+        self.assertEqual(len(rep["metrics"]["rack_pinions"]), 1)
+
+        bad = copy.deepcopy(spec)
+        bad["rack_pinion"]["center_distance_offset_mm"] = 0.02
+        bad["rack_pinion"]["usable_travel_mm"] = 20.0
+        rep_bad = check_mech_spec(bad)
+        self.assertEqual(rep_bad["status"], "FAIL")
+        self.assertIn("MECH-GEAR-02", self._fail_rules(rep_bad))
+        self.assertIn("MECH-GEAR-03", self._fail_rules(rep_bad))
+
+    def test_linear_guides_slide_01_rules(self) -> None:
+        import copy
+
+        spec = pass_fixture()
+        spec["linear_guides"] = [
+            {
+                "name": "dual_rail",
+                "guide_length_mm": 30.0,
+                "guide_width_mm": 12.0,
+                "radial_clearance_mm": 0.25,
+                "guide_count": 2,
+                "cantilever_offset_mm": 15.0,
+            }
+        ]
+        self.assertEqual(check_mech_spec(spec)["status"], "PASS")
+
+        bad_ld = copy.deepcopy(spec)
+        bad_ld["linear_guides"][0]["guide_length_mm"] = 12.0
+        rep_ld = check_mech_spec(bad_ld)
+        self.assertEqual(rep_ld["status"], "FAIL")
+        self.assertIn("MECH-SLIDE-01", self._fail_rules(rep_ld))
+
+        bad_clr = copy.deepcopy(spec)
+        bad_clr["linear_guides"][0]["radial_clearance_mm"] = 1.5
+        rep_clr = check_mech_spec(bad_clr)
+        self.assertEqual(rep_clr["status"], "FAIL")
+        self.assertIn("MECH-SLIDE-01", self._fail_rules(rep_clr))
+
+        bad_cant = copy.deepcopy(spec)
+        bad_cant["linear_guides"][0]["guide_count"] = 1
+        bad_cant["linear_guides"][0]["cantilever_offset_mm"] = 50.0
+        rep_cant = check_mech_spec(bad_cant)
+        self.assertEqual(rep_cant["status"], "FAIL")
+        self.assertIn("MECH-SLIDE-01", self._fail_rules(rep_cant))
+
+        # Prismatic joint without linear_guides -> WARN MECH-SLIDE-01
+        warn_spec = pass_fixture()
+        warn_spec["kinematics"] = {
+            "schema": "fab-kinematics/v1",
+            "joints": [{"id": "lift", "type": "prismatic", "axis": [0, 0, 1], "range": [0, 30], "parts": []}],
+        }
+        rep_warn = check_mech_spec(warn_spec)
+        self.assertEqual(rep_warn["status"], "WARN")
+        self.assertTrue(any("MECH-SLIDE-01" in w for w in rep_warn["warnings"]))
+
+    def test_bom_crosscheck_current_sense_and_slip_ring(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            bom_plain = Path(td) / "bom_plain.csv"
+            bom_plain.write_text("item,qty,notes\nMG90S Servo,2,Actuator\nESP32-S3,1,MCU\n", encoding="utf-8")
+            bom_hw = Path(td) / "bom_hw.csv"
+            bom_hw.write_text("item,qty,notes\nINA219 Current Sensor,1,I2C\nCapsule Slip Ring 6-wire,1,360deg\n", encoding="utf-8")
+
+            spec = pass_fixture()
+            spec["actuators"][0]["stall_protection"] = ["soft_limit", "current_sense"]
+            spec["sweeps_and_cables"]["cable_passages"][0]["slip_ring"] = True
+
+            rep_fail = check_mech_spec(spec, bom_path=bom_plain)
+            self.assertEqual(rep_fail["status"], "FAIL")
+            self.assertIn("MECH-TORQ-04", self._fail_rules(rep_fail))
+            self.assertIn("MECH-SWEEP-05", self._fail_rules(rep_fail))
+
+            rep_pass = check_mech_spec(spec, bom_path=bom_hw)
+            self.assertEqual(rep_pass["status"], "PASS", rep_pass)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

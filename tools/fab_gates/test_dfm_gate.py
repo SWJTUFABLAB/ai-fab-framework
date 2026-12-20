@@ -145,6 +145,25 @@ class TestDfmFlatOverhangGate(unittest.TestCase):
             res_sup = dfm_gate.run_dfm_gate([p], allow_supports=True)
             self.assertEqual(res_sup["status"], "PASS")
 
+            # Rotating the part onto its flat side (print_rotation_deg=[0, -90, 0]) removes the overhang without --allow-supports
+            orient_file = Path(td) / "orient.json"
+            orient_file.write_text('{"floating_boss_rib.stl": [0, -90, 0]}', encoding="utf-8")
+            orients = dfm_gate.load_print_orientations(orient_file)
+            res_rot = dfm_gate.run_dfm_gate([p], print_orientations=orients)
+            self.assertEqual(res_rot["status"], "PASS", res_rot)
+            self.assertEqual(res_rot["print_orientations_applied"], {"floating_boss_rib.stl": [0.0, -90.0, 0.0]})
+
+            # Also verify guide/manifest.json format parsing
+            manifest_file = Path(td) / "manifest.json"
+            manifest_file.write_text(
+                '{"parts": [{"file": "exports/floating_boss_rib.stl", "print_rotation_deg": [0, -90, 0]}]}',
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                dfm_gate.load_print_orientations(manifest_file),
+                {"floating_boss_rib.stl": (0.0, -90.0, 0.0)},
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

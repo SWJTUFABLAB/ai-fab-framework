@@ -1727,6 +1727,36 @@ class LaserPrimitiveTests(unittest.TestCase):
             self.assertEqual(rep_bad["status"], "FAIL", rep_bad)
             self.assertIn("LASER-NEST-03", failure_rule_ids(rep_bad))
 
+    def test_multihole_panel_extrusion_watertight(self) -> None:
+        """Regression test for multi-hole panel bridging & ear-clipping (0 open / 0 non-manifold edges)."""
+        from fab_cad import laser_primitives as lp
+        from fab_cad.mech_primitives import verify_watertight_edges
+
+        tray = {
+            "name": "tray",
+            "w_mm": 120.0,
+            "h_mm": 90.0,
+            "outline_mm": [[0, 0], [120, 0], [120, 90], [0, 90]],
+            "holes": [
+                {"outline_mm": [[10, 10], [35, 10], [35, 25], [10, 25]]},
+                {"outline_mm": [[45, 10], [75, 10], [75, 25], [45, 25]]},
+                {"outline_mm": [[85, 10], [110, 10], [110, 25], [85, 25]]},
+                {"outline_mm": [[10, 35], [35, 35], [35, 55], [10, 55]]},
+                {"outline_mm": [[45, 35], [75, 35], [75, 55], [45, 55]]},
+                {"outline_mm": [[85, 35], [110, 35], [110, 55], [85, 55]]},
+                {"cx_mm": 20, "cy_mm": 75, "d_mm": 10},
+                {"cx_mm": 50, "cy_mm": 75, "d_mm": 10},
+                {"cx_mm": 80, "cy_mm": 75, "d_mm": 10},
+                {"cx_mm": 105, "cy_mm": 75, "d_mm": 10},
+            ],
+        }
+        tris, vol = lp._panel_extrusion_triangles(tray, 8.0, circle_segments=48)
+        chk = verify_watertight_edges(tris)
+        self.assertTrue(chk["watertight"], chk)
+        self.assertEqual(chk["open_edges"], 0)
+        self.assertEqual(chk["non_manifold_edges"], 0)
+        self.assertGreater(vol, 60000.0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

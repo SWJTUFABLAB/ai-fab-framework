@@ -1446,59 +1446,130 @@ def _point_in_tri_2d(
     return c1 >= -eps and c2 >= -eps and c3 >= -eps
 
 
+def _in_cone_2d(
+    prev_pt: tuple[float, float],
+    curr_pt: tuple[float, float],
+    next_pt: tuple[float, float],
+    target: tuple[float, float],
+    eps: float = 1e-9,
+) -> bool:
+    """True when ray curr_pt -> target enters the strict interior of corner prev_pt->curr_pt->next_pt.
+
+    Works identically for CCW outer polygons and CW holes (solid interior is always on the left).
+    """
+    c = _cross_2d(prev_pt, curr_pt, next_pt)
+    if c > eps:
+        return _cross_2d(prev_pt, curr_pt, target) > eps and _cross_2d(curr_pt, next_pt, target) > eps
+    if c < -eps:
+        return _cross_2d(prev_pt, curr_pt, target) > eps or _cross_2d(curr_pt, next_pt, target) > eps
+    # Collinear corner: distinguish 180-deg straight edge vs 360-deg bridge spike (prev == next)
+    dot = (prev_pt[0] - curr_pt[0]) * (next_pt[0] - curr_pt[0]) + (prev_pt[1] - curr_pt[1]) * (next_pt[1] - curr_pt[1])
+    if dot < 0.0:
+        return _cross_2d(prev_pt, curr_pt, target) > eps
+    # Bridge spike (interior spans full circle except along curr_pt -> prev_pt)
+    dx, dy = prev_pt[0] - curr_pt[0], prev_pt[1] - curr_pt[1]
+    tx, ty = target[0] - curr_pt[0], target[1] - curr_pt[1]
+    if abs(dx * ty - dy * tx) <= eps and (dx * tx + dy * ty) > 0.0:
+        return False
+    return True
+
+
+def _on_open_segment_2d(
+    a: tuple[float, float],
+    b: tuple[float, float],
+    p: tuple[float, float],
+    eps: float = 1e-9,
+) -> bool:
+    if math.hypot(p[0] - a[0], p[1] - a[1]) <= eps or math.hypot(p[0] - b[0], p[1] - b[1]) <= eps:
+        return False
+    if abs(_cross_2d(a, b, p)) > eps * max(1.0, math.hypot(b[0] - a[0], b[1] - a[1])):
+        return False
+    return (
+        min(a[0], b[0]) - eps <= p[0] <= max(a[0], b[0]) + eps
+        and min(a[1], b[1]) - eps <= p[1] <= max(a[1], b[1]) + eps
+    )
+
+
+def _segments_intersect_open_2d(
+    p1: tuple[float, float],
+    p2: tuple[float, float],
+    p3: tuple[float, float],
+    p4: tuple[float, float],
+    eps: float = 1e-9,
+) -> bool:
+    """True if open segment (p1, p2) crosses or touches closed segment [p3, p4] away from shared endpoints."""
+    if (
+        max(p1[0], p2[0]) < min(p3[0], p4[0]) - eps
+        or max(p3[0], p4[0]) < min(p1[0], p2[0]) - eps
+        or max(p1[1], p2[1]) < min(p3[1], p4[1]) - eps
+        or max(p3[1], p4[1]) < min(p1[1], p2[1]) - eps
+    ):
+        return False
+    d1 = _cross_2d(p3, p4, p1)
+    d2 = _cross_2d(p3, p4, p2)
+    d3 = _cross_2d(p1, p2, p3)
+    d4 = _cross_2d(p1, p2, p4)
+    if ((d1 > eps and d2 < -eps) or (d1 < -eps and d2 > eps)) and (
+        (d3 > eps and d4 < -eps) or (d3 < -eps and d4 > eps)
+    ):
+        return True
+    if (
+        _on_open_segment_2d(p1, p2, p3, eps)
+        or _on_open_segment_2d(p1, p2, p4, eps)
+        or _on_open_segment_2d(p3, p4, p1, eps)
+        or _on_open_segment_2d(p3, p4, p2, eps)
+    ):
+        return True
+    return False
+
+
 def _bridge_hole_into_outer(
     outer: list[tuple[float, float]],
     hole: list[tuple[float, float]],
 ) -> list[tuple[float, float]]:
-    """Merge one CW hole into a CCW outer polygon using a horizontal ray-visibility bridge."""
-    m_idx = max(range(len(hole)), key=lambda i: (hole[i][0], -hole[i][1]))
-    mx, my = hole[m_idx]
-
-    best_x = float("inf")
-    best_edge_i = -1
+    """Merge one CW hole into a CCW outer polygon via a cone-valid, non-crossing visibility bridge."""
+    n_hole = len(hole)
     n_out = len(outer)
-    for i in range(n_out):
-        a = outer[i]
-        b = outer[(i + 1) % n_out]
-        if (a[1] > my) == (b[1] > my):
-            continue
-        if abs(b[1] - a[1]) <= 1e-12:
-            continue
-        ix = a[0] + (my - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
-        if ix >= mx - 1e-9 and ix < best_x:
-            best_x = ix
-            best_edge_i = i
+    m_idx = max(range(n_hole), key=lambda i: (hole[i][0], -hole[i][1]))
+    m_pt = hole[m_idx]
+    m_prev = hole[(m_idx - 1) % n_hole]
+    m_next = hole[(m_idx + 1) % n_hole]
+    mx, my = m_pt
 
-    if best_edge_i < 0:
-        p_idx = min(range(n_out), key=lambda i: math.hypot(outer[i][0] - mx, outer[i][1] - my))
-    else:
-        a = outer[best_edge_i]
-        b = outer[(best_edge_i + 1) % n_out]
-        p_idx = best_edge_i if a[0] >= b[0] else (best_edge_i + 1) % n_out
-        p_cand = outer[p_idx]
-        inter = (best_x, my)
-        tri_a, tri_b, tri_c = (mx, my), inter, p_cand
-        if _cross_2d(tri_a, tri_b, tri_c) < 0.0:
-            tri_b, tri_c = tri_c, tri_b
-        best_angle = float("inf")
-        best_dist = float("inf")
-        chosen = p_idx
-        for i in range(n_out):
-            if i == p_idx:
-                continue
-            v = outer[i]
-            if v[0] < mx - 1e-9:
-                continue
-            prev_v = outer[(i - 1) % n_out]
-            next_v = outer[(i + 1) % n_out]
-            if _cross_2d(prev_v, v, next_v) < -1e-9 and _point_in_tri_2d(v, tri_a, tri_b, tri_c):
-                ang = abs(math.atan2(v[1] - my, v[0] - mx))
-                dist = math.hypot(v[0] - mx, v[1] - my)
-                if ang < best_angle - 1e-9 or (abs(ang - best_angle) <= 1e-9 and dist < best_dist):
-                    best_angle = ang
-                    best_dist = dist
-                    chosen = i
-        p_idx = chosen
+    def _is_valid_bridge(idx: int) -> bool:
+        target = outer[idx]
+        if math.hypot(target[0] - mx, target[1] - my) <= 1e-9:
+            return False
+        if not _in_cone_2d(m_prev, m_pt, m_next, target):
+            return False
+        if not _in_cone_2d(outer[(idx - 1) % n_out], target, outer[(idx + 1) % n_out], m_pt):
+            return False
+        for k in range(n_out):
+            if _segments_intersect_open_2d(m_pt, target, outer[k], outer[(k + 1) % n_out]):
+                return False
+        for k in range(n_hole):
+            if _segments_intersect_open_2d(m_pt, target, hole[k], hole[(k + 1) % n_hole]):
+                return False
+        return True
+
+    # Prefer vertices to the right (x >= mx) ordered by distance; fall back to any visible vertex.
+    candidates = sorted(
+        range(n_out),
+        key=lambda i: (0 if outer[i][0] >= mx - 1e-9 else 1, math.hypot(outer[i][0] - mx, outer[i][1] - my)),
+    )
+    p_idx = -1
+    for i in candidates:
+        if _is_valid_bridge(i):
+            p_idx = i
+            break
+
+    if p_idx < 0:
+        for i in candidates:
+            if _in_cone_2d(outer[(i - 1) % n_out], outer[i], outer[(i + 1) % n_out], m_pt):
+                p_idx = i
+                break
+    if p_idx < 0:
+        p_idx = candidates[0]
 
     reordered_hole = hole[m_idx:] + hole[:m_idx] + [hole[m_idx]]
     return outer[: p_idx + 1] + reordered_hole + outer[p_idx:]
@@ -1532,6 +1603,17 @@ def _triangulate_polygon_with_holes(
         iters += 1
         ear_found = False
         n = len(indices)
+        # First collapse any zero-width bridge spikes (a -> b -> a) safely (bridge edges cancel).
+        for i in range(n):
+            i_prev = indices[(i - 1) % n]
+            i_next = indices[(i + 1) % n]
+            if verts[i_prev] == verts[i_next]:
+                indices.pop(i)
+                ear_found = True
+                break
+        if ear_found:
+            continue
+
         for i in range(n):
             i_prev = indices[(i - 1) % n]
             i_curr = indices[i]
@@ -1539,7 +1621,7 @@ def _triangulate_polygon_with_holes(
             a, b, c = verts[i_prev], verts[i_curr], verts[i_next]
             if _cross_2d(a, b, c) <= 1e-10:
                 continue
-            contains_other = False
+            blocked = False
             for j in range(n):
                 ij = indices[j]
                 if ij in (i_prev, i_curr, i_next):
@@ -1548,30 +1630,43 @@ def _triangulate_polygon_with_holes(
                 if p == a or p == b or p == c:
                     continue
                 if _point_in_tri_2d(p, a, b, c, eps=1e-9):
-                    contains_other = True
+                    blocked = True
                     break
-            if not contains_other:
+            if not blocked:
+                # Guard against edges (including from duplicate bridge vertices) crossing diagonal (a, c)
+                for j in range(n):
+                    u_idx = indices[j]
+                    v_idx = indices[(j + 1) % n]
+                    if u_idx in (i_prev, i_curr, i_next) and v_idx in (i_prev, i_curr, i_next):
+                        continue
+                    u_pt, v_pt = verts[u_idx], verts[v_idx]
+                    if _segments_intersect_open_2d(a, c, u_pt, v_pt):
+                        blocked = True
+                        break
+                    if (u_pt == b or v_pt == b) and _point_in_tri_2d(
+                        ((u_pt[0] + v_pt[0]) * 0.5, (u_pt[1] + v_pt[1]) * 0.5), a, b, c, eps=-1e-9
+                    ):
+                        blocked = True
+                        break
+            if not blocked:
                 triangles.append((i_prev, i_curr, i_next))
                 indices.pop(i)
                 ear_found = True
                 break
         if not ear_found:
-            removed = False
-            for i in range(n):
-                a = verts[indices[(i - 1) % n]]
-                b = verts[indices[i]]
-                c = verts[indices[(i + 1) % n]]
-                if abs(_cross_2d(a, b, c)) <= 1e-8:
-                    indices.pop(i)
-                    removed = True
-                    break
-            if not removed:
-                best_i = max(
-                    range(n),
-                    key=lambda k: _cross_2d(verts[indices[(k - 1) % n]], verts[indices[k]], verts[indices[(k + 1) % n]]),
-                )
+            # Fallback: pick the largest positive-area ear (never silently drop a boundary vertex -> avoids T-junctions)
+            best_i = max(
+                range(n),
+                key=lambda k: _cross_2d(verts[indices[(k - 1) % n]], verts[indices[k]], verts[indices[(k + 1) % n]]),
+            )
+            a = verts[indices[(best_i - 1) % n]]
+            b = verts[indices[best_i]]
+            c = verts[indices[(best_i + 1) % n]]
+            if _cross_2d(a, b, c) > 1e-10:
                 triangles.append((indices[(best_i - 1) % n], indices[best_i], indices[(best_i + 1) % n]))
                 indices.pop(best_i)
+            else:
+                break
 
     if len(indices) == 3:
         a, b, c = verts[indices[0]], verts[indices[1]], verts[indices[2]]

@@ -114,6 +114,26 @@ class TestMechPrimitivesM2(unittest.TestCase):
             for key, chk in res["watertight_checks"].items():
                 self.assertTrue(chk["watertight"], f"{key} not watertight: {chk}")
 
+    def test_generate_mech_test_coupon_stl_custom_module_and_rack(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            rack = mp.rack_and_pinion_spec(module_mm=1.25, pinion_teeth=18, rack_teeth=12, face_width_mm=8.0)
+            res = mp.generate_mech_test_coupon_stl(
+                td,
+                module_mm=1.25,
+                pinion_teeth=18,
+                face_width_mm=8.0,
+                rack_spec=rack,
+            )
+            self.assertEqual(res["spec"]["features"]["gear_pair_module_mm"], 1.25)
+            self.assertEqual(res["spec"]["features"]["gear_pair_z"], [18, 18])
+            self.assertIn("rack_coupon", res["spec"]["features"])
+            self.assertTrue(res["files"]["gear_single_stl"].endswith("mech_tolerance_coupon_gear_m1p25_z18.stl"))
+            self.assertTrue(res["files"]["rack_stl"].endswith("mech_tolerance_coupon_rack_m1p25_z12.stl"))
+            for key, path_str in res["files"].items():
+                self.assertTrue(Path(path_str).is_file(), f"missing {key}")
+            for key, chk in res["watertight_checks"].items():
+                self.assertTrue(chk["watertight"], f"{key} not watertight: {chk}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -30,7 +30,49 @@ def _qpt(pt: tuple[float, float, float], ndigits: int = 4) -> tuple[int, int, in
     return (round(pt[0] * s), round(pt[1] * s), round(pt[2] * s))
 
 
-def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
+def _rotate_pt_deg(pt: tuple[float, float, float], rot_deg: tuple[float, float, float]) -> tuple[float, float, float]:
+    """Apply extrinsic XYZ Euler rotation in degrees (Rx -> Ry -> Rz)."""
+    x, y, z = pt
+    rx, ry, rz = math.radians(rot_deg[0]), math.radians(rot_deg[1]), math.radians(rot_deg[2])
+    if rx:
+        c, s = math.cos(rx), math.sin(rx)
+        y, z = y * c - z * s, y * s + z * c
+    if ry:
+        c, s = math.cos(ry), math.sin(ry)
+        x, z = x * c + z * s, -x * s + z * c
+    if rz:
+        c, s = math.cos(rz), math.sin(rz)
+        x, y = x * c - y * s, x * s + y * c
+    return (x, y, z)
+
+
+def load_print_orientations(path: Path) -> dict[str, tuple[float, float, float]]:
+    """Load per-part print rotations (deg) from a manifest.json or {filename: [rx, ry, rz]} map."""
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    out: dict[str, tuple[float, float, float]] = {}
+    if not isinstance(raw, dict):
+        raise ValueError(f"print orientations file {path} must contain a JSON object")
+    if isinstance(raw.get("parts"), list):
+        for part in raw["parts"]:
+            if not isinstance(part, dict):
+                continue
+            rot = part.get("print_rotation_deg")
+            fname = part.get("file") or part.get("stl") or part.get("name")
+            if isinstance(fname, str) and isinstance(rot, list) and len(rot) == 3:
+                vec = (float(rot[0]), float(rot[1]), float(rot[2]))
+                out[Path(fname).name] = vec
+        return out
+    for k, v in raw.items():
+        if isinstance(v, list) and len(v) == 3:
+            vec = (float(v[0]), float(v[1]), float(v[2]))
+            out[Path(str(k)).name] = vec
+    return out
+
+
+def analyze_stl_dfm(
+    stl_path: Path,
+    print_rotation_deg: tuple[float, float, float] | None = None,
+) -> dict[str, Any]:
     """Run full topology, normal, volume, and FDM overhang DFM analysis on a binary STL."""
     data = stl_path.read_bytes()
     if len(data) < 84:
@@ -76,6 +118,7 @@ def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
     non_flat_edge_min_z: dict[tuple[tuple[int, int, int], tuple[int, int, int]], float] = {}
     non_flat_edge_max_z: dict[tuple[tuple[int, int, int], tuple[int, int, int]], float] = {}
 
+    rot = print_rotation_deg if (print_rotation_deg and any(abs(a) > 1e-6 for a in print_rotation_deg)) else None
     off = 84
     for _ in range(n_tris):
         vals = struct.unpack_from("<12fH", data, off)
@@ -83,6 +126,10 @@ def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
         v0 = (vals[3], vals[4], vals[5])
         v1 = (vals[6], vals[7], vals[8])
         v2 = (vals[9], vals[10], vals[11])
+        if rot is not None:
+            v0 = _rotate_pt_deg(v0, rot)
+            v1 = _rotate_pt_deg(v1, rot)
+            v2 = _rotate_pt_deg(v2, rot)
         for vx, vy, vz in (v0, v1, v2):
             if vx < min_x: min_x = vx
             if vy < min_y: min_y = vy
@@ -374,6 +421,7 @@ def analyze_stl_dfm(stl_path: Path) -> dict[str, Any]:
         "fragile_vertical_pins": fragile_vertical_pins,
         "bottom_contact_area_mm2": round(bottom_contact_area, 2),
         "bottom_contact_ratio": bottom_contact_ratio,
+        "print_rotation_deg": [round(rot[0], 2), round(rot[1], 2), round(rot[2], 2)] if rot is not None else [0.0, 0.0, 0.0],
         "bbox_min_mm": [round(min_x, 2), round(min_y, 2), round(min_z, 2)],
         "bbox_max_mm": [round(max_x, 2), round(max_y, 2), round(max_z, 2)],
         "size_mm": [round(max_x - min_x, 2), round(max_y - min_y, 2), round(max_z - min_z, 2)],
@@ -562,12 +610,20 @@ def run_dfm_gate(
     max_radius_mm: float | None = None,
     allow_multi_body: bool = False,
     allow_supports: bool = False,
+    print_orientations: dict[str, tuple[float, float, float]] | None = None,
 ) -> dict[str, Any]:
     """Run full v0.9.1 DFM topology/connected-shell/normal/overhang/flat-island/envelope audit."""
     if not stl_paths:
         return {"status": "EMPTY", "stl_count": 0, "files": []}
 
-    files = [analyze_stl_dfm(p) for p in sorted(stl_paths)]
+    orient_map = print_orientations or {}
+    applied_orientations: dict[str, list[float]] = {}
+    files = []
+    for p in sorted(stl_paths):
+        rot = orient_map.get(p.name)
+        if rot is not None and any(abs(a) > 1e-6 for a in rot):
+            applied_orientations[p.name] = [round(rot[0], 2), round(rot[1], 2), round(rot[2], 2)]
+        files.append(analyze_stl_dfm(p, print_rotation_deg=rot))
     total_open = sum(f["open_edges"] for f in files)
     total_over2 = sum(f["non_manifold_edges"] for f in files)
     total_wind = sum(f["winding_mismatches"] for f in files)
@@ -778,6 +834,7 @@ def run_dfm_gate(
         "disconnected_parts": disconnected_parts,
         "allow_multi_body": allow_multi_body,
         "allow_supports": allow_supports,
+        "print_orientations_applied": applied_orientations,
         "max_radius_limit_mm": max_radius_mm,
         "outer_envelope_violations": envelope_violations,
         "fdm_micro_parts_lt_1cm3": micro_parts,
@@ -816,6 +873,11 @@ def main() -> int:
         action="store_true",
         help="Allow elevated 90-deg flat downward overhangs that require slicer supports (default: FAIL)",
     )
+    ap.add_argument(
+        "--print-orientations",
+        default=None,
+        help="Optional JSON file (guide/manifest.json with parts[].print_rotation_deg or {filename: [rx, ry, rz]} map) to rotate parts into print orientation before overhang/bed checks",
+    )
     args = ap.parse_args()
 
     stls: list[Path] = []
@@ -825,12 +887,14 @@ def main() -> int:
             stls.extend(sorted(p.glob("*.stl")))
         elif p.is_file():
             stls.append(p)
+    orientations = load_print_orientations(Path(args.print_orientations)) if args.print_orientations else None
     res = run_dfm_gate(
         stls,
         Path(args.render) if args.render else None,
         max_radius_mm=args.max_radius,
         allow_multi_body=args.allow_multi_body,
         allow_supports=args.allow_supports,
+        print_orientations=orientations,
     )
     summary = {k: v for k, v in res.items() if k != "files"}
     print(json.dumps(summary, ensure_ascii=False, indent=2))
