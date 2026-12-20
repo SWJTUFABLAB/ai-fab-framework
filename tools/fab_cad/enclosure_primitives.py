@@ -13,8 +13,11 @@ strictly watertight, single-shell, 2-manifold binary STL generation:
 
 from __future__ import annotations
 
+import argparse
+import json
 import math
 import struct
+import sys
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
@@ -261,6 +264,67 @@ def wall_cutout_spec(
     }
 
 
+
+
+def pcb_standoff_spec(
+    hole_centers_mm: Sequence[tuple[float, float]],
+    screw_size: str = "M2.5",
+    height_mm: float = 5.0,
+    boss_wall_mm: float = 1.8,
+) -> dict[str, Any]:
+    """Compute monolithic FDM PCB standoff dimensions aligned with tolerances.yaml."""
+    if not hole_centers_mm:
+        raise ValueError("hole_centers_mm must contain at least one (x, y) mounting point.")
+    if height_mm < 2.0:
+        raise ValueError(f"height_mm ({height_mm}) must be >= 2.0 mm for under-board solder clearance.")
+    if boss_wall_mm < 1.6:
+        raise ValueError(f"boss_wall_mm ({boss_wall_mm}) must be >= 1.6 mm for FDM printability.")
+    key = screw_size.strip().upper().replace("_", ".")
+    if key not in FASTENER_TABLE:
+        raise ValueError(f"Unsupported screw_size '{screw_size}'; expected one of {sorted(FASTENER_TABLE)}")
+    row = FASTENER_TABLE[key]
+    bore_mm = row["self_tap_mm"]
+    pillar_od = round(bore_mm + 2.0 * boss_wall_mm, 3)
+    return {
+        "evidence": "E2_calc",
+        "source": "catalog/tolerances.yaml",
+        "screw_size": key,
+        "height_mm": round(height_mm, 3),
+        "bore_mm": bore_mm,
+        "boss_wall_mm": round(boss_wall_mm, 3),
+        "pillar_od_mm": pillar_od,
+        "hole_centers_mm": [[round(float(x), 3), round(float(y), 3)] for x, y in hole_centers_mm],
+    }
+
+
+def vent_slot_array_spec(
+    span_mm: float = 30.0,
+    slot_w_mm: float = 2.4,
+    slot_h_mm: float = 10.0,
+    pitch_mm: float = 5.0,
+) -> dict[str, Any]:
+    """Compute printable vertical ventilation louver array (bridge >= 2.0 mm, width <= 3.0 mm)."""
+    if span_mm < slot_w_mm:
+        raise ValueError("span_mm must be >= slot_w_mm.")
+    if slot_w_mm < 1.2 or slot_w_mm > 3.5:
+        raise ValueError(f"slot_w_mm ({slot_w_mm}) outside practical FDM range [1.2, 3.5] mm.")
+    if pitch_mm - slot_w_mm < 1.6:
+        raise ValueError(f"Solid rib between vents ({pitch_mm - slot_w_mm:.2f} mm) < 1.6 mm FDM minimum.")
+    count = max(1, int(math.floor((span_mm - slot_w_mm) / pitch_mm)) + 1)
+    total_span = (count - 1) * pitch_mm
+    centers = [round(-0.5 * total_span + i * pitch_mm, 3) for i in range(count)]
+    return {
+        "evidence": "E2_calc",
+        "count": count,
+        "slot_w_mm": round(slot_w_mm, 3),
+        "slot_h_mm": round(slot_h_mm, 3),
+        "pitch_mm": round(pitch_mm, 3),
+        "rib_mm": round(pitch_mm - slot_w_mm, 3),
+        "centers_u_mm": centers,
+        "total_open_area_mm2": round(count * slot_w_mm * slot_h_mm, 2),
+    }
+
+
 # ---------------------------------------------------------------------------
 # Exact non-uniform rectilinear CSG mesher (100% watertight 2-manifold)
 # ---------------------------------------------------------------------------
@@ -400,6 +464,8 @@ def build_enclosure_body_stl(
     corner_bosses: bool = True,
     boss_size: str = "M3",
     boss_height_mm: float | None = None,
+    pcb_standoffs: Sequence[dict[str, Any]] | None = None,
+    vent_slots: Sequence[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Build a strictly watertight, single-shell hollow enclosure body STL.
 
@@ -445,8 +511,49 @@ def build_enclosure_body_stl(
             else:
                 boss_spec = None
 
+    # Expand vent_slots into open-top side cutouts (0 overhang)
+    all_side_cutouts = list(side_cutouts or [])
+    vent_total_area = 0.0
+    for vs in vent_slots or []:
+        face = str(vs.get("face", "left")).lower()
+        span = float(vs.get("span_mm", 28.0))
+        sw = float(vs.get("slot_w_mm", 2.4))
+        pitch = float(vs.get("pitch_mm", 5.0))
+        z0 = max(floor_mm + 2.0, float(vs.get("z0_mm", outer_h_mm - 10.0)))
+        z1 = min(outer_h_mm, float(vs.get("z1_mm", outer_h_mm)))
+        if z1 <= z0:
+            continue
+        vspec = vent_slot_array_spec(span_mm=span, slot_w_mm=sw, slot_h_mm=z1 - z0, pitch_mm=pitch)
+        vent_total_area += vspec["total_open_area_mm2"]
+        cu_off = float(vs.get("center_u_mm", 0.0))
+        for u in vspec["centers_u_mm"]:
+            all_side_cutouts.append({
+                "face": face,
+                "center_u_mm": cu_off + u,
+                "width_mm": sw,
+                "z0_mm": z0,
+                "z1_mm": z1,
+            })
+
+    # Normalize PCB standoffs (floor-attached pillars with open-top self-tap pilot bores)
+    norm_standoffs: list[dict[str, float]] = []
+    for st in pcb_standoffs or []:
+        sx = float(st.get("x_mm", 0.0))
+        sy = float(st.get("y_mm", 0.0))
+        sh = float(st.get("height_mm", 5.0))
+        ssz = str(st.get("size", "M2.5"))
+        st_spec = pcb_standoff_spec([(sx, sy)], screw_size=ssz, height_mm=sh)
+        ho = st_spec["pillar_od_mm"] * 0.5
+        hb = st_spec["bore_mm"] * 0.5
+        z_top = min(outer_h_mm - 2.0, floor_mm + sh)
+        if abs(sx) + ho < iw - 1.0 and abs(sy) + ho < id_ - 1.0 and z_top > floor_mm + 1.5:
+            xs.extend([sx - ho, sx - hb, sx + hb, sx + ho])
+            ys.extend([sy - ho, sy - hb, sy + hb, sy + ho])
+            zs.append(z_top)
+            norm_standoffs.append({"x": sx, "y": sy, "ho": ho, "hb": hb, "z_top": z_top})
+
     norm_cutouts: list[dict[str, Any]] = []
-    for c in side_cutouts or []:
+    for c in all_side_cutouts:
         face = str(c.get("face", "back")).lower()
         cu = float(c.get("center_u_mm", 0.0))
         w = float(c.get("width_mm", 14.4))
@@ -498,16 +605,30 @@ def build_enclosure_body_stl(
                 if abs(ax - bcx) < bore_half and abs(ay - bcy) < bore_half:
                     return False
                 return True
+        # Monolithic PCB standoffs rising from floor with open-top pilot bore
+        for st in norm_standoffs:
+            if z < st["z_top"] and abs(x - st["x"]) < st["ho"] and abs(y - st["y"]) < st["ho"]:
+                if abs(x - st["x"]) < st["hb"] and abs(y - st["y"]) < st["hb"]:
+                    return False
+                return True
         return False
 
     tris = _rectilinear_csg_to_tris(xs, ys, zs, _solid)
+    boss_centers: list[list[float]] = []
+    if boss_spec is not None:
+        bcx = round(iw - boss_box * 0.5, 3)
+        bcy = round(id_ - boss_box * 0.5, 3)
+        boss_centers = [[-bcx, -bcy], [bcx, -bcy], [bcx, bcy], [-bcx, bcy]]
     meta = _write_binary_stl(Path(out_path), tris, header="fab_cad.enclosure_primitives body")
     meta.update({
         "outer_mm": [round(outer_w_mm, 3), round(outer_d_mm, 3), round(outer_h_mm, 3)],
         "wall_mm": round(wall_mm, 3),
         "floor_mm": round(floor_mm, 3),
         "cutout_count": len(norm_cutouts),
+        "vent_open_area_mm2": round(vent_total_area, 2),
+        "pcb_standoff_count": len(norm_standoffs),
         "corner_boss_size": boss_spec["size"] if boss_spec else None,
+        "corner_boss_centers_mm": boss_centers,
     })
     return meta
 
@@ -521,6 +642,7 @@ def build_enclosure_lid_stl(
     lip_height_mm: float = 2.0,
     lip_clearance_mm: float = 0.25,
     top_cutouts: Sequence[dict[str, Any]] | None = None,
+    corner_screw_size: str | None = None,
 ) -> dict[str, Any]:
     """Build a strictly watertight, single-shell mating lid with stepped inner lip.
 
@@ -554,17 +676,36 @@ def build_enclosure_lid_stl(
             ys.extend([y0, y1])
             norm_cutouts.append({"x0": x0, "x1": x1, "y0": y0, "y1": y1})
 
+    # Optional 4-corner screw through-holes aligned 1-to-1 with body corner heat-set bosses
+    screw_holes: list[dict[str, float]] = []
+    if corner_screw_size:
+        fspec = enclosure_fastener_spec(corner_screw_size)
+        iw = hw - wall_mm
+        id_ = hd - wall_mm
+        bcx = iw - fspec["boss_od_mm"] * 0.5
+        bcy = id_ - fspec["boss_od_mm"] * 0.5
+        hr = fspec["lid_through_hole_mm"] * 0.5
+        if bcx - hr > 2.0 and bcy - hr > 2.0:
+            for sx in (-bcx, bcx):
+                for sy in (-bcy, bcy):
+                    xs.extend([sx - hr, sx + hr])
+                    ys.extend([sy - hr, sy + hr])
+                    screw_holes.append({"x": sx, "y": sy, "hr": hr})
+
     xs = _unique_sorted(xs)
     ys = _unique_sorted(ys)
     zs = _unique_sorted(zs)
 
     def _solid(x: float, y: float, z: float) -> bool:
+        for sh in screw_holes:
+            if abs(x - sh["x"]) < sh["hr"] and abs(y - sh["y"]) < sh["hr"]:
+                return False
         if z < lid_thickness_mm:
             for c in norm_cutouts:
                 if c["x0"] < x < c["x1"] and c["y0"] < y < c["y1"]:
                     return False
             return True
-        # Stepped inner centering lip ring
+        # Stepped inner centering lip ring (notched cleanly around corner screw holes)
         in_outer = abs(x) < lo_x and abs(y) < lo_y
         in_inner = abs(x) < li_x and abs(y) < li_y
         return in_outer and not in_inner
@@ -575,6 +716,8 @@ def build_enclosure_lid_stl(
         "outer_mm": [round(outer_w_mm, 3), round(outer_d_mm, 3), round(lid_thickness_mm + lip_height_mm, 3)],
         "lip_spec": lip,
         "top_cutout_count": len(norm_cutouts),
+        "corner_screw_size": corner_screw_size.upper() if corner_screw_size else None,
+        "corner_screw_hole_count": len(screw_holes),
     })
     return meta
 
@@ -701,3 +844,148 @@ def generate_enclosure_test_coupon_stl(out_dir: str | Path) -> dict[str, Any]:
     meta["features"] = [name for name, *_ in slots] + ["alignment_lip_2p4x2p0"]
     meta["evidence"] = "E2_calc"
     return meta
+
+
+# ---------------------------------------------------------------------------
+# One-command complete enclosure kit builder + CLI
+# ---------------------------------------------------------------------------
+
+
+def build_enclosure_kit(
+    out_dir: str | Path,
+    outer_w_mm: float = 84.0,
+    outer_d_mm: float = 62.0,
+    outer_h_mm: float = 28.0,
+    wall_mm: float = 2.4,
+    floor_mm: float = 2.4,
+    boss_size: str = "M3",
+    include_usb_c: bool = True,
+    include_oled_096: bool = True,
+    include_vents: bool = True,
+    pcb_grid_mm: tuple[float, float] | None = (48.0, 32.0),
+) -> dict[str, Any]:
+    """Generate a matched, dfm_gate-clean FDM enclosure kit + iot_gate-compatible spec JSON."""
+    root = Path(out_dir)
+    root.mkdir(parents=True, exist_ok=True)
+
+    side_cutouts: list[dict[str, Any]] = []
+    if include_usb_c:
+        uc = wall_cutout_spec("usb_c", wall_mm=min(wall_mm, 2.0))
+        side_cutouts.append({
+            "face": "back",
+            "center_u_mm": 0.0,
+            "width_mm": uc["width_mm"],
+            "z0_mm": max(floor_mm + 2.0, outer_h_mm - uc["height_mm"]),
+            "z1_mm": outer_h_mm,
+        })
+
+    vent_slots: list[dict[str, Any]] = []
+    if include_vents:
+        span = max(12.0, min(outer_d_mm - 26.0, 32.0))
+        vent_slots = [
+            {"face": "left", "span_mm": span, "slot_w_mm": 2.4, "pitch_mm": 5.0, "z0_mm": max(floor_mm + 4.0, outer_h_mm - 10.0), "z1_mm": outer_h_mm},
+            {"face": "right", "span_mm": span, "slot_w_mm": 2.4, "pitch_mm": 5.0, "z0_mm": max(floor_mm + 4.0, outer_h_mm - 10.0), "z1_mm": outer_h_mm},
+        ]
+
+    pcb_standoffs: list[dict[str, Any]] = []
+    if pcb_grid_mm is not None:
+        gx, gy = pcb_grid_mm[0] * 0.5, pcb_grid_mm[1] * 0.5
+        pcb_standoffs = [
+            {"x_mm": -gx, "y_mm": -gy, "height_mm": 5.0, "size": "M2.5"},
+            {"x_mm": gx, "y_mm": -gy, "height_mm": 5.0, "size": "M2.5"},
+            {"x_mm": gx, "y_mm": gy, "height_mm": 5.0, "size": "M2.5"},
+            {"x_mm": -gx, "y_mm": gy, "height_mm": 5.0, "size": "M2.5"},
+        ]
+
+    top_cutouts: list[dict[str, Any]] = []
+    if include_oled_096:
+        ol = wall_cutout_spec("oled_096")
+        top_cutouts.append({"center_x_mm": 0.0, "center_y_mm": 0.0, "width_mm": ol["width_mm"], "height_mm": ol["height_mm"]})
+
+    body_meta = build_enclosure_body_stl(
+        root / "body.stl",
+        outer_w_mm=outer_w_mm,
+        outer_d_mm=outer_d_mm,
+        outer_h_mm=outer_h_mm,
+        wall_mm=wall_mm,
+        floor_mm=floor_mm,
+        side_cutouts=side_cutouts,
+        corner_bosses=True,
+        boss_size=boss_size,
+        pcb_standoffs=pcb_standoffs,
+        vent_slots=vent_slots,
+    )
+    lid_meta = build_enclosure_lid_stl(
+        root / "lid.stl",
+        outer_w_mm=outer_w_mm,
+        outer_d_mm=outer_d_mm,
+        lid_thickness_mm=wall_mm,
+        wall_mm=wall_mm,
+        lip_height_mm=2.0,
+        lip_clearance_mm=0.25,
+        top_cutouts=top_cutouts,
+        corner_screw_size=boss_size,
+    )
+    clip_meta = build_snap_fit_clip_stl(root / "snap_clip.stl", length_mm=14.0, thickness_mm=1.6, width_mm=8.0, undercut_mm=0.9)
+    coupon_meta = generate_enclosure_test_coupon_stl(root)
+
+    spec_payload = {
+        "schema": "fab-enclosure-kit/v1",
+        "evidence": "E2_calc",
+        "outer_mm": [round(outer_w_mm, 3), round(outer_d_mm, 3), round(outer_h_mm, 3)],
+        "wall_mm": round(wall_mm, 3),
+        "fastening": enclosure_fastener_spec(boss_size),
+        "usb_c_cutout": {"w_mm": 14.4, "h_mm": 8.6, "wall_thickness_mm": min(round(wall_mm, 3), 2.0)} if include_usb_c else None,
+        "parts": {
+            "body": body_meta,
+            "lid": lid_meta,
+            "snap_clip": clip_meta,
+            "tolerance_coupon": coupon_meta,
+        },
+    }
+    spec_path = root / "enclosure_spec.json"
+    spec_path.write_text(json.dumps(spec_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    spec_payload["spec_path"] = str(spec_path)
+    return spec_payload
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Generate watertight FDM enclosure kit STLs + spec JSON")
+    parser.add_argument("--out-dir", type=Path, required=True, help="Output directory for generated STLs and enclosure_spec.json")
+    parser.add_argument("--width", type=float, default=84.0, help="Outer width X in mm (default: 84)")
+    parser.add_argument("--depth", type=float, default=62.0, help="Outer depth Y in mm (default: 62)")
+    parser.add_argument("--height", type=float, default=28.0, help="Outer height Z in mm (default: 28)")
+    parser.add_argument("--wall", type=float, default=2.4, help="Wall & floor thickness in mm (default: 2.4)")
+    parser.add_argument("--boss-size", type=str, default="M3", choices=["M2", "M2.5", "M3"], help="Corner heat-set screw size")
+    parser.add_argument("--no-usb-c", action="store_true", help="Omit back USB-C port cutout")
+    parser.add_argument("--no-oled", action="store_true", help="Omit top 0.96 inch OLED window")
+    parser.add_argument("--no-vents", action="store_true", help="Omit left/right ventilation slots")
+    parser.add_argument("--pcb-grid", type=str, default="48x32", help="PCB standoff grid WxH in mm, or 'none'")
+    args = parser.parse_args(argv)
+
+    pcb_grid = None
+    if args.pcb_grid.strip().lower() != "none":
+        parts = args.pcb_grid.lower().split("x")
+        if len(parts) != 2:
+            parser.error("--pcb-grid must be formatted as WxH (e.g. 48x32) or 'none'")
+        pcb_grid = (float(parts[0]), float(parts[1]))
+
+    res = build_enclosure_kit(
+        args.out_dir,
+        outer_w_mm=args.width,
+        outer_d_mm=args.depth,
+        outer_h_mm=args.height,
+        wall_mm=args.wall,
+        floor_mm=args.wall,
+        boss_size=args.boss_size,
+        include_usb_c=not args.no_usb_c,
+        include_oled_096=not args.no_oled,
+        include_vents=not args.no_vents,
+        pcb_grid_mm=pcb_grid,
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

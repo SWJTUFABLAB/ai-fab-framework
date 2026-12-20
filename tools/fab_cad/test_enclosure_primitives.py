@@ -140,5 +140,75 @@ class TestEnclosureWatertightSTLs(unittest.TestCase):
             self.assertEqual(report["high_overhang_parts"], [])
 
 
+
+
+class TestEnclosureSprintE2(unittest.TestCase):
+    """Sprint E2: PCB standoffs, vent louvers, aligned lid screw holes & CLI kit."""
+
+    def test_pcb_standoff_and_vent_specs(self) -> None:
+        st = ep.pcb_standoff_spec([(-20, -15), (20, -15), (20, 15), (-20, 15)], screw_size="M2.5", height_mm=5.0)
+        self.assertEqual(st["bore_mm"], 2.2)
+        self.assertEqual(st["pillar_od_mm"], 5.8)
+        self.assertEqual(len(st["hole_centers_mm"]), 4)
+
+        with self.assertRaises(ValueError):
+            ep.pcb_standoff_spec([(0, 0)], height_mm=1.0)
+
+        vs = ep.vent_slot_array_spec(span_mm=30.0, slot_w_mm=2.4, slot_h_mm=10.0, pitch_mm=5.0)
+        self.assertEqual(vs["count"], 6)
+        self.assertAlmostEqual(vs["rib_mm"], 2.6, places=3)
+        self.assertAlmostEqual(vs["total_open_area_mm2"], 144.0, places=2)
+
+        with self.assertRaises(ValueError):
+            ep.vent_slot_array_spec(span_mm=20.0, slot_w_mm=2.4, pitch_mm=3.5)
+
+    def test_cli_build_enclosure_kit_passes_watertight_and_dfm_gate(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            script = HERE / "enclosure_primitives.py"
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(script),
+                    "--out-dir", str(d),
+                    "--width", "84",
+                    "--depth", "62",
+                    "--height", "28",
+                    "--boss-size", "M3",
+                    "--pcb-grid", "48x32",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            payload = json.loads(proc.stdout)
+            self.assertEqual(payload["schema"], "fab-enclosure-kit/v1")
+            self.assertEqual(payload["parts"]["body"]["pcb_standoff_count"], 4)
+            self.assertGreater(payload["parts"]["body"]["vent_open_area_mm2"], 200.0)
+            self.assertEqual(payload["parts"]["lid"]["corner_screw_hole_count"], 4)
+            self.assertTrue((d / "enclosure_spec.json").is_file())
+
+            for stl_file in sorted(d.glob("*.stl")):
+                audit = verify_watertight_edges(_read_stl_tris(stl_file))
+                self.assertTrue(audit["watertight"], f"{stl_file.name}: {audit}")
+                self.assertEqual(audit["open_edges"], 0, stl_file.name)
+                self.assertEqual(audit["non_manifold_edges"], 0, stl_file.name)
+
+            dfm = subprocess.run(
+                [sys.executable, str(DFM_GATE), str(d)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(dfm.returncode, 0, dfm.stdout + dfm.stderr)
+            rep = json.loads(dfm.stdout)
+            self.assertEqual(rep["status"], "PASS", rep)
+            self.assertEqual(rep["open_edges"], 0)
+            self.assertEqual(rep["non_manifold_edges"], 0)
+            self.assertEqual(rep["disconnected_parts"], [])
+            self.assertEqual(rep["high_overhang_parts"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

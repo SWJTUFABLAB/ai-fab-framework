@@ -60,3 +60,7 @@
    - 面向创客高频桌面 IoT / 电源 / 音箱 / 控制器外壳，所有公差直接对齐 [catalog/tolerances.yaml](../../catalog/tolerances.yaml) 与 `IOT-ENCL-01/04`、`IOT-HMI-01/03` 红线（`E2_calc`）：
      - 规格计算器：`enclosure_fastener_spec(size)`（M2/M2.5/M3 热熔螺母柱与沉头孔）、`lip_and_groove_spec(...)`（子母止口配合尺寸）、`snap_fit_clip_spec(...)`（悬臂卡扣 `L/t ≥ 5` 与 PLA/PETG 弯曲应变校核）、`wall_cutout_spec(kind)`（USB-C / 0.96" OLED / 1.3" OLED / 6×6 按键 / EC11 编码器标准开窗）。
      - 严格单壳水密 STL 生成器（基于精确非均匀正交网格表面提取，零 T-junction、0 开放边、0 悬垂告警）：`build_enclosure_body_stl(...)`（盒体 + 侧壁 USB-C 等开窗 + 四角一体热熔螺母柱）、`build_enclosure_lid_stl(...)`（倒置打印盒盖 + 子母止口 + 顶面屏幕/按键开窗）、`build_snap_fit_clip_stl(...)`（平躺打印悬臂卡扣）、`generate_enclosure_test_coupon_stl(out_dir)`（单壳外壳公差试片 `enclosure_tolerance_coupon.stl`）。
+     - Sprint E2 扩展：`pcb_standoff_spec(...)` / `vent_slot_array_spec(...)`、`build_enclosure_body_stl(..., pcb_standoffs=..., vent_slots=...)`（底板一体 PCB 定位柱阵列 + 侧壁零悬垂散热百叶槽）、`build_enclosure_lid_stl(..., corner_screw_size="M3")`（与盒体四角热熔螺母柱 1:1 对齐的盒盖螺丝通孔），以及一键生成全套可拆外壳与 `enclosure_spec.json` 的 CLI：
+       ```bash
+       python3 tools/fab_cad/enclosure_primitives.py --out-dir design/exports --width 84 --depth 62 --height 28 --boss-size M3 --pcb-grid 48x32
+       ```
