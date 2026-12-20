@@ -3,11 +3,11 @@
   "generated_by": "tools/fab_models/batch_convert.py",
   "coordinate_system": "glb: glTF 2.0 Y-Up bottom-center mm; ai-df Z-Up via (x, -z, y)",
   "summary": {
-    "total": 72,
-    "pass": 62,
+    "total": 76,
+    "pass": 66,
     "warn": 10,
     "fail": 0,
-    "total_glb_mb": 13.83
+    "total_glb_mb": 13.9
   },
   "models": [
     {
@@ -317,6 +317,27 @@
       "compliance_status": "PASS"
     },
     {
+      "id": "battery-holder-18650",
+      "vendor": "generic",
+      "category": "power",
+      "sku": "",
+      "glb": "generic/battery-holder-18650/battery-holder-18650.glb",
+      "meta": "generic/battery-holder-18650/battery-holder-18650.meta.json",
+      "bbox_zup_mm": [
+        77.5,
+        20.8,
+        21.0
+      ],
+      "glb_size_kb": 9.57,
+      "glb_tris": 96,
+      "materials": 3,
+      "ports": [
+        "BAT_POS",
+        "BAT_NEG"
+      ],
+      "compliance_status": "PASS"
+    },
+    {
       "id": "bus-servo-driver-board-xiao",
       "vendor": "seeed",
       "category": "shield",
@@ -332,6 +353,27 @@
       "glb_tris": 7436,
       "materials": 7,
       "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "buzzer-active-12mm",
+      "vendor": "generic",
+      "category": "audio",
+      "sku": "",
+      "glb": "generic/buzzer-active-12mm/buzzer-active-12mm.glb",
+      "meta": "generic/buzzer-active-12mm/buzzer-active-12mm.meta.json",
+      "bbox_zup_mm": [
+        12.0,
+        12.0,
+        9.62
+      ],
+      "glb_size_kb": 19.32,
+      "glb_tris": 224,
+      "materials": 3,
+      "ports": [
+        "SIG",
+        "GND"
+      ],
       "compliance_status": "PASS"
     },
     {
@@ -700,6 +742,30 @@
       "compliance_status": "PASS"
     },
     {
+      "id": "rotary-encoder-ec11",
+      "vendor": "generic",
+      "category": "input",
+      "sku": "",
+      "glb": "generic/rotary-encoder-ec11/rotary-encoder-ec11.glb",
+      "meta": "generic/rotary-encoder-ec11/rotary-encoder-ec11.meta.json",
+      "bbox_zup_mm": [
+        12.0,
+        13.8,
+        20.0
+      ],
+      "glb_size_kb": 21.47,
+      "glb_tris": 244,
+      "materials": 4,
+      "ports": [
+        "CLK",
+        "GND",
+        "DT",
+        "SW",
+        "SW_GND"
+      ],
+      "compliance_status": "PASS"
+    },
+    {
       "id": "round-display-xiao",
       "vendor": "seeed",
       "category": "display",
@@ -795,6 +861,30 @@
         "GND",
         "PIN2",
         "PIN4"
+      ],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "usb-c-breakout-6pin",
+      "vendor": "generic",
+      "category": "power",
+      "sku": "",
+      "glb": "generic/usb-c-breakout-6pin/usb-c-breakout-6pin.glb",
+      "meta": "generic/usb-c-breakout-6pin/usb-c-breakout-6pin.meta.json",
+      "bbox_zup_mm": [
+        14.5,
+        12.25,
+        4.6
+      ],
+      "glb_size_kb": 20.23,
+      "glb_tris": 228,
+      "materials": 4,
+      "ports": [
+        "VBUS",
+        "GND",
+        "CC1",
+        "CC2",
+        "USB_C"
       ],
       "compliance_status": "PASS"
     },

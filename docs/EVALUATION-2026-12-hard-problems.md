@@ -40,7 +40,8 @@
 
 | 优先级 | 攻克方向 | 核心交付物 | 状态 |
 |---|---|---|---|
-| **Sprint 1（立即执行）** | 激光真轮廓自动排料 + 小熊夜灯实物打样闭环 | `laser_primitives.py` 纯标准库真轮廓多角度排料（`trueshape`）+ 小熊夜灯 `--thickness/--kerf` 联动重算 + 1:1 切缝/卡槽测试梳 SVG + 实物打样与卡尺回流清单 | 进行中 |
-| **P0（下一攻克）** | 单源引脚一致 + 高频散件 3D 实模库 | `pinmap.yaml` 跨产物一致性门禁；8–10 款通用基础散件 `.glb` 与半自动端口标定脚本 `calibrate_ports.py`（补齐常用 `display`/`shield`） | 待启动 |
-| **P1** | 实物 Sim-to-Real 回流与线束净空门禁 | 完成小熊夜灯 + 1 个 FDM + 1 个 PCB 实物打样，实测数据反标 `tolerances.yaml` 与 `material-process-schema.yaml`；`cots_clearance_gate` 增加插头折弯退让区校验 | 待启动 |
-| **P2** | 驾驶舱自动视觉回归与高密 PCB 闭环 | `visual_gate.py` 接入无头浏览器自动截图检查；完善 4 层/高密 PCB 外部布线器回环 | 规划中 |
+| **Sprint 1（已完成）** | 激光真轮廓自动排料 + 小熊夜灯实物打样闭环 | `laser_primitives.py` 纯标准库真轮廓多角度排料（`trueshape`）+ `laser_gate.py` 真多边形间隙检查 + 小熊夜灯 `--thickness/--kerf` 联动重算 + 1:1 切缝/卡槽测试梳 SVG + 实物打样与卡尺回流清单 | 已完成（`c807925`） |
+| **Sprint 2 / P0（已完成）** | 单源引脚一致 + 8 款高频通用 COTS 3D 精模库 | `tools/fab_gates/pinmap_gate.py`（5 项跨产物门禁）+ `cots_glb_builder.py`（纯 stdlib 参数化 `.glb` 生成器，已入库 8 款高频通用件）+ `calibrate_ports.py`（全库 76 款 `.glb` 端口精度批量审计）+ 小熊夜灯 3/3 全精模升级 | 已完成 |
+| **Sprint 3 / P1-A（已完成）** | 3D 线束自动避障 + 机电接线门禁 | `wiring_3d.py` 3D 模块 AABB 碰撞检测与自动抬高/侧绕避障 + `tools/fab_gates/wiring_gate.py`（4 项机电接线硬门禁：模块重叠、线束穿模、折弯半径、校准端口校验） | 已完成 |
+| **P1-B（待实物实验）** | 实物 Sim-to-Real 回流 | 完成小熊夜灯 + 1 个 FDM + 1 个 PCB 实物打样，将游标卡尺实测数据反标 `tolerances.yaml` 与 `material-process-schema.yaml` | 待实验室加工回填 |
+| **P2（规划中）** | 驾驶舱自动视觉回归与高密 PCB 闭环 | `visual_gate.py` 接入无头浏览器自动截图检查；完善 4 层/高密 PCB 外部布线器回环；补齐剩余 Seeed `display`/`shield` 端口标定 | 规划中 |

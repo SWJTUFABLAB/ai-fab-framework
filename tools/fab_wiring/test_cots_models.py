@@ -24,19 +24,28 @@ class TestCotsModelsAndCalibration(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             out_root = Path(td)
             entries = cgb.generate_cots_models(out_root, update_manifest=True)
-            self.assertEqual(len(entries), 4)
+            self.assertEqual(len(entries), 8)
             ids = {e["id"] for e in entries}
             self.assertEqual(
                 ids,
-                {"ws2812b-3led-strip", "tact-switch-6x6", "oled-ssd1306-096", "servo-sg90"},
+                {
+                    "ws2812b-3led-strip",
+                    "tact-switch-6x6",
+                    "oled-ssd1306-096",
+                    "servo-sg90",
+                    "rotary-encoder-ec11",
+                    "buzzer-active-12mm",
+                    "usb-c-breakout-6pin",
+                    "battery-holder-18650",
+                },
             )
             mf_path = out_root / "manifest.json"
             self.assertTrue(mf_path.is_file())
             audit = cp.audit_catalog_manifest(mf_path)
             self.assertEqual(audit["status"], "PASS", audit)
-            self.assertEqual(audit["summary"]["total_audited"], 4)
+            self.assertEqual(audit["summary"]["total_audited"], 8)
             self.assertEqual(audit["summary"]["fail"], 0)
-            self.assertGreaterEqual(audit["summary"]["total_calibrated_ports"], 17)
+            self.assertGreaterEqual(audit["summary"]["total_calibrated_ports"], 31)
 
             # Verify glb_io round-trip Z-up bbox matches meta bbox
             for e in entries:

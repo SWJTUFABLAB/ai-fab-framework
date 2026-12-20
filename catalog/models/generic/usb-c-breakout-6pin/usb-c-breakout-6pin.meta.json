@@ -1,0 +1,111 @@
+{
+  "id": "usb-c-breakout-6pin",
+  "vendor": "generic",
+  "category": "power",
+  "sku": "",
+  "display_name": "USB-C 5V Power Breakout Board (14.5x12.0 mm)",
+  "source_step": "parametric_stdlib_builder",
+  "generator": "tools/fab_wiring/cots_glb_builder.py",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "bbox_zup_mm": [
+    14.5,
+    12.25,
+    4.6
+  ],
+  "bbox_gltf_xyz_mm": [
+    14.5,
+    4.6,
+    12.25
+  ],
+  "bounds_zup_min_mm": [
+    -7.25,
+    -6.25,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    7.25,
+    6.0,
+    4.6
+  ],
+  "glb_tris": 228,
+  "glb_size_kb": 20.23,
+  "materials": 4,
+  "ports": [
+    {
+      "id": "VBUS",
+      "aliases": [
+        "5V",
+        "VCC",
+        "5V0"
+      ],
+      "pos_mm": [
+        -3.81,
+        4.6,
+        1.8
+      ],
+      "axis": "+z",
+      "pin_axis": "+x",
+      "kind": "power"
+    },
+    {
+      "id": "GND",
+      "aliases": [
+        "GROUND"
+      ],
+      "pos_mm": [
+        -1.27,
+        4.6,
+        1.8
+      ],
+      "axis": "+z",
+      "pin_axis": "+x",
+      "kind": "gnd"
+    },
+    {
+      "id": "CC1",
+      "aliases": [],
+      "pos_mm": [
+        1.27,
+        4.6,
+        1.8
+      ],
+      "axis": "+z",
+      "pin_axis": "+x",
+      "kind": "gpio"
+    },
+    {
+      "id": "CC2",
+      "aliases": [],
+      "pos_mm": [
+        3.81,
+        4.6,
+        1.8
+      ],
+      "axis": "+z",
+      "pin_axis": "+x",
+      "kind": "gpio"
+    },
+    {
+      "id": "USB_C",
+      "aliases": [
+        "USB"
+      ],
+      "pos_mm": [
+        0.0,
+        -6.2,
+        3.1
+      ],
+      "axis": "-y",
+      "kind": "power"
+    }
+  ],
+  "compliance": {
+    "status": "PASS",
+    "warnings": [],
+    "errors": [],
+    "calibration_source": "parametric_geometry_exact"
+  }
+}

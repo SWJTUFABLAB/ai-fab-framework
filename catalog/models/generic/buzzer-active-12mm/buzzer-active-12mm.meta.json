@@ -1,0 +1,74 @@
+{
+  "id": "buzzer-active-12mm",
+  "vendor": "generic",
+  "category": "audio",
+  "sku": "",
+  "display_name": "12 mm Electromagnetic Buzzer (Ø12x9.5 mm)",
+  "source_step": "parametric_stdlib_builder",
+  "generator": "tools/fab_wiring/cots_glb_builder.py",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "bbox_zup_mm": [
+    12.0,
+    12.0,
+    9.62
+  ],
+  "bbox_gltf_xyz_mm": [
+    12.0,
+    9.62,
+    12.0
+  ],
+  "bounds_zup_min_mm": [
+    -6.0,
+    -6.0,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    6.0,
+    6.0,
+    9.62
+  ],
+  "glb_tris": 224,
+  "glb_size_kb": 19.32,
+  "materials": 3,
+  "ports": [
+    {
+      "id": "SIG",
+      "aliases": [
+        "PLUS",
+        "VCC",
+        "PWM",
+        "IN"
+      ],
+      "pos_mm": [
+        -3.8,
+        0.0,
+        0.4
+      ],
+      "axis": "-z",
+      "kind": "pwm"
+    },
+    {
+      "id": "GND",
+      "aliases": [
+        "MINUS",
+        "GROUND"
+      ],
+      "pos_mm": [
+        3.8,
+        0.0,
+        0.4
+      ],
+      "axis": "-z",
+      "kind": "gnd"
+    }
+  ],
+  "compliance": {
+    "status": "PASS",
+    "warnings": [],
+    "errors": [],
+    "calibration_source": "parametric_geometry_exact"
+  }
+}

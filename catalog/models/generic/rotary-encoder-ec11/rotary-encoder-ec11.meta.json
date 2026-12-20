@@ -1,0 +1,119 @@
+{
+  "id": "rotary-encoder-ec11",
+  "vendor": "generic",
+  "category": "input",
+  "sku": "",
+  "display_name": "EC11 Rotary Encoder with Push Switch (12x12x20 mm)",
+  "source_step": "parametric_stdlib_builder",
+  "generator": "tools/fab_wiring/cots_glb_builder.py",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "bbox_zup_mm": [
+    12.0,
+    13.8,
+    20.0
+  ],
+  "bbox_gltf_xyz_mm": [
+    12.0,
+    20.0,
+    13.8
+  ],
+  "bounds_zup_min_mm": [
+    -6.0,
+    -6.9,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    6.0,
+    6.9,
+    20.0
+  ],
+  "glb_tris": 244,
+  "glb_size_kb": 21.47,
+  "materials": 4,
+  "ports": [
+    {
+      "id": "CLK",
+      "aliases": [
+        "A",
+        "OUTA"
+      ],
+      "pos_mm": [
+        -2.5,
+        -6.5,
+        0.9
+      ],
+      "axis": "-y",
+      "pin_axis": "+x",
+      "kind": "gpio"
+    },
+    {
+      "id": "GND",
+      "aliases": [
+        "C",
+        "COM",
+        "GROUND"
+      ],
+      "pos_mm": [
+        0.0,
+        -6.5,
+        0.9
+      ],
+      "axis": "-y",
+      "pin_axis": "+x",
+      "kind": "gnd"
+    },
+    {
+      "id": "DT",
+      "aliases": [
+        "B",
+        "OUTB"
+      ],
+      "pos_mm": [
+        2.5,
+        -6.5,
+        0.9
+      ],
+      "axis": "-y",
+      "pin_axis": "+x",
+      "kind": "gpio"
+    },
+    {
+      "id": "SW",
+      "aliases": [
+        "BTN",
+        "KEY"
+      ],
+      "pos_mm": [
+        -2.5,
+        6.5,
+        0.9
+      ],
+      "axis": "+y",
+      "pin_axis": "+x",
+      "kind": "gpio"
+    },
+    {
+      "id": "SW_GND",
+      "aliases": [
+        "BTN_GND"
+      ],
+      "pos_mm": [
+        2.5,
+        6.5,
+        0.9
+      ],
+      "axis": "+y",
+      "pin_axis": "+x",
+      "kind": "gnd"
+    }
+  ],
+  "compliance": {
+    "status": "PASS",
+    "warnings": [],
+    "errors": [],
+    "calibration_source": "parametric_geometry_exact"
+  }
+}

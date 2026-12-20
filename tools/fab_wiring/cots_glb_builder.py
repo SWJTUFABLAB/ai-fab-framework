@@ -458,11 +458,147 @@ def build_servo_sg90() -> tuple[GlbSceneBuilder, dict[str, Any]]:
     return sc, meta
 
 
+def build_rotary_encoder_ec11() -> tuple[GlbSceneBuilder, dict[str, Any]]:
+    """EC11 Rotary Encoder with Push Switch (12.0 x 12.0 x 20.0 mm)."""
+    sc = GlbSceneBuilder("rotary-encoder-ec11")
+    m_base = sc.material("EC11_Base_Blue", "#1D4ED8", metallic=0.05, roughness=0.55)
+    m_shell = sc.material("EC11_Steel_Shell", "#CBD5E1", metallic=0.88, roughness=0.28)
+    m_shaft = sc.material("EC11_Shaft_Silver", "#E2E8F0", metallic=0.92, roughness=0.22)
+    m_pin = sc.material("EC11_Pin_Silver", "#94A3B8", metallic=0.88, roughness=0.25)
+
+    # Lower insulated base + upper metal housing
+    sc.add_box(m_base, 0.0, 0.0, 0.0, 12.0, 12.0, 2.5)
+    sc.add_box(m_shell, 0.0, 0.0, 2.5, 12.0, 12.0, 4.0)
+    # Threaded M7 bushing + D-shaft
+    sc.add_cylinder_z(m_shell, 0.0, 0.0, 6.5, 3.5, 5.0, segments=20)
+    sc.add_cylinder_z(m_shaft, 0.0, 0.0, 11.5, 3.0, 8.5, segments=20)
+    # 3 encoder pins on -Y side (CLK, GND, DT) + 2 switch pins on +Y side (SW, SW_GND)
+    for px in (-2.5, 0.0, 2.5):
+        sc.add_box(m_pin, px, -6.4, 0.2, 0.8, 1.0, 1.4)
+    for px in (-2.5, 2.5):
+        sc.add_box(m_pin, px, 6.4, 0.2, 0.8, 1.0, 1.4)
+
+    meta = {
+        "id": "rotary-encoder-ec11",
+        "vendor": "generic",
+        "category": "input",
+        "sku": "",
+        "display_name": "EC11 Rotary Encoder with Push Switch (12x12x20 mm)",
+        "ports": [
+            {"id": "CLK", "aliases": ["A", "OUTA"], "pos_mm": [-2.5, -6.5, 0.9], "axis": "-y", "pin_axis": "+x", "kind": "gpio"},
+            {"id": "GND", "aliases": ["C", "COM", "GROUND"], "pos_mm": [0.0, -6.5, 0.9], "axis": "-y", "pin_axis": "+x", "kind": "gnd"},
+            {"id": "DT", "aliases": ["B", "OUTB"], "pos_mm": [2.5, -6.5, 0.9], "axis": "-y", "pin_axis": "+x", "kind": "gpio"},
+            {"id": "SW", "aliases": ["BTN", "KEY"], "pos_mm": [-2.5, 6.5, 0.9], "axis": "+y", "pin_axis": "+x", "kind": "gpio"},
+            {"id": "SW_GND", "aliases": ["BTN_GND"], "pos_mm": [2.5, 6.5, 0.9], "axis": "+y", "pin_axis": "+x", "kind": "gnd"},
+        ],
+    }
+    return sc, meta
+
+
+def build_buzzer_active_12mm() -> tuple[GlbSceneBuilder, dict[str, Any]]:
+    """12 mm Active/Passive Piezo Buzzer (Ø12.0 x 9.5 mm)."""
+    sc = GlbSceneBuilder("buzzer-active-12mm")
+    m_body = sc.material("Buzzer_Housing_Black", "#18181B", metallic=0.05, roughness=0.45)
+    m_label = sc.material("Buzzer_Label_White", "#F8FAFC", metallic=0.02, roughness=0.6)
+    m_pin = sc.material("Buzzer_Pin_Silver", "#CBD5E1", metallic=0.9, roughness=0.22)
+
+    # Cylindrical body
+    sc.add_cylinder_z(m_body, 0.0, 0.0, 0.5, 6.0, 9.0, segments=24)
+    # Top acoustic port ring / polarity label
+    sc.add_cylinder_z(m_label, 0.0, 0.0, 9.5, 2.2, 0.12, segments=16)
+    # 2 pins (pitch 7.6 mm)
+    sc.add_cylinder_z(m_pin, -3.8, 0.0, 0.0, 0.4, 0.6, segments=8)
+    sc.add_cylinder_z(m_pin, 3.8, 0.0, 0.0, 0.4, 0.6, segments=8)
+
+    meta = {
+        "id": "buzzer-active-12mm",
+        "vendor": "generic",
+        "category": "audio",
+        "sku": "",
+        "display_name": "12 mm Electromagnetic Buzzer (Ø12x9.5 mm)",
+        "ports": [
+            {"id": "SIG", "aliases": ["PLUS", "VCC", "PWM", "IN"], "pos_mm": [-3.8, 0.0, 0.4], "axis": "-z", "kind": "pwm"},
+            {"id": "GND", "aliases": ["MINUS", "GROUND"], "pos_mm": [3.8, 0.0, 0.4], "axis": "-z", "kind": "gnd"},
+        ],
+    }
+    return sc, meta
+
+
+def build_usb_c_breakout_6pin() -> tuple[GlbSceneBuilder, dict[str, Any]]:
+    """6-Pin USB-C Power/CC Breakout Board (14.5 x 12.0 x 4.6 mm)."""
+    sc = GlbSceneBuilder("usb-c-breakout-6pin")
+    m_pcb = sc.material("Breakout_PCB_Green", "#15803D", metallic=0.1, roughness=0.5)
+    m_shell = sc.material("USBC_Shell_Steel", "#CBD5E1", metallic=0.9, roughness=0.24)
+    m_dark = sc.material("USBC_Cavity_Dark", "#0F172A", metallic=0.1, roughness=0.7)
+    m_pad = sc.material("Gold_Pad", "#D4AF37", metallic=0.9, roughness=0.22)
+
+    sc.add_box(m_pcb, 0.0, 0.0, 0.0, 14.5, 12.0, 1.6)
+    # USB-C metal receptacle at -Y edge
+    sc.add_box(m_shell, 0.0, -2.6, 1.6, 9.0, 7.2, 3.0)
+    sc.add_box(m_dark, 0.0, -6.15, 2.1, 7.4, 0.2, 2.0)
+    # 4 breakout pads along +Y edge (VBUS, GND, CC1, CC2)
+    for px in (-3.81, -1.27, 1.27, 3.81):
+        sc.add_cylinder_z(m_pad, px, 4.6, 1.6, 0.85, 0.16, segments=12)
+
+    meta = {
+        "id": "usb-c-breakout-6pin",
+        "vendor": "generic",
+        "category": "power",
+        "sku": "",
+        "display_name": "USB-C 5V Power Breakout Board (14.5x12.0 mm)",
+        "ports": [
+            {"id": "VBUS", "aliases": ["5V", "VCC", "5V0"], "pos_mm": [-3.81, 4.6, 1.8], "axis": "+z", "pin_axis": "+x", "kind": "power"},
+            {"id": "GND", "aliases": ["GROUND"], "pos_mm": [-1.27, 4.6, 1.8], "axis": "+z", "pin_axis": "+x", "kind": "gnd"},
+            {"id": "CC1", "aliases": [], "pos_mm": [1.27, 4.6, 1.8], "axis": "+z", "pin_axis": "+x", "kind": "gpio"},
+            {"id": "CC2", "aliases": [], "pos_mm": [3.81, 4.6, 1.8], "axis": "+z", "pin_axis": "+x", "kind": "gpio"},
+            {"id": "USB_C", "aliases": ["USB"], "pos_mm": [0.0, -6.2, 3.1], "axis": "-y", "kind": "power"},
+        ],
+    }
+    return sc, meta
+
+
+def build_battery_holder_18650() -> tuple[GlbSceneBuilder, dict[str, Any]]:
+    """Single-Cell 18650 Battery Holder Sled (77.5 x 20.8 x 21.0 mm)."""
+    sc = GlbSceneBuilder("battery-holder-18650")
+    m_abs = sc.material("Holder_ABS_Black", "#1E293B", metallic=0.04, roughness=0.65)
+    m_cell = sc.material("Cell_18650_Blue", "#0284C7", metallic=0.18, roughness=0.35)
+    m_metal = sc.material("Contact_Nickel", "#CBD5E1", metallic=0.9, roughness=0.25)
+
+    # Bottom tray + side walls + end caps
+    sc.add_box(m_abs, 0.0, 0.0, 0.0, 77.5, 20.8, 2.2)
+    sc.add_box(m_abs, 0.0, -9.4, 2.2, 77.5, 2.0, 14.0)
+    sc.add_box(m_abs, 0.0, 9.4, 2.2, 77.5, 2.0, 14.0)
+    sc.add_box(m_abs, -37.25, 0.0, 2.2, 3.0, 20.8, 18.8)
+    sc.add_box(m_abs, 37.25, 0.0, 2.2, 3.0, 20.8, 18.8)
+    # Contact plates
+    sc.add_box(m_metal, -35.2, 0.0, 5.0, 1.0, 10.0, 12.0)
+    sc.add_box(m_metal, 35.2, 0.0, 5.0, 1.0, 10.0, 12.0)
+    # Seated 18650 cylindrical cell silhouette (box-approximated hex/rect envelope or clean body)
+    sc.add_box(m_cell, 0.0, 0.0, 2.6, 65.0, 16.4, 16.4)
+
+    meta = {
+        "id": "battery-holder-18650",
+        "vendor": "generic",
+        "category": "power",
+        "sku": "",
+        "display_name": "1x 18650 Battery Holder (77.5x20.8x21.0 mm)",
+        "ports": [
+            {"id": "BAT_POS", "aliases": ["BAT+", "VCC", "VBAT", "PLUS"], "pos_mm": [38.75, 4.0, 10.5], "axis": "+x", "kind": "power"},
+            {"id": "BAT_NEG", "aliases": ["BAT-", "GND", "MINUS", "GROUND"], "pos_mm": [38.75, -4.0, 10.5], "axis": "+x", "kind": "gnd"},
+        ],
+    }
+    return sc, meta
+
+
 BUILDERS = {
     "ws2812b-3led-strip": build_ws2812b_3led_strip,
     "tact-switch-6x6": build_tact_switch_6x6,
     "oled-ssd1306-096": build_oled_ssd1306_096,
     "servo-sg90": build_servo_sg90,
+    "rotary-encoder-ec11": build_rotary_encoder_ec11,
+    "buzzer-active-12mm": build_buzzer_active_12mm,
+    "usb-c-breakout-6pin": build_usb_c_breakout_6pin,
+    "battery-holder-18650": build_battery_holder_18650,
 }
 
 

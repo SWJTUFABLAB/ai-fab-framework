@@ -284,6 +284,146 @@ def _resolve_port_world(
     return (pos[0] + w_off[0], pos[1] + w_off[1], pos[2] + w_off[2]), w_dir, w_pin_dir
 
 
+def _load_catalog_meta_bbox(mod_layout: dict[str, Any]) -> list[float] | None:
+    """Load calibrated `bbox_zup_mm` from a model's `.meta.json` if available."""
+    model_slug = str(mod_layout.get("model") or "").strip()
+    glb_path_str = str(mod_layout.get("glb") or "").strip()
+    meta_candidates: list[Path] = []
+    if glb_path_str:
+        meta_candidates.append(Path(glb_path_str).with_suffix(".meta.json"))
+    if model_slug:
+        repo_root = Path(__file__).resolve().parents[2]
+        manifest_path = repo_root / "catalog" / "models" / "manifest.json"
+        if manifest_path.is_file():
+            try:
+                mf = json.loads(manifest_path.read_text(encoding="utf-8"))
+                for entry in mf.get("models", []):
+                    if entry.get("id") == model_slug or entry.get("sku") == model_slug:
+                        bbox = entry.get("bbox_zup_mm")
+                        if isinstance(bbox, list) and len(bbox) == 3:
+                            return [float(bbox[0]), float(bbox[1]), float(bbox[2])]
+                        meta_rel = entry.get("meta")
+                        if meta_rel:
+                            meta_candidates.append((manifest_path.parent / meta_rel).resolve())
+                        break
+            except Exception:
+                pass
+        for sub in ("seeed", "generic", ""):
+            meta_candidates.append(repo_root / "catalog" / "models" / sub / model_slug / f"{model_slug}.meta.json")
+    for mp in meta_candidates:
+        if mp.is_file():
+            try:
+                data = json.loads(mp.read_text(encoding="utf-8"))
+                bbox = data.get("bbox_zup_mm")
+                if isinstance(bbox, list) and len(bbox) == 3:
+                    return [float(bbox[0]), float(bbox[1]), float(bbox[2])]
+            except Exception:
+                pass
+    return None
+
+
+def compute_module_aabb(
+    mod_layout: dict[str, Any],
+    bbox_zup_mm: Sequence[float] | None = None,
+) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+    """Compute world-space Z-Up AABB `(min_xyz, max_xyz)` for a placed COTS module."""
+    pos = mod_layout.get("position_mm") or mod_layout.get("position") or [0.0, 0.0, 0.0]
+    rot = mod_layout.get("rotation_deg") or [0.0, 0.0, 0.0]
+    sz = bbox_zup_mm or mod_layout.get("size_mm") or [24.0, 20.0, 8.0]
+    hx, hy, hz = float(sz[0]) * 0.5, float(sz[1]) * 0.5, float(sz[2])
+    corners = [
+        (sx, sy, sz_v)
+        for sx in (-hx, hx)
+        for sy in (-hy, hy)
+        for sz_v in (0.0, hz)
+    ]
+    w_pts = []
+    for c in corners:
+        rc = _rot_xyz_vec(c, rot)
+        w_pts.append((pos[0] + rc[0], pos[1] + rc[1], pos[2] + rc[2]))
+    mins = (min(p[0] for p in w_pts), min(p[1] for p in w_pts), min(p[2] for p in w_pts))
+    maxs = (max(p[0] for p in w_pts), max(p[1] for p in w_pts), max(p[2] for p in w_pts))
+    return mins, maxs
+
+
+def find_module_overlaps(
+    module_aabbs: dict[str, tuple[tuple[float, float, float], tuple[float, float, float]]],
+    shrink_mm: float = 0.4,
+) -> list[dict[str, Any]]:
+    """Detect pairwise 3D AABB overlaps between placed modules."""
+    ids = sorted(module_aabbs.keys())
+    overlaps: list[dict[str, Any]] = []
+    for i in range(len(ids)):
+        a_id = ids[i]
+        a_min, a_max = module_aabbs[a_id]
+        for j in range(i + 1, len(ids)):
+            b_id = ids[j]
+            b_min, b_max = module_aabbs[b_id]
+            ox = min(a_max[0], b_max[0]) - max(a_min[0], b_min[0]) - shrink_mm
+            oy = min(a_max[1], b_max[1]) - max(a_min[1], b_min[1]) - shrink_mm
+            oz = min(a_max[2], b_max[2]) - max(a_min[2], b_min[2]) - shrink_mm
+            if ox > 0.0 and oy > 0.0 and oz > 0.0:
+                overlaps.append({
+                    "module_a": a_id,
+                    "module_b": b_id,
+                    "overlap_mm": [round(ox, 2), round(oy, 2), round(oz, 2)],
+                })
+    return overlaps
+
+
+def find_wire_module_collisions(
+    pts: Sequence[tuple[float, float, float]],
+    radius_mm: float,
+    module_aabbs: dict[str, tuple[tuple[float, float, float], tuple[float, float, float]]],
+    endpoint_modules: set[str],
+    margin_mm: float = 0.35,
+) -> list[str]:
+    """Return sorted IDs of modules penetrated by a sampled 3D wire centerline."""
+    if len(pts) < 3:
+        return []
+    pad = radius_mm + margin_mm
+    hits: set[str] = set()
+    n = len(pts)
+    for mid, (bmin, bmax) in module_aabbs.items():
+        # Skip immediate pin-connection tips (first/last 3 samples) for the wire's own endpoint modules
+        start_i = 3 if mid in endpoint_modules else 1
+        end_i = (n - 3) if mid in endpoint_modules else (n - 1)
+        for idx in range(start_i, max(start_i, end_i)):
+            px, py, pz = pts[idx]
+            if (
+                (bmin[0] - pad) <= px <= (bmax[0] + pad)
+                and (bmin[1] - pad) <= py <= (bmax[1] + pad)
+                and (bmin[2] - pad) <= pz <= (bmax[2] + pad)
+            ):
+                hits.add(mid)
+                break
+    return sorted(hits)
+
+
+def min_polyline_bend_radius_mm(pts: Sequence[tuple[float, float, float]]) -> float:
+    """Estimate minimum discrete Menger bend radius (mm) along a 3D polyline."""
+    if len(pts) < 3:
+        return 999.0
+    min_r = 999.0
+    for i in range(1, len(pts) - 1):
+        a = _v_sub(pts[i], pts[i - 1])
+        b = _v_sub(pts[i + 1], pts[i])
+        c = _v_sub(pts[i + 1], pts[i - 1])
+        la = math.sqrt(_v_dot(a, a))
+        lb = math.sqrt(_v_dot(b, b))
+        lc = math.sqrt(_v_dot(c, c))
+        if la < 1e-4 or lb < 1e-4 or lc < 1e-4:
+            continue
+        cross = _v_cross(a, b)
+        area2 = math.sqrt(_v_dot(cross, cross))
+        if area2 < 1e-6:
+            continue
+        r = (la * lb * lc) / (2.0 * area2)
+        if r < min_r:
+            min_r = r
+    return round(min_r, 2)
+
+
 def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
     """Compile a `wiring-manifest.json` dict into a 3D physical wiring scene payload."""
     layout_3d = manifest.get("layout_3d") or {}
@@ -345,13 +485,21 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
     pin_counter: dict[str, int] = {}
     lift_mm = float(layout_3d.get("cable_lift_mm", 18.0))
     mod_net_records: dict[str, list[dict[str, Any]]] = {mid: [] for mid in all_mods}
+    module_aabbs: dict[str, tuple[tuple[float, float, float], tuple[float, float, float]]] = {}
     scene_top_z = 0.0
     for m_out in modules_out:
-        mz = float(m_out["position_mm"][2])
-        mh = float(m_out["size_mm"][2]) if m_out.get("size_mm") else 8.0
-        if m_out.get("model") or m_out.get("glb"):
-            mh = max(mh, 9.0)
-        scene_top_z = max(scene_top_z, mz + mh)
+        mid_k = m_out["id"]
+        ldef_k = mod_layout_map[mid_k]
+        meta_bbox = _load_catalog_meta_bbox(ldef_k)
+        if meta_bbox is not None:
+            m_out["size_mm"] = [round(v, 2) for v in meta_bbox]
+        aabb = compute_module_aabb(ldef_k, meta_bbox)
+        module_aabbs[mid_k] = aabb
+        scene_top_z = max(scene_top_z, aabb[1][2])
+
+    avoidance_reroutes = 0
+    unresolved_collisions: list[dict[str, Any]] = []
+    min_bend_mm = 999.0
 
     raw_nets = manifest.get("harnesses_3d") or manifest.get("nets") or []
     for n_idx, net in enumerate(raw_nets):
@@ -374,14 +522,43 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
         span = math.sqrt(sum((pt3[i] - pt0[i]) ** 2 for i in range(3)))
         lead = max(8.0, min(22.0, span * 0.24))
 
-        ctrl1 = _v_add(pt0, _v_scale(dir0, lead))
-        ctrl2 = _v_add(pt3, _v_scale(dir3, lead))
+        base_ctrl1 = _v_add(pt0, _v_scale(dir0, lead))
+        base_ctrl2 = _v_add(pt3, _v_scale(dir3, lead))
         z_clear = max(pt0[2], pt3[2], scene_top_z + 3.5)
         z_arch = z_clear + max(6.0, lift_mm * 0.65) + (n_idx % 5) * 2.0
-        ctrl1 = (ctrl1[0], ctrl1[1], max(ctrl1[2], z_arch))
-        ctrl2 = (ctrl2[0], ctrl2[1], max(ctrl2[2], z_arch))
 
-        center_pts = _cubic_bezier(pt0, ctrl1, ctrl2, pt3, steps=26)
+        # Collision-aware harness auto-avoidance against all module 3D AABBs
+        cable_type_preview = str(net.get("cable_type", "single")).lower()
+        wire_rad_preview = 2.6 if cable_type_preview == "grove_4pin" else 0.75
+        dx_xy, dy_xy = pt3[0] - pt0[0], pt3[1] - pt0[1]
+        xy_len = math.hypot(dx_xy, dy_xy)
+        perp_xy = (-dy_xy / xy_len, dx_xy / xy_len) if xy_len > 1e-4 else (0.0, 1.0)
+
+        best_pts: list[tuple[float, float, float]] | None = None
+        best_hits: list[str] = []
+        rerouted = False
+        for attempt in range(10):
+            z_try = z_arch + attempt * 6.0
+            lat = 0.0 if attempt < 4 else ((attempt - 3) * 7.0 * (1.0 if attempt % 2 == 0 else -1.0))
+            c1 = (base_ctrl1[0] + perp_xy[0] * lat, base_ctrl1[1] + perp_xy[1] * lat, max(base_ctrl1[2], z_try))
+            c2 = (base_ctrl2[0] + perp_xy[0] * lat, base_ctrl2[1] + perp_xy[1] * lat, max(base_ctrl2[2], z_try))
+            cand_pts = _cubic_bezier(pt0, c1, c2, pt3, steps=26)
+            hits = find_wire_module_collisions(cand_pts, wire_rad_preview, module_aabbs, {m1, m2})
+            if best_pts is None or len(hits) < len(best_hits):
+                best_pts = cand_pts
+                best_hits = hits
+            if not hits:
+                if attempt > 0:
+                    rerouted = True
+                break
+        center_pts = best_pts if best_pts is not None else _cubic_bezier(pt0, base_ctrl1, base_ctrl2, pt3, steps=26)
+        if rerouted:
+            avoidance_reroutes += 1
+        if best_hits:
+            unresolved_collisions.append({"net": f"{src}->{dst}", "modules": best_hits})
+        b_rad = min_polyline_bend_radius_mm(center_pts)
+        if b_rad < min_bend_mm:
+            min_bend_mm = b_rad
         cable_type = str(net.get("cable_type", "single")).lower()
         kind = str(net.get("kind", "gpio")).lower()
         base_color = str(net.get("color") or DEFAULT_NET_COLORS.get(kind, "#3F3F46"))
@@ -556,6 +733,7 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
     if not power_warning and has_5v_load:
         power_warning = "含 5V 负载模块（灯条/舵机/继电器），请确认 5V 供电稳定与就近去耦"
 
+    mod_overlaps = find_module_overlaps(module_aabbs)
     return {
         "schema_version": "1.1",
         "title": manifest.get("title", "3D 物理接线图"),
@@ -565,6 +743,14 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
         "modules": modules_out,
         "cards": cards_out,
         "wires": wires_out,
+        "qa": {
+            "collision_count": len(unresolved_collisions),
+            "collisions": unresolved_collisions,
+            "avoidance_reroutes": avoidance_reroutes,
+            "module_overlap_count": len(mod_overlaps),
+            "module_overlaps": mod_overlaps,
+            "min_bend_radius_mm": round(min_bend_mm, 2) if wires_out else 999.0,
+        },
         "summary": {
             "module_count": len(modules_out),
             "conductor_count": len(wires_out),
