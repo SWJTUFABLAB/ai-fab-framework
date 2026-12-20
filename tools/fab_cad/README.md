@@ -37,3 +37,16 @@
      python3 tools/fab_cad/sculta_bridge.py eval model.sculta --out model.stl --out model.step
      python3 tools/fab_cad/sculta_bridge.py audit-step design/exports/step/base.step
      ```
+
+6. **`waffle_slicer.py`（v0.13.1 新增：纯标准库 3D 体积 Waffle 切片器 — 支持 3D SDF 与外接 Tripo/Meshy `.stl`/`.obj` 网格）**
+   - 依据 [RES-0023](../../research/RES-0023-render-to-3d-to-laser-slicer-landscape.md) 与 [LSN-0036](../../knowledge/lessons/LSN-0036-laser-render-to-3d-slicer-and-three-track-routing.md)，并在 `03-laserwave-nightlight`（坐姿圆胖熊 v2.0）实测验证通过后沉淀为主仓原生纯 Python 标准库模块（零第三方依赖、零 AGPL 代码）：
+     - **外接 Tripo / Meshy / Hunyuan3D 网格切片（`slice_mesh_to_waffle` + CLI）**：原生读取 Binary STL、ASCII STL 与 Wavefront OBJ（含四边/多边形扇面三角化），自动完成 `Y-up → Z-up` 翻转（`--swap-yz`）、等比缩放、平底裁切（`--trim-bottom-mm`）与精确三角形-平面求交切片。
+     - **纯参数化 3D SDF 切片（`slice_sdf_to_waffle`）**：内置纯 Python Marching Squares 等值面提取、底面贴合与拉普拉斯平滑。
+     - **同源制造闭环（`build_waffle_from_contours` + `audit_waffle_3d_mating`）**：自动生成严格双法向正交十字插槽（内置 `0.007 mm` 防共线错位与倒角护栏）、可选 3 层叠层底座与 Kerf 补偿榫卯锁定、A4（`300×200 mm`）/ `600×400 mm` 多板位分组排版 SVG、2D→3D SSOT 水密 STL（`0` 开放边）、四道硬门禁（`audit_waffle_3d_mating` + `audit_waffle_assembly` + `laser_gate` + `stl_gate`）与可选离线 3D 驾驶舱（`--cockpit`）。
+   - 常用命令（外接 Tripo/Meshy 网格一键出图）：
+     ```bash
+     python3 tools/fab_cad/waffle_slicer.py \
+       --mesh model.stl --out-dir design/exports \
+       --target-height-mm 85 --trim-bottom-mm 3 \
+       --nx 5 --ny 4 --thickness-mm 3.0 --kerf-mm 0.15 --cockpit
+     ```
