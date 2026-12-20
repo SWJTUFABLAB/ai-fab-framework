@@ -21,7 +21,7 @@
 
 ---
 
-## 0. 硬规则速查总表（15 条）
+## 0. 硬规则速查总表（19 条）
 
 | 规则 ID | 类别 | 硬阈值（摘要） | 证据等级 |
 |---|---|---|---|
@@ -40,6 +40,10 @@
 | `LASER-MAT-01` | 材料准入 | 材料必须在白名单内；PVC/ABS/PC 及含氯、未知材料一律 FAIL | E1_wiki_only |
 | `LASER-MAT-02` | 木纹方向 | 每块胶合板须声明木纹角；承力板木纹沿跨度；活页切缝平行于表板木纹 | E1_wiki_only |
 | `LASER-MAT-03` | 贴膜与床面 | 正反面贴保护膜；开辅助气；禁止板材直接贴在整面金属板上切 | E1_wiki_only + E2_calc |
+| `LASER-MAT-04` | 多光源边界 | 蓝光（450 nm）禁切透明/白/浅蓝亚克力；矩形光斑须分别申报 `kerf_x` 与 `kerf_y` | E1_wiki_only（RES-0022） |
+| `LASER-POST-01` | 退火与粘接 | 亚克力溶剂粘接默认 Weld-On #4；禁 502/丙酮/酒精擦拭；受力或溶剂粘接前 80 °C 退火 1 h/mm（≥2 h） | E1_wiki_only（RES-0022） |
+| `LASER-OPT-01` | 光学导光 | 侧发光导光板必用 3–6 mm 透明浇铸亚克力背面镜像雕刻；LED 灯带与柔光面须留防热点间距/扩散层 | E1_wiki_only（RES-0022） |
+| `LASER-THERM-01` | 电子热安全 | 亚克力壳内连续工作温度 ≤82 °C（禁高密 LED 直贴裸亚克力）；木壳热源接触面 ≤100 °C；锂电防刺穿与 USB 止挡 | E1_wiki_only + E2_calc |
 
 ---
 
@@ -442,6 +446,78 @@
 - **物理机理**：切割时切缝里的烟和熔融物会被辅助气流向下压，也会从板面上方回窜，未贴膜的板面会留下一圈黄褐色烟渍，亚克力上尤其明显；正反面贴保护膜（蒙纸、PE 膜或美纹纸）能把烟渍留在膜上、切完撕掉<sup>◆</sup>。「回火」指光束穿透板材后打在下方的金属床面上，反射回来的能量再次加热切缝底口，造成背面发白、熔边、焦痕，严重时引燃床面碎屑<sup>◆</sup>。对策是让板材下方保持镂空（蜂窝床、针床、刀条床）并开启辅助气把热量和熔融物向下带走；板材若直接贴在一整面钢板上，反射不可避免。
 - **典型创客踩坑反例**：切完透明视窗再撕膜，结果膜早被烟渍熏黄，视窗边缘一圈褐色怎么擦都擦不掉；为省事不开气泵，切缝里持续冒火，3 mm 板切出 5 mm 的焦边；把亚克力放在一块不锈钢托板上切，背面全是一条条白痕；5 mm 亚克力满功率单刀切，边口熔成一圈透明圆唇，还多次回火。
 - **证据等级**：E1_wiki_only（Trotec 弯折工艺页：亚克力切割会熔融粘连、须关注焦距与间距）+ E2_calc（烟渍路径、床面反射与辅助气流向推导）；贴膜与床面类型要求为工艺规范，**待按本空间机床做 E3 标定**。
+
+### `LASER-MAT-04`｜多光源波长准入与矩形光斑双轴割缝
+
+- **规则 ID**：`LASER-MAT-04`
+- **硬阈值（可写进 Python if 语句）**：
+  ```python
+  if machine.laser_source == "blue_diode_450nm":
+      if material.family == "acrylic" and material.color_opacity in ("clear", "translucent", "white", "light_blue"):
+          raise GateFail("LASER-MAT-04: 蓝光二极管（450 nm）不可切割透明/白色/浅蓝色亚克力，请改用 CO2 机台或深色不透明亚克力")
+      if machine.get("kerf_x_mm") is None or machine.get("kerf_y_mm") is None:
+          warn("LASER-MAT-04: 二极管矩形光斑 X/Y 割缝不等，整板精配前须实测双轴割缝")
+  if machine.laser_source == "co2_10600nm" and material.family == "plywood" and material.measured_thickness_mm > 12.0:
+      warn("LASER-MAT-04: 桌面 CO2 切割 >12 mm 胶合板存在高起火风险，须改多遍降焦或 CNC 铣削")
+  ```
+- **物理机理**：蓝光二极管激光（445–455 nm）在透明、白色及浅蓝色 PMMA 中几乎直接透射不被吸收，强行切割只会烧穿底部垫板或产生熔融起泡；且多模二极管光斑呈矩形（如 0.08×0.10 mm），导致 X/Y 轴切缝宽不同，精密插接需分别标定或 45° 排料<sup>★</sup>。详见 `research/RES-0022-laser-design-craft-and-xtool-ecosystem.md`。
+- **证据等级**：E1_wiki_only（xTool S1 MSDS、xTool Support 825、RES-0022）。
+
+---
+
+## 4B. 产品级后处理、光学与嵌入式电子热安全红线（`LASER-POST-01` / `LASER-OPT-01` / `LASER-THERM-01`）
+
+### `LASER-POST-01`｜亚克力退火与胶水化学选型
+
+- **规则 ID**：`LASER-POST-01`
+- **硬阈值（可写进 Python if 语句）**：
+  ```python
+  if material.family == "acrylic":
+      if process.adhesive in ("ca_glue", "super_glue", "502", "acetone"):
+          raise GateFail("LASER-POST-01: 亚克力禁止使用 502/CA 胶（光学面白雾）或丙酮（龟裂）")
+      if process.cleaner in ("ipa", "isopropyl_alcohol", "ethanol", "acetone"):
+          raise GateFail("LASER-POST-01: 激光切后亚克力禁止用酒精/丙酮擦拭（瞬间应力银纹开裂）")
+      if process.adhesive in ("weld_on_3", "weld_on_4", "solvent_cement") and not process.annealed_80c:
+          warn("LASER-POST-01: 建议溶剂粘接前 80 °C 退火 1 h/mm（至少 2 h）并缓冷至 <60 °C，防延迟银纹开裂并提升粘接强度 >50%")
+  ```
+- **物理机理**：激光切割的亚克力边缘存在高热残余应力，接触溶剂、酒精或 502 蒸气会产生银纹开裂（crazing）或白雾（blooming）；80 °C 退火可释放内应力，默认选用抗发白的 Weld-On #4，且粘接前禁止火焰抛光<sup>★</sup>。
+- **证据等级**：E1_wiki_only（ACRYLITE Annealing Manual、We Cut Acrylic、RES-0022）。
+
+### `LASER-OPT-01`｜光学导光板与灯具防热点红线
+
+- **规则 ID**：`LASER-OPT-01`
+- **硬阈值（可写进 Python if 语句）**：
+  ```python
+  if product.has_edge_lit_panel:
+      if panel.material != "cast_acrylic" or panel.color_opacity != "clear" or not (3.0 <= panel.thickness_mm <= 6.0):
+          raise GateFail("LASER-OPT-01: 侧发光导光板必须使用 3–6 mm 透明浇铸亚克力")
+      if not panel.rear_mirrored_engrave:
+          warn("LASER-OPT-01: 侧发光图案建议镜像雕刻在背面以保护表面并增强景深")
+  if product.has_led_diffuser and product.led_to_diffuser_mm < 15.0 and not product.high_density_cob_led:
+      warn("LASER-OPT-01: SMD 灯带距柔光面 <15 mm 易出现明显灯珠热点，需加大间距、加乳白扩散板或改 COB 灯带")
+  ```
+- **物理机理**：透明浇铸 PMMA 透光率 >92%，靠全反射导光并在背面磨砂刻痕处散射发光；大面积导光需近疏远密微点梯度；普通 SMD 灯带距柔光面过近会产生颗粒感热点<sup>★</sup>。
+- **证据等级**：E1_wiki_only（Snijlab、Routeck、RES-0022）。
+
+### `LASER-THERM-01`｜木材与亚克力外壳嵌入式电子热安全红线
+
+- **规则 ID**：`LASER-THERM-01`
+- **硬阈值（可写进 Python if 语句）**：
+  ```python
+  if product.has_embedded_electronics:
+      if material.family == "acrylic" and thermal.max_contact_temp_c > 82.0:
+          raise GateFail("LASER-THERM-01: 亚克力长期工作温度上限 82 °C（HDT 99 °C），禁止高密 LED/发热器件直贴裸亚克力")
+      if product.has_high_power_led_strip and material.family == "acrylic" and not thermal.aluminum_heatsink_channel:
+          raise GateFail("LASER-THERM-01: 高密度 LED 灯带必须安装于铝槽散热器，严禁直接粘贴在亚克力板上")
+      if material.family in ("plywood", "mdf") and thermal.max_contact_temp_c > 100.0:
+          raise GateFail("LASER-THERM-01: 木质外壳热源接触面不得超过 100 °C（160 °C 起半纤维素分解，225 °C 热解产可燃气）")
+      if product.has_lipo_pouch and not mechanical.lipo_foam_padding:
+          raise GateFail("LASER-THERM-01: 软包锂电池舱必须加装泡棉缓冲并远离激光锐边")
+      if product.has_usb_port and not mechanical.usb_backstop_relief:
+          warn("LASER-THERM-01: 外部 USB 接口建议设计背面机械止挡，防止插拔推力顶断主板")
+  ```
+- **物理机理**：浇铸亚克力连续耐温仅 82 °C、维卡软化 115 °C；木材 160–200 °C 开始分解、225–275 °C 释放可燃热解气、350 °C 明火引燃<sup>★</sup>。灯具与物联网桌面外壳必须隔离发热驱动、加铝槽散热并保护软包锂电。
+- **证据等级**：E1_wiki_only（ACRYLITE GP Datasheet、Brandforsk 2023 Timber Fire Report、RES-0022）+ E2_calc。
 
 ---
 

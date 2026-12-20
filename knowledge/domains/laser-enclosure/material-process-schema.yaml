@@ -1,0 +1,109 @@
+# Clean-Room Laser Material & Process Parameter Schema (v0.1)
+# Path: knowledge/domains/laser-enclosure/material-process-schema.yaml
+#
+# Design provenance (clean-room methodology only; zero scraped proprietary tables):
+# - Structured machine x laser_source x material_batch x operation lookup inspired by
+#   xTool Materials Lab & Atomm Make Profiles (RES-0022).
+# - Every empirical record must bind to a measured caliper thickness, X/Y kerf coupon,
+#   and local Shenzhen/Chaihuo supplier batch before upgrading from E1/E2 to E3.
+
+schema: fab-laser-material-process/v1
+updated: "2026-12-20"
+unit_conventions:
+  length: "mm"
+  speed: "mm/s"                # Convert mm/min -> mm/s by dividing by 60
+  line_density: "lines/cm"     # 100 LPCM == 254 DPI; interval_mm = 25.4 / DPI
+  power: "percent (1..100)"
+  air_assist_co2: "PSI"
+  air_assist_diode: "L/min"
+
+laser_source_taxonomy:
+  - id: "co2_10600nm"
+    wavelength_nm: 10600
+    typical_machines: ["Chaihuo SMDX 80-100W", "xTool P2/P2S/P3", "Epilog/Trotec CO2"]
+    spot_geometry: "circular"
+    clear_acrylic_cuttable: true
+    bare_metal_cuttable: false
+  - id: "blue_diode_450nm"
+    wavelength_nm: 450
+    typical_machines: ["xTool S1 20W/40W", "xTool D1 Pro", "xTool M1 Ultra"]
+    spot_geometry: "rectangular"   # Requires separate measured_kerf_x_mm & measured_kerf_y_mm
+    clear_acrylic_cuttable: false  # HARD BLOCK: 450nm transmits through clear/white/blue PMMA
+    bare_metal_cuttable: false
+  - id: "ir_fiber_1064nm"
+    wavelength_nm: 1064
+    typical_machines: ["xTool F1 2W IR", "xTool F1 Ultra 20W Fiber", "xTool F2 Ultra 60W MOPA"]
+    spot_geometry: "circular"
+    clear_acrylic_cuttable: false
+    bare_metal_cuttable: true      # Thin foil/sheet only on >=20W fiber/MOPA
+  - id: "uv_355nm"
+    wavelength_nm: 355
+    typical_machines: ["xTool F2 Ultra UV 5W"]
+    spot_geometry: "circular"
+    clear_acrylic_cuttable: true   # Fine marking / thin delicate cuts only
+    bare_metal_cuttable: false
+
+safety_classes:
+  - "safe_standard_exhaust"        # Basswood, birch ply, cast/extruded acrylic, veg-tan leather
+  - "restricted_high_exhaust"      # MDF (E0/E1 only), POM/Delrin (formaldehyde -> outdoor exhaust mandatory)
+  - "prohibited_toxic_or_fire"     # PVC/vinyl, ABS, PC >1mm, PTFE, FR-4, coated CF, PS/PP foam, chrome-tan leather
+
+# Standardized symptom-driven diagnostic tree (clean-room pattern from RES-0022)
+diagnostic_trees:
+  incomplete_cut:
+    symptom: "板材局部或整板未切穿"
+    ordered_checks:
+      - step: 1
+        check: "material_wavelength_match"
+        action: "核对光源波长与材料颜色/材质兼容性（如蓝光不可切透明/浅色亚克力）"
+      - step: 2
+        check: "caliper_thickness_and_moisture"
+        action: "四点卡尺复核板厚是否超差，检查木材是否受潮（含水率 >15% 消耗能量蒸干水分）"
+      - step: 3
+        check: "focus_height_and_warp"
+        action: "检查板材是否翘曲离焦，用蜂窝销/磁铁压平并重做斜坡对焦"
+      - step: 4
+        check: "optics_and_air_assist"
+        action: "检查聚焦镜/保护镜是否沾染烟油，确认木板切割辅助气 ≥15 PSI"
+      - step: 5
+        check: "baseline_coupon_test"
+        action: "用标准 3mm 椴木基线试片验证激光器是否功率衰减或过热降频"
+      - step: 6
+        check: "glue_void_multipass_workaround"
+        action: "若仅局部切不断（胶合板胶斑/木结），不动板单路径原地补切 1 遍，或改高速多遍 + 逐遍降焦 1–2mm"
+
+# Empirical Make Profile records (append local Shenzhen/Chaihuo measured records here)
+make_profiles:
+  - profile_id: "MP-CHAIHUO-SMDX-BASSWOOD-3MM-001"
+    evidence_level: "E2_cad_verified"   # Upgrade to E3_physical_verified after EXP-0106 coupon run
+    machine:
+      name: "Chaihuo SMDX 80-100W CO2"
+      laser_source: "co2_10600nm"
+      rated_power_w: 80
+      bed_mm: [1300, 900]
+      spot_size_mm: {x: 0.15, y: 0.15}
+      controller_software: "SmartCarve 4.3 / RDWorks"
+    material:
+      family: "basswood_plywood"
+      supplier_grade: "shenzhen_local_3ply_laser_grade"
+      nominal_thickness_mm: 3.0
+      measured_thickness_samples_mm: [2.96, 2.96, 2.96, 2.96]
+      measured_thickness_mean_mm: 2.96
+      color_opacity: "natural_opaque"
+      safety_class: "safe_standard_exhaust"
+      batch_id: "fabacademy-2026-chaihuo-group"
+    operations:
+      cut_through:
+        power_max_pct: 80
+        power_min_pct: 50               # Critical on Ruida/SmartCarve to prevent corner overburn
+        speed_mm_s: 30
+        passes: 1
+        z_offset_mm: 0.0
+        air_assist: "20 PSI"
+        masking: "low_tack_paper_transfer_tape"
+        bed_type: "knife_slats_or_honeycomb_with_standoffs"
+        measured_kerf_mm: {x: 0.11, y: 0.11}
+        press_fit_slot_mm: 2.74
+        char_rating_1_to_5: 2
+    matrix_effects_photo: "TBD_EXP-0106"
+    source_ref: "research/RES-0021-maker-laser-structures-and-fabacademy.md"

@@ -70,7 +70,7 @@ What general-purpose AI lacks is not code generation—it is **lab-verified, man
 |---|---|---|
 | **10 Engineering Domain Packs** | `knowledge/domains/` + `catalog/<domain>/` + dedicated gates | Covers **power-battery, laser-enclosure, desktop-iot, micro-uav, motion-mechanism, acoustic-audio, optics-light, outdoor-weatherproof, cnc-milling-fixture, and thermal-highpower**—encoding physical redlines into executable checks |
 | **35 Empirical Lessons & 5 Reviews** | `knowledge/lessons/LSN-0001~0035`, `knowledge/reviews/REVIEW-0001~0005` | Harvested from real builds & human-vs-agent diffs (KiCad 9 `ZONE_FILLER` guards, non-convex loft traps, hybrid organic-shell + parametric-chassis pipeline `LSN-0033`, true SVG laser geometry gate & 2D→3D SSOT laser cockpit `LSN-0034~0035`), paired with per-project `log/pitfalls.yaml` regression ledgers |
-| **21 Frontier Research Cards & Fab Academy Harvest** | `research/RES-0001~0021`, `knowledge/harvest/` (2024–2026) | Benchmarks AI+CAD/EDA pipelines locally (VISTA-CAD silhouette IoU, Sculta Rust B-Rep, dual-engine PCB, hybrid organic-shell pipeline `RES-0020`, maker laser structures & Fab Academy harvest `RES-0021`) and distills 3 years of real Fab Academy human-authored hardware projects |
+| **22 Frontier Research Cards & Fab Academy Harvest** | `research/RES-0001~0022`, `knowledge/harvest/` (2024–2026) | Benchmarks AI+CAD/EDA pipelines locally (VISTA-CAD silhouette IoU, Sculta Rust B-Rep, dual-engine PCB, hybrid organic-shell pipeline `RES-0020`, maker laser structures & Fab Academy harvest `RES-0021`, xTool multi-source/HPI computational fabrication & optical-thermal craft `RES-0022`) and distills 3 years of real Fab Academy human-authored hardware projects |
 | **116 Measured COTS Cards & 68 3D Models** | `catalog/seeed-cots/`, `catalog/models/seeed/`, `catalog/tolerances.yaml` | Tagged with `E0–E3` evidence levels, lab tolerances, and 16 geometry-calibrated connector `ports` in `.meta.json` powering real-mesh collision/insertion gates and 2D/3D physical wiring |
 
 ---
@@ -202,7 +202,7 @@ You can contribute in **15 minutes with zero coding** via GitHub Issues (see [`C
 ├── evals/                # Fab Academy shadow evaluation suite & automated grading harness
 ├── projects/             # End-to-end benchmark project (Project 01 Mechanical Mimosa)
 ├── knowledge/            # 35 empirical lessons (LSN-0001~0035), 5 reviews (REVIEW-0001~0005), 10 domain packs & Fab Academy 2024–2026 harvest
-├── research/             # AI + EDA/CAD landscape evidence cards (RES-0001~0021)
+├── research/             # AI + EDA/CAD landscape evidence cards (RES-0001~0022)
 ├── skills/               # Fab Academy 2026 skill tree & competency cards
 ├── context/              # Chaihuo Makerspace lab profile & manufacturing baselines
 ├── docs/                 # Quick-start guide, 15-min teacher demo script & architecture (ARCH v0.3)
