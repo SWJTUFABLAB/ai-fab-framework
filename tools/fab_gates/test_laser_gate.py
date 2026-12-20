@@ -855,6 +855,158 @@ class LaserPrimitiveTests(unittest.TestCase):
             self.assertEqual(report["metrics"]["svg"]["geometry_audit"]["open_slot_violation_count"], 0)
             self.assertEqual(report["metrics"]["svg"]["geometry_audit"]["overlap_violation_count"], 0)
 
+    def test_svg_ligament_fail_warn_pass_and_metrics(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            # FAIL case: inner cutout leaves 1.5 mm ligament < max(t=3.0, 2.0)
+            bad_svg = Path(temp_dir) / "thin-web.svg"
+            bad_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="300mm" height="200mm" viewBox="0 0 300 200">'
+                '<g id="base-top">'
+                '<rect x="10" y="10" width="80" height="50" fill="none" stroke="#0000FF" stroke-width="0.1"/>'
+                '<rect x="11.5" y="20" width="10" height="10" fill="none" stroke="#0000FF" stroke-width="0.1"/>'
+                '<rect x="10" y="10" width="80" height="50" fill="none" stroke="#FF0000" stroke-width="0.1"/>'
+                '</g></svg>',
+                encoding="utf-8",
+            )
+            # Clean SVG with single outer + single thin-web inner cutout
+            bad_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="300mm" height="200mm" viewBox="0 0 300 200">'
+                '<g id="base-top">'
+                '<rect x="11.5" y="25" width="10" height="10" fill="none" stroke="#0000FF" stroke-width="0.1"/>'
+                '<rect x="10" y="10" width="80" height="50" fill="none" stroke="#FF0000" stroke-width="0.1"/>'
+                '</g></svg>',
+                encoding="utf-8",
+            )
+            rep_fail = check_svg_only(bad_svg, bed_mm=(300.0, 200.0), thickness_mm=3.0)
+            self.assertEqual(rep_fail["status"], "FAIL")
+            self.assertIn("SVG-LIGAMENT-01", failure_rule_ids(rep_fail), rep_fail["failures"])
+            self.assertGreater(rep_fail["metrics"]["svg"]["utilization_pct"], 5.0)
+            self.assertGreater(rep_fail["metrics"]["svg"]["cut_length_mm"], 250.0)
+
+            # PASS case: inner cutout leaves 10 mm ligament >= max(1.5*3.0, 3.5)
+            ok_svg = Path(temp_dir) / "good-web.svg"
+            ok_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="300mm" height="200mm" viewBox="0 0 300 200">'
+                '<g id="base-top">'
+                '<rect x="20" y="20" width="10" height="10" fill="none" stroke="#0000FF" stroke-width="0.1"/>'
+                '<rect x="10" y="10" width="80" height="50" fill="none" stroke="#FF0000" stroke-width="0.1"/>'
+                '</g></svg>',
+                encoding="utf-8",
+            )
+            rep_ok = check_svg_only(ok_svg, bed_mm=(300.0, 200.0), margin_mm=10.0, thickness_mm=3.0)
+            self.assertEqual(rep_ok["status"], "PASS", rep_ok)
+
+    def test_laser_label_warning_on_six_unlabeled_panels(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            svg_path = Path(temp_dir) / "six-panels.svg"
+            panels = [
+                {"name": f"rib-{i}", "x_mm": 15 + i * 42, "y_mm": 15, "w_mm": 35, "h_mm": 50}
+                for i in range(6)
+            ]
+            laser_primitives.export_panels_to_svg(panels, [300, 200], svg_path)
+            rep = check_svg_only(svg_path, bed_mm=(300.0, 200.0), thickness_mm=3.0)
+            self.assertTrue(any("LASER-LABEL-01" in w for w in rep["warnings"]), rep["warnings"])
+
+    def test_2d_to_3d_ssot_extrusion_and_watertight_stl(self) -> None:
+        from tools.fab_gates.stl_gate import check_stl_watertight
+        with tempfile.TemporaryDirectory() as temp_dir:
+            layer = laser_primitives.laminated_layer_panel_spec(
+                w_mm=80.0,
+                h_mm=60.0,
+                thickness_mm=3.0,
+            )
+            stl_one = Path(temp_dir) / "layer.stl"
+            meta = laser_primitives.extrude_panel_to_stl(
+                {"name": "layer", "outline_mm": layer["outline_mm"], "holes": layer["holes"]},
+                thickness_mm=3.0,
+                out_stl_path=stl_one,
+            )
+            self.assertTrue(stl_one.exists())
+            self.assertGreater(meta["triangle_count"], 20)
+            # Verify binary STL header & triangle byte size
+            raw = stl_one.read_bytes()
+            import struct as _st
+            n_tris = _st.unpack("<I", raw[80:84])[0]
+            self.assertEqual(len(raw), 84 + n_tris * 50)
+            # Verify watertightness via stl_gate
+            stl_rep = check_stl_watertight([stl_one])
+            self.assertEqual(stl_rep["status"], "PASS", stl_rep)
+            self.assertEqual(stl_rep["open_edges"], 0, stl_rep)
+
+            # Multi-panel assembled SSOT export with 3D transform
+            stl_asm = Path(temp_dir) / "asm.stl"
+            asm_meta = laser_primitives.export_panels_to_stl_ssot(
+                [
+                    {"name": "base", "w_mm": 80.0, "h_mm": 60.0, "pos_mm": (0, 0, 0), "rot_deg": (0, 0, 0)},
+                    {"name": "rib", "w_mm": 60.0, "h_mm": 40.0, "pos_mm": (10, 30, 3), "rot_deg": (90, 0, 0)},
+                ],
+                thickness_mm=3.0,
+                out_stl_path=stl_asm,
+            )
+            self.assertEqual(asm_meta["panel_count"], 2)
+            asm_rep = check_stl_watertight([stl_asm])
+            self.assertEqual(asm_rep["status"], "PASS", asm_rep)
+            self.assertEqual(asm_rep["open_edges"], 0, asm_rep)
+
+    def test_multi_bed_nesting_plan_300x200_vs_600x400(self) -> None:
+        panels = [{"name": f"rib-{i}", "width_mm": 90.0, "height_mm": 75.0} for i in range(10)]
+        plans = laser_primitives.compute_sheet_nesting_plan(
+            panels,
+            beds=((300.0, 200.0), (600.0, 400.0)),
+            margin_mm=10.0,
+            spacing_mm=2.5,
+        )
+        self.assertEqual(len(plans), 2)
+        desktop, makerspace = plans[0], plans[1]
+        self.assertTrue(desktop["fits_all"])
+        self.assertTrue(makerspace["fits_all"])
+        self.assertGreater(desktop["sheet_count"], makerspace["sheet_count"])
+        self.assertEqual(makerspace["sheet_count"], 1)
+
+    def test_cockpit_laser_cut_process_detection_and_rendering(self) -> None:
+        from tools.fab_cockpit.build_cockpit import compile_cockpit
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            design_dir = root / "design"
+            guide_dir = root / "guide"
+            design_dir.mkdir()
+            guide_dir.mkdir()
+
+            svg_path = design_dir / "sheet-1.svg"
+            laser_primitives.export_panels_to_svg(
+                [
+                    {"name": "base", "x_mm": 12, "y_mm": 12, "w_mm": 90, "h_mm": 60},
+                    {"name": "rib-1", "x_mm": 110, "y_mm": 12, "w_mm": 70, "h_mm": 50},
+                ],
+                [300, 200],
+                svg_path,
+            )
+            stl_path = design_dir / "base.stl"
+            laser_primitives.extrude_panel_to_stl({"name": "base", "w_mm": 90, "h_mm": 60}, 3.0, stl_path)
+
+            manifest_path = guide_dir / "cockpit-manifest.json"
+            manifest_path.write_text(
+                json.dumps({
+                    "title": "激光测试灯",
+                    "version": "v1.0",
+                    "stage": 5,
+                    "parts": [{"id": "base", "name": "底板", "stl": "../design/base.stl", "category": "laser", "process": "3mm 椴木激光切割"}],
+                    "pcb": {"mode": "cots_reference", "title": "无自制 PCB"},
+                    "downloads": [{"label": "切割图 Sheet-1（1:1 分色）", "href": "../design/sheet-1.svg", "kind": "img"}],
+                }, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            out_html = compile_cockpit(manifest_path)
+            idx_txt = out_html.read_text(encoding="utf-8")
+            mfg_txt = (guide_dir / "manufacturing.html").read_text(encoding="utf-8")
+            mfg_body = mfg_txt.split("<script>", 1)[0]
+            self.assertIn("激光切割图与拼板方案", idx_txt)
+            self.assertIn("01 · 激光切割矢量图（1:1 分色 SVG）", idx_txt)
+            self.assertIn("勿 3D 打印", idx_txt)
+            self.assertIn("300×200 mm", mfg_body)
+            self.assertIn("600×400 mm", mfg_body)
+            self.assertNotIn("3D 打印工艺卡（仅含可打印件", mfg_body)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

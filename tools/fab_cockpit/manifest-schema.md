@@ -20,7 +20,11 @@
   "case_id": "fa-2025-example",
   "version": "v1.4",
   "stage": 5,
+  "process": "fdm_3d_print",
   "language": "zh-CN",
+  "laser_sheets": [
+    {"label": "切割图 Sheet-1（底板 + 侧板 · 1:1 分色）", "svg": "../design/sheet-1.svg", "material": "3mm 椴木胶合板", "thickness_mm": 3.0}
+  ],
   "badges": [
     {"label": "STL 水密 PASS", "tone": "ok"},
     {"label": "KiCad DRC/ERC PASS", "tone": "ok"}

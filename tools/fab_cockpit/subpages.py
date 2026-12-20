@@ -13,6 +13,7 @@ import html
 import json
 import os
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -254,12 +255,358 @@ def _is_pcb_reference_part(p: dict[str, Any]) -> bool:
     return False
 
 
+def _is_laser_part(p: dict[str, Any]) -> bool:
+    """Detect laser-cut sheet parts represented as 3D preview STLs."""
+    cat = str(p.get("category", "")).lower()
+    proc = str(p.get("process", "")).lower()
+    if cat == "laser":
+        return True
+    if "激光" in proc or "laser" in proc:
+        return True
+    return False
+
+
+def _is_laser_cutting_svg(href: str, label: str = "", kind: str = "") -> bool:
+    """Identify 1:1 color-coded laser cutting sheet SVGs (excluding PCB/wiring/section/concept SVGs)."""
+    h = href.lower()
+    if not h.endswith(".svg"):
+        return False
+    if any(tok in h for tok in ("schematic", "blueprint", "fcu", "bcu", "wiring", "section", "concept")):
+        return False
+    k = kind.lower()
+    if k in ("laser", "laser_svg", "cutting", "sheet"):
+        return True
+    combined = f"{h} {label.lower()}"
+    return any(tok in combined for tok in ("sheet", "laser", "cut", "切割", "排料", "拼板"))
+
+
+def _strip_svg_prolog(txt: str) -> str:
+    s = txt.strip()
+    if s.startswith("<?xml"):
+        end = s.find("?>")
+        if end != -1:
+            s = s[end + 2 :].strip()
+    if s.startswith("<!DOCTYPE"):
+        end = s.find(">")
+        if end != -1:
+            s = s[end + 1 :].strip()
+    return s
+
+
+def detect_project_process(
+    manifest: dict[str, Any],
+    parts_payload: list[dict[str, Any]],
+    laser_sheets: list[dict[str, Any]] | None = None,
+) -> str:
+    """Determine primary fabrication process: 'laser_cut' | 'hybrid' | 'fdm_3d_print'."""
+    explicit = str(manifest.get("process", "")).strip().lower()
+    if explicit in ("laser_cut", "hybrid", "fdm_3d_print"):
+        return explicit
+
+    laser_cnt = 0
+    fdm_cnt = 0
+    for p in parts_payload:
+        if _is_pcb_reference_part(p):
+            continue
+        if _is_laser_part(p):
+            laser_cnt += 1
+        else:
+            fdm_cnt += 1
+
+    if laser_cnt > 0 and fdm_cnt == 0:
+        return "laser_cut"
+    if laser_cnt > 0 and fdm_cnt > 0:
+        return "hybrid"
+    if laser_sheets:
+        msum = manifest.get("maker_summary") if isinstance(manifest.get("maker_summary"), dict) else {}
+        equip_txt = " ".join(str(x) for x in (msum.get("equipment") or [])).lower()
+        if any(tok in equip_txt for tok in ("fdm", "3d 打印", "3d打印", "3d print")):
+            return "hybrid"
+        return "laser_cut"
+    return "fdm_3d_print"
+
+
+def collect_laser_sheets(
+    manifest: dict[str, Any],
+    guide_dir: Path,
+    resolve_asset_fn: Any,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Collect & analyze 1:1 laser cutting sheet SVGs and compute multi-bed nesting plans."""
+    raw_entries: list[dict[str, Any]] = []
+    if isinstance(manifest.get("laser_sheets"), list) and manifest.get("laser_sheets"):
+        for item in manifest["laser_sheets"]:
+            if isinstance(item, dict) and (item.get("svg") or item.get("href")):
+                raw_entries.append({
+                    "href": str(item.get("svg") or item.get("href")),
+                    "label": str(item.get("label") or item.get("title") or ""),
+                    "material": str(item.get("material") or ""),
+                    "thickness_mm": item.get("thickness_mm"),
+                    "note": str(item.get("note") or ""),
+                })
+    else:
+        for d in list(manifest.get("downloads", [])):
+            if not isinstance(d, dict):
+                continue
+            href = str(d.get("href") or d.get("path") or "").strip()
+            lbl = str(d.get("label") or d.get("title") or "")
+            kind = str(d.get("kind") or "")
+            if _is_laser_cutting_svg(href, lbl, kind):
+                raw_entries.append({"href": href, "label": lbl, "material": "", "thickness_mm": None, "note": ""})
+
+    if not raw_entries:
+        return [], []
+
+    repo_root = Path(__file__).resolve().parents[2]
+    tools_dir = str(repo_root / "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    analyze_nesting_svg = None
+    compute_sheet_nesting_plan = None
+    try:
+        from fab_gates.laser_gate import analyze_nesting_svg as _ans
+        analyze_nesting_svg = _ans
+    except Exception:
+        pass
+    try:
+        from fab_cad.laser_primitives import compute_sheet_nesting_plan as _csnp
+        compute_sheet_nesting_plan = _csnp
+    except Exception:
+        pass
+
+    sheets: list[dict[str, Any]] = []
+    seen: set[Path] = set()
+    all_panels: list[dict[str, Any]] = []
+    for idx, entry in enumerate(raw_entries):
+        tgt, safe_href = resolve_asset_fn(guide_dir, entry["href"])
+        if not tgt.exists():
+            continue
+        rp = tgt.resolve()
+        if rp in seen:
+            continue
+        seen.add(rp)
+        svg_raw = _strip_svg_prolog(tgt.read_text(encoding="utf-8", errors="ignore"))
+        if not svg_raw:
+            continue
+
+        t_mm = entry.get("thickness_mm")
+        try:
+            t_val = float(t_mm) if t_mm is not None else None
+        except Exception:
+            t_val = None
+
+        analysis: dict[str, Any] = {}
+        if analyze_nesting_svg is not None:
+            try:
+                analysis = analyze_nesting_svg(tgt, thickness_mm=t_val)
+            except Exception:
+                analysis = {}
+
+        bed_mm = analysis.get("svg_bed_mm") or [300.0, 200.0]
+        panel_names = list(analysis.get("panel_names") or [])
+        panel_boxes = analysis.get("panel_boxes") if isinstance(analysis.get("panel_boxes"), dict) else {}
+        for pname, box in panel_boxes.items():
+            if isinstance(box, (list, tuple)) and len(box) == 4:
+                w = max(1.0, float(box[2]) - float(box[0]))
+                h = max(1.0, float(box[3]) - float(box[1]))
+                all_panels.append({"name": str(pname), "width_mm": round(w, 2), "height_mm": round(h, 2)})
+
+        sheets.append({
+            "index": idx + 1,
+            "label": entry["label"] or f"切割图 Sheet-{idx + 1} ({tgt.name})",
+            "filename": tgt.name,
+            "href": safe_href,
+            "material": entry["material"],
+            "thickness_mm": t_val,
+            "note": entry["note"],
+            "svg": svg_raw,
+            "bed_mm": bed_mm,
+            "panel_count": int(analysis.get("panel_count") or len(panel_names)),
+            "panel_names": panel_names,
+            "parts_area_mm2": float(analysis.get("parts_area_mm2") or 0.0),
+            "sheet_area_mm2": float(analysis.get("sheet_area_mm2") or 0.0),
+            "utilization_pct": float(analysis.get("utilization_pct") or 0.0),
+            "cut_length_mm": float(analysis.get("cut_length_mm") or 0.0),
+            "counts": dict(analysis.get("counts") or {}),
+        })
+
+    nesting_plans: list[dict[str, Any]] = []
+    if all_panels and compute_sheet_nesting_plan is not None:
+        try:
+            nesting_plans = compute_sheet_nesting_plan(
+                all_panels,
+                beds=((300.0, 200.0), (600.0, 400.0)),
+                margin_mm=10.0,
+                spacing_mm=2.5,
+                allow_rotate=True,
+            )
+        except Exception:
+            nesting_plans = []
+
+    return sheets, nesting_plans
+
+
+def render_laser_cutting_section_html(
+    laser_sheets: list[dict[str, Any]],
+    nesting_plans: list[dict[str, Any]],
+    manifest: dict[str, Any],
+    *,
+    sec_num: str = "02B",
+    include_job_card: bool = False,
+) -> str:
+    """Render the offline 1:1 Laser Cutting Sheets & Multi-Bed Nesting Plan section."""
+    if not laser_sheets:
+        return ""
+
+    total_sheets = len(laser_sheets)
+    total_panels = sum(int(s.get("panel_count", 0)) for s in laser_sheets)
+    total_cut_mm = sum(float(s.get("cut_length_mm", 0.0)) for s in laser_sheets)
+    total_parts_area = sum(float(s.get("parts_area_mm2", 0.0)) for s in laser_sheets)
+    total_sheet_area = sum(float(s.get("sheet_area_mm2", 0.0)) for s in laser_sheets)
+    avg_util = (total_parts_area / total_sheet_area * 100.0) if total_sheet_area > 0 else (
+        sum(float(s.get("utilization_pct", 0.0)) for s in laser_sheets) / max(1, total_sheets)
+    )
+    bed0 = laser_sheets[0].get("bed_mm") or [300.0, 200.0]
+    bed_lbl = f"{bed0[0]:.0f}×{bed0[1]:.0f} mm"
+
+    kpi_html = f"""
+    <div class="laser-kpi-grid">
+      <div class="laser-kpi"><div class="laser-kpi-k">当前排料整板数</div><div class="laser-kpi-v">{total_sheets} 张（{html.escape(bed_lbl)}）</div></div>
+      <div class="laser-kpi"><div class="laser-kpi-k">板件轮廓总数</div><div class="laser-kpi-v">{total_panels} 件</div></div>
+      <div class="laser-kpi"><div class="laser-kpi-k">平均板材利用率</div><div class="laser-kpi-v">{avg_util:.1f}%</div></div>
+      <div class="laser-kpi"><div class="laser-kpi-k">总切割路径长度</div><div class="laser-kpi-v">{total_cut_mm:.1f} mm（{total_cut_mm / 1000.0:.2f} m）</div></div>
+    </div>
+    <div class="laser-legend">
+      <span class="laser-legend-lbl">加工顺序与分色图例：</span>
+      <span><i class="laser-dot" style="background:#00AA00;"></i> 1. 绿 <code>#00FF00</code> 表面雕刻 / 编号（最先）</span>
+      <span><i class="laser-dot" style="background:#0000FF;"></i> 2. 蓝 <code>#0000FF</code> 内孔 / 榫槽 / 透光缝（先切）</span>
+      <span><i class="laser-dot" style="background:#FF0000;"></i> 3. 红 <code>#FF0000</code> 外轮廓全切（最后落料）</span>
+    </div>
+    """
+
+    nesting_html = ""
+    if nesting_plans:
+        bed_names = {
+            (300, 200): "桌面级机台（300×200 mm）",
+            (600, 400): "创客空间标准机（600×400 mm）",
+        }
+        plan_rows = []
+        for pl in nesting_plans:
+            bw, bh = pl.get("bed_mm", [0, 0])
+            bname = bed_names.get((int(round(bw)), int(round(bh))), f"{bw:.0f}×{bh:.0f} mm 机台")
+            scnt = int(pl.get("sheet_count", 0))
+            util = float(pl.get("utilization_pct", 0.0))
+            fits = bool(pl.get("fits_all", True))
+            oversized = pl.get("oversized_panels") or []
+            per_sheet_desc = " · ".join(
+                f"第 {sh['sheet_index']} 张 {sh['panel_count']} 件 ({sh['utilization_pct']:.1f}%)"
+                for sh in (pl.get("sheets") or [])
+            )
+            fit_str = "✅ 全部板件可排下" if fits else f"⚠️ {len(oversized)} 件超幅面：{', '.join(str(x) for x in oversized)}"
+            plan_rows.append(
+                "<tr>"
+                f"<td><strong>{html.escape(bname)}</strong></td>"
+                f"<td><strong>{scnt} 张整板</strong></td>"
+                f"<td>{util:.1f}%</td>"
+                f"<td>{html.escape(per_sheet_desc or '—')}</td>"
+                f"<td>{html.escape(fit_str)}</td>"
+                "</tr>"
+            )
+        nesting_html = f"""
+        <div style="margin:14px 0 16px;">
+          <h4 style="margin:0 0 8px;font-size:13.5px;color:var(--muted);">多幅面自动拼板方案对比（10 mm 边距 · 2.5 mm 间距 · 允许 90° 旋转）</h4>
+          <div class="table-wrap"><table>
+            <thead><tr><th>目标激光机幅面</th><th>所需整板数</th><th>整体板材利用率</th><th>分板排布建议</th><th>幅面适配</th></tr></thead>
+            <tbody>{"".join(plan_rows)}</tbody>
+          </table></div>
+        </div>
+        """
+
+    sheet_cards = []
+    for sh in laser_sheets:
+        bw, bh = sh.get("bed_mm") or [300.0, 200.0]
+        cnts = sh.get("counts") or {}
+        meta_bits = [
+            f"幅面 {bw:.0f}×{bh:.0f} mm",
+            f"{sh['panel_count']} 件",
+            f"利用率 {sh['utilization_pct']:.2f}%",
+            f"路径 {sh['cut_length_mm']:.1f} mm",
+            f"外切 {cnts.get('outer_cut', 0)} / 内切 {cnts.get('inner_cut', 0)} / 雕刻 {cnts.get('engrave', 0)}",
+        ]
+        if sh.get("material"):
+            meta_bits.insert(0, str(sh["material"]))
+        chips = "".join(f'<span class="laser-chip">{html.escape(str(n))}</span>' for n in (sh.get("panel_names") or []))
+        chips_html = f'<div class="laser-part-chips"><span style="font-size:11.5px;color:var(--muted);">本板含件：</span>{chips}</div>' if chips else ""
+        sheet_cards.append(
+            '<div class="laser-sheet-card">'
+            '<div class="laser-sheet-head">'
+            f'<div><strong>Sheet {sh["index"]}｜{html.escape(str(sh["label"]))}</strong>'
+            f'<div class="laser-sheet-meta">{html.escape(" · ".join(meta_bits))}</div></div>'
+            f'<a class="dl-btn" href="{html.escape(str(sh["href"]))}" download>下载 1:1 SVG</a>'
+            '</div>'
+            f'<div class="laser-svg-stage">{sh["svg"]}</div>'
+            f'{chips_html}'
+            '</div>'
+        )
+
+    job_card_html = ""
+    if include_job_card:
+        mplan = manifest.get("manufacturing_plan") if isinstance(manifest.get("manufacturing_plan"), dict) else {}
+        laser_jobs = mplan.get("laser_jobs") if isinstance(mplan.get("laser_jobs"), list) else []
+        if laser_jobs:
+            j_rows = "".join(
+                "<tr>"
+                f"<td><strong>{html.escape(str(j.get('sheet', '')))}</strong></td>"
+                f"<td>{html.escape(str(j.get('material', '3mm 椴木层板')))}</td>"
+                f"<td>{html.escape(str(j.get('power_speed', '先切试片标定')))}</td>"
+                f"<td>{html.escape(str(j.get('kerf_mm', '0.15 mm')))}</td>"
+                f"<td>{html.escape(str(j.get('note', '绿刻 → 蓝内切 → 红全切')))}</td>"
+                "</tr>"
+                for j in laser_jobs
+            )
+        else:
+            j_rows = "".join(
+                "<tr>"
+                f"<td><strong>{html.escape(str(sh['filename']))}</strong>（{sh['panel_count']} 件）</td>"
+                f"<td>{html.escape(str(sh.get('material') or '3mm 椴木 / 桦木胶合板（实测厚度后微调）'))}</td>"
+                "<td>CO₂ 60W 参考：全切 22–28 mm/s @ 65–75%，雕刻 250 mm/s @ 18%（务必先切试片）</td>"
+                "<td>0.12–0.18 mm（用试片梳实测确认）</td>"
+                "<td>开吹气与排风 · 严格按 绿刻 → 蓝内切 → 红全切 顺序加工</td>"
+                "</tr>"
+                for sh in laser_sheets
+            )
+        job_card_html = f"""
+        <div style="margin-top:16px;">
+          <h4 style="margin:0 0 8px;font-size:13.5px;color:var(--muted);">激光切割工艺卡与试片校准参考（上机前务必先切试片梳验证卡槽松紧）</h4>
+          <div class="table-wrap"><table>
+            <thead><tr><th>切割文件</th><th>板材与厚度</th><th>参考功率/速度</th><th>Kerf 切缝补偿</th><th>上机要点</th></tr></thead>
+            <tbody>{j_rows}</tbody>
+          </table></div>
+        </div>
+        """
+
+    return f"""
+    <section class="sec">
+      <div class="sec-h">
+        <h2 class="sec-title"><span class="sec-num">{html.escape(sec_num)}</span> 激光切割图与拼板方案（1:1 分色矢量 SVG）</h2>
+        <span style="font-size:12px;color:var(--muted);">共 {total_sheets} 张切割整板 · {total_panels} 个板件 · 平均利用率 {avg_util:.1f}%</span>
+      </div>
+      {kpi_html}
+      {nesting_html}
+      <div class="laser-sheets-wrap">{"".join(sheet_cards)}</div>
+      {job_card_html}
+    </section>
+    """
+
+
 def compute_manufacturing_readiness(
     cur_stage: int,
     norm_actions: list[dict[str, Any]],
     parts_payload: list[dict[str, Any]],
     pcb_boards: list[dict[str, Any]],
     manifest: dict[str, Any],
+    *,
+    project_process: str = "fdm_3d_print",
+    laser_sheets: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Derive authoritative Go / Conditional / No-Go manufacturing readiness state."""
     blockers = [a for a in norm_actions if str(a.get("kind", "")).lower() == "blocker"]
@@ -267,6 +614,8 @@ def compute_manufacturing_readiness(
     procures = [a for a in norm_actions if str(a.get("kind", "")).lower() == "procurement"]
     decisions = [a for a in norm_actions if str(a.get("kind", "")).lower() == "decision"]
     caveats = verifies + procures + decisions
+    is_laser = project_process == "laser_cut"
+    is_hybrid = project_process == "hybrid"
 
     if cur_stage < 5 or blockers:
         status = "blocked"
@@ -281,7 +630,12 @@ def compute_manufacturing_readiness(
     elif caveats:
         status = "conditional"
         badge = "🟡 可分批启动制造 · CONDITIONAL GO"
-        headline = "设计硬门禁已通过，可先打板/打印非阻塞件；部分件需等实物核验后定稿"
+        if is_laser:
+            headline = "设计硬门禁已通过，可先切试片区校准切缝并分批激光切割；部分项需等实物核验后定稿"
+        elif is_hybrid:
+            headline = "设计硬门禁已通过，可先启动非阻塞激光切割与 3D 打印件；部分件需等实物核验后定稿"
+        else:
+            headline = "设计硬门禁已通过，可先打板/打印非阻塞件；部分件需等实物核验后定稿"
         bits = []
         if procures:
             bits.append(f"{len(procures)} 项待采购/试片")
@@ -293,8 +647,15 @@ def compute_manufacturing_readiness(
     else:
         status = "ready"
         badge = "🟢 可全面进入制造 · READY TO MANUFACTURE"
-        headline = "Stage 5 全部门禁与前置核验已闭环，可直接下单制板与 3D 打印"
-        summary = "0 阻塞、0 待实测、0 未采购项，请直接按《制造计划与工艺卡》执行下单、切片与总装。"
+        if is_laser:
+            headline = "Stage 5 全部门禁与前置核验已闭环，可直接试片校准并上机激光切割"
+            summary = "0 阻塞、0 待实测、0 未采购项，请直接按《制造计划与工艺卡》执行激光试片校准、分色切割与总装。"
+        elif is_hybrid:
+            headline = "Stage 5 全部门禁与前置核验已闭环，可直接启动激光切割、3D 打印与制板"
+            summary = "0 阻塞、0 待实测、0 未采购项，请直接按《制造计划与工艺卡》执行激光切割、切片打印与总装。"
+        else:
+            headline = "Stage 5 全部门禁与前置核验已闭环，可直接下单制板与 3D 打印"
+            summary = "0 阻塞、0 待实测、0 未采购项，请直接按《制造计划与工艺卡》执行下单、切片与总装。"
 
     # Determine Batch A (can start now) vs Batch B (gated)
     mplan = manifest.get("manufacturing_plan") if isinstance(manifest.get("manufacturing_plan"), dict) else {}
@@ -312,28 +673,34 @@ def compute_manufacturing_readiness(
             f"{a.get('title', '')} {a.get('blocks', '')} {a.get('detail', '')}"
             for a in (blockers + verifies + procures)
         ).lower()
-        if pcb_boards:
+        is_cots_pcb = str((manifest.get("pcb") or {}).get("mode", "")).strip().lower() in ("cots_reference", "cots", "reference")
+        if pcb_boards and not is_cots_pcb:
             b_names = " / ".join(b["name"] for b in pcb_boards if b.get("name")) or f"{len(pcb_boards)} 块 PCB"
             can_start_now.append(f"PCB 制板打样：{b_names}（Gerber 已通过 DRC 0 错误）")
-        printable = [p for p in parts_payload if not _is_pcb_reference_part(p)]
-        unblocked_parts = []
-        for p in printable:
-            pname = str(p.get("name", ""))
-            pid = str(p.get("id", "")).lower()
-            # Simple heuristic: if part name or id is explicitly mentioned as blocked, hold it for Batch B
-            is_gated = False
-            for token in (pid, pname.split("（")[0].split("(")[0].strip().lower()):
-                if token and len(token) >= 2 and token in blocked_text:
-                    is_gated = True
-                    break
-            if not is_gated:
-                unblocked_parts.append(pname)
-        if unblocked_parts:
-            can_start_now.append(f"3D 打印非阻塞结构件：{'、'.join(unblocked_parts)}")
-        elif printable and status == "ready":
-            can_start_now.append(f"3D 打印全部 {len(printable)} 件结构 STL")
+        if laser_sheets:
+            s_names = " / ".join(str(s.get("filename", "")) for s in laser_sheets if s.get("filename"))
+            can_start_now.append(
+                f"激光切割 1:1 分色矢量图：共 {len(laser_sheets)} 张整板（{s_names}），先切试片区校核切缝 kerf 后按 绿刻→蓝内切→红全切 加工"
+            )
+        if not is_laser:
+            printable = [p for p in parts_payload if not _is_pcb_reference_part(p) and not _is_laser_part(p)]
+            unblocked_parts = []
+            for p in printable:
+                pname = str(p.get("name", ""))
+                pid = str(p.get("id", "")).lower()
+                is_gated = False
+                for token in (pid, pname.split("（")[0].split("(")[0].strip().lower()):
+                    if token and len(token) >= 2 and token in blocked_text:
+                        is_gated = True
+                        break
+                if not is_gated:
+                    unblocked_parts.append(pname)
+            if unblocked_parts:
+                can_start_now.append(f"3D 打印非阻塞结构件：{'、'.join(unblocked_parts)}")
+            elif printable and status == "ready":
+                can_start_now.append(f"3D 打印全部 {len(printable)} 件结构 STL")
         if manifest.get("bom_csv"):
-            can_start_now.append("按 BOM 采购全部标准电子件、五金紧固件与耗材")
+            can_start_now.append("按 BOM 采购全部标准电子件、五金紧固件与板材耗材" if (is_laser or is_hybrid) else "按 BOM 采购全部标准电子件、五金紧固件与耗材")
 
     return {
         "status": status,
@@ -348,11 +715,12 @@ def compute_manufacturing_readiness(
 
 
 DELIVERY_GROUPS: list[tuple[str, str, str]] = [
+    ("laser_svg", "01 · 激光切割矢量图（1:1 分色 SVG）", "直接导入 LightBurn / LaserBox / RDWorks 按红蓝绿分色切割"),
     ("print_stl", "01 · 3D 打印件 STL", "直接导入 Bambu Studio / 切片软件打印"),
     ("pcb_fab", "02 · PCB 制板包（Gerber）", "直接上传嘉立创 / PCB 板厂下单"),
     ("pcb_src", "03 · 电子工程源文件与蓝图", "KiCad 原理图 / PCB / 规则与矢量蓝图"),
     ("firmware", "04 · 固件源码与烧录指引", "PlatformIO 编译、烧录与串口自检"),
-    ("ref_bom", "05 · BOM 与 3D 装配参考模型（⚠️ 勿直接打印）", "采购清单及板卡参考模型，请勿拖入切片打印"),
+    ("ref_bom", "05 · BOM 与 3D 装配参考模型（⚠️ 勿直接打印）", "采购清单及装配预览参考模型，请勿拖入切片打印"),
     ("docs", "06 · 工程文档、制造计划与避坑账本", "独立阅读子页、设计约束、剖面图与复盘账本"),
 ]
 
@@ -363,6 +731,7 @@ def _classify_download(
     kind: str,
     explicit_group: str = "",
     explicit_role: str = "",
+    project_process: str = "fdm_3d_print",
 ) -> tuple[str, str]:
     """Assign canonical delivery group + clear action/purpose hint."""
     if explicit_group in {g[0] for g in DELIVERY_GROUPS}:
@@ -384,6 +753,8 @@ def _classify_download(
         return "firmware", explicit_role or "解压后用 PlatformIO 编译并烧录至主控"
 
     if h.endswith(".stl"):
+        if k == "laser_ref" or project_process == "laser_cut":
+            return "ref_bom", explicit_role or "⚠️ 仅 3D 装配预览参考模型（实际零件由激光切割 SVG 产出，勿 3D 打印）"
         if "/boards/" in h or "reference-models/" in h or Path(h).name.startswith("pcb-") or "参考" in label or k == "pcb_ref":
             return "ref_bom", explicit_role or "⚠️ 仅 3D 装配参考模型，勿直接 3D 打印"
         return "print_stl", explicit_role or "导入切片软件进行 FDM 3D 打印"
@@ -401,6 +772,8 @@ def _classify_download(
     if h.endswith(".svg"):
         if any(tok in h for tok in ("schematic", "blueprint", "fcu", "bcu", "wiring")) or k == "pcb":
             return "pcb_src", explicit_role or "矢量电路 / PCB 覆铜蓝图（可无损缩放核查）"
+        if _is_laser_cutting_svg(href, label, kind):
+            return "laser_svg", explicit_role or "1:1 分色激光切割矢量图（绿刻 → 蓝内切 → 红全切）"
         return "docs", explicit_role or "1:1 工程剖面 / 概念矢量图"
 
     if h.endswith((".yaml", ".yml", ".json")):
@@ -416,7 +789,11 @@ def _classify_download(
     return "docs", explicit_role or "工程参考文件"
 
 
-def render_delivery_matrix_html(entries: list[dict[str, Any]]) -> str:
+def render_delivery_matrix_html(
+    entries: list[dict[str, Any]],
+    *,
+    project_process: str = "fdm_3d_print",
+) -> str:
     """Render grouped, role-indexed file delivery matrix replacing flat .dl-chip soup."""
     buckets: dict[str, list[dict[str, Any]]] = {g[0]: [] for g in DELIVERY_GROUPS}
     for e in entries:
@@ -430,6 +807,13 @@ def render_delivery_matrix_html(entries: list[dict[str, Any]]) -> str:
         rows = buckets[g_key]
         if not rows:
             continue
+        if project_process == "hybrid":
+            if g_key == "laser_svg":
+                g_title = "01A · 激光切割矢量图（1:1 分色 SVG）"
+            elif g_key == "print_stl":
+                g_title = "01B · 3D 打印件 STL"
+        elif project_process == "laser_cut" and g_key == "ref_bom":
+            g_title = "05 · BOM 与 3D 装配预览参考模型（⚠️ 勿 3D 打印）"
         tr_list: list[str] = []
         for r in rows:
             is_page = bool(r.get("is_page"))
@@ -582,9 +966,25 @@ html[data-theme="dark"] .nav-back { border-color: var(--accent); color: var(--ac
 html[data-theme="dark"] .nav-back:hover { background: var(--accent); color: #111827; }
 html[data-theme="dark"] .nav-pill.active { background: var(--teal); color: #0B1117; }
 html[data-theme="dark"] .sec-num { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.laser-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.laser-kpi { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.laser-kpi-k { font-size: 11px; color: var(--muted); font-weight: 700; }
+.laser-kpi-v { font-size: 14.5px; font-weight: 800; margin-top: 2px; color: var(--ink); }
+.laser-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 12px; margin-bottom: 14px; }
+.laser-legend-lbl { font-weight: 800; color: var(--ink); }
+.laser-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; }
+.laser-sheets-wrap { display: flex; flex-direction: column; gap: 14px; }
+.laser-sheet-card { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
+.laser-sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: var(--surface-soft); border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.laser-sheet-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.laser-svg-stage { background: #FFFFFF; padding: 12px; text-align: center; overflow: auto; }
+.laser-svg-stage svg { max-width: 100%; height: auto; display: inline-block; }
+.laser-part-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 14px; border-top: 1px dashed var(--line); background: var(--surface-soft); }
+.laser-chip { font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; color: var(--ink); }
 html[data-theme="dark"] .chk-gate { background: var(--accent); color: #111827; }
 html[data-theme="dark"] .dl-btn { border-color: var(--line); }
 html[data-theme="dark"] code { color: #FDE68A; }
+html[data-theme="dark"] .laser-svg-stage { background: #FFFFFF; }
 @media print { #fabThemeBtn, #fabLangBar, .topbar { display: none !important; } .wrap { max-width: 100%; padding: 0; } }
 """
 
@@ -706,11 +1106,21 @@ def build_manufacturing_plan_html(
     index_href: str,
     nav_items: list[tuple[str, str, bool]],
     firmware_doc_href: str = "",
+    project_process: str = "fdm_3d_print",
+    laser_sheets: list[dict[str, Any]] | None = None,
+    nesting_plans: list[dict[str, Any]] | None = None,
     lang: str = "zh-CN",
 ) -> str:
     """Compile the standalone Manufacturing Plan & Fabrication Playbook (`manufacturing.html`)."""
     mplan = manifest.get("manufacturing_plan") if isinstance(manifest.get("manufacturing_plan"), dict) else {}
     msum = manifest.get("maker_summary") if isinstance(manifest.get("maker_summary"), dict) else {}
+    is_laser = project_process == "laser_cut"
+    is_hybrid = project_process == "hybrid"
+    equip_default = (
+        "激光切割机（300×200mm / 600×400mm）"
+        if is_laser
+        else ("激光切割机 / FDM 3D 打印" if is_hybrid else "FDM 3D 打印 / 2 层 PCB 打样")
+    )
 
     # 1. Verdict & Batch Roadmap
     v_cls = f"verdict-{readiness['status']}"
@@ -725,7 +1135,7 @@ def build_manufacturing_plan_html(
     <section class="sec">
       <div class="sec-h">
         <h2 class="sec-title"><span class="sec-num">01</span> 分批启动路线图</h2>
-        <span style="font-size:12px;color:var(--muted);">设备需求：{html.escape(' · '.join(str(x) for x in msum.get('equipment', [])) or 'FDM 3D 打印 / 2 层 PCB 打样')}</span>
+        <span style="font-size:12px;color:var(--muted);">设备需求：{html.escape(' · '.join(str(x) for x in msum.get('equipment', [])) or equip_default)}</span>
       </div>
       <div class="batch-grid">
         <div class="batch-card batch-go">
@@ -740,49 +1150,68 @@ def build_manufacturing_plan_html(
     </section>
     """
 
-    # 2. 3D Printing Fabrication Table (strictly printable STLs only)
-    printable_parts = [p for p in parts_payload if not _is_pcb_reference_part(p)]
-    custom_print_jobs = mplan.get("print_jobs") if isinstance(mplan.get("print_jobs"), list) else []
-    print_rows_html = []
-    if custom_print_jobs:
-        for j in custom_print_jobs:
-            print_rows_html.append(
-                "<tr>"
-                f"<td><strong>{html.escape(str(j.get('name', '')))}</strong></td>"
-                f"<td><code>{html.escape(str(j.get('stl', '')))}</code></td>"
-                f"<td>{html.escape(str(j.get('material', 'PLA / PETG')))}</td>"
-                f"<td>{html.escape(str(j.get('orientation', '底面平放')))}</td>"
-                f"<td>{html.escape(str(j.get('settings', '0.2mm 层高 · 3 墙 · 15–20% 填充')))}</td>"
-                f"<td>{html.escape(str(j.get('qty', 1)))}</td>"
-                "</tr>"
-            )
+    # 2. Primary Fabrication Section: Laser Cutting / Hybrid / 3D Printing
+    laser_sec_html = ""
+    if laser_sheets:
+        laser_sec_html = render_laser_cutting_section_html(
+            laser_sheets,
+            nesting_plans or [],
+            manifest,
+            sec_num="02" if is_laser else "02A",
+            include_job_card=True,
+        )
+
+    if is_laser:
+        sec2_html = laser_sec_html or (
+            '<section class="sec"><div class="sec-h">'
+            '<h2 class="sec-title"><span class="sec-num">02</span> 激光切割工艺卡与拼板方案</h2></div>'
+            '<p style="color:var(--muted);font-size:13px;">当前阶段尚未生成 1:1 分色激光切割 SVG。</p></section>'
+        )
     else:
-        for p in printable_parts:
-            b = p["bbox"]
-            dims = f"{b[1]-b[0]:.1f}×{b[3]-b[2]:.1f}×{b[5]-b[4]:.1f} mm"
-            print_rows_html.append(
-                "<tr>"
-                f"<td><strong>{html.escape(str(p['name']))}</strong><div style='font-size:11.5px;color:var(--muted);'>{dims}</div></td>"
-                f"<td><code>{html.escape(str(p['href']))}</code></td>"
-                f"<td>{html.escape(str(p.get('process', 'FDM PLA')))}</td>"
-                f"<td>{html.escape(str(p.get('note') or '默认平放，按 DFM 无悬空打印'))}</td>"
-                f"<td>×{html.escape(str(p.get('qty', 1)))}</td>"
-                f'<td><a class="dl-btn" href="{html.escape(str(p["href"]))}" download>下载 STL</a></td>'
-                "</tr>"
-            )
-    if custom_print_jobs:
-        print_thead = "<tr><th>零件</th><th>STL 路径</th><th>材料/颜色</th><th>摆放朝向</th><th>切片参数</th><th>数量</th></tr>"
-    else:
-        print_thead = "<tr><th>零件与尺寸</th><th>STL 相对路径</th><th>材料/工艺</th><th>打印说明</th><th>数量</th><th>文件</th></tr>"
-    sec2_html = f"""
-    <section class="sec">
-      <div class="sec-h">
-        <h2 class="sec-title"><span class="sec-num">02</span> 3D 打印工艺卡（仅含可打印件 · 已隔离 PCB 参考模型）</h2>
-        <span style="font-size:12px;color:var(--muted);">共 {len(custom_print_jobs) or len(printable_parts)} 件可打印 STL</span>
-      </div>
-      {f'<div class="table-wrap"><table><thead>{print_thead}</thead><tbody>{"".join(print_rows_html)}</tbody></table></div>' if print_rows_html else '<p style="color:var(--muted);font-size:13px;">当前阶段尚未生成可打印 STL。</p>'}
-    </section>
-    """
+        printable_parts = [p for p in parts_payload if not _is_pcb_reference_part(p) and not _is_laser_part(p)]
+        custom_print_jobs = mplan.get("print_jobs") if isinstance(mplan.get("print_jobs"), list) else []
+        print_rows_html = []
+        if custom_print_jobs:
+            for j in custom_print_jobs:
+                print_rows_html.append(
+                    "<tr>"
+                    f"<td><strong>{html.escape(str(j.get('name', '')))}</strong></td>"
+                    f"<td><code>{html.escape(str(j.get('stl', '')))}</code></td>"
+                    f"<td>{html.escape(str(j.get('material', 'PLA / PETG')))}</td>"
+                    f"<td>{html.escape(str(j.get('orientation', '底面平放')))}</td>"
+                    f"<td>{html.escape(str(j.get('settings', '0.2mm 层高 · 3 墙 · 15–20% 填充')))}</td>"
+                    f"<td>{html.escape(str(j.get('qty', 1)))}</td>"
+                    "</tr>"
+                )
+        else:
+            for p in printable_parts:
+                b = p["bbox"]
+                dims = f"{b[1]-b[0]:.1f}×{b[3]-b[2]:.1f}×{b[5]-b[4]:.1f} mm"
+                print_rows_html.append(
+                    "<tr>"
+                    f"<td><strong>{html.escape(str(p['name']))}</strong><div style='font-size:11.5px;color:var(--muted);'>{dims}</div></td>"
+                    f"<td><code>{html.escape(str(p['href']))}</code></td>"
+                    f"<td>{html.escape(str(p.get('process', 'FDM PLA')))}</td>"
+                    f"<td>{html.escape(str(p.get('note') or '默认平放，按 DFM 无悬空打印'))}</td>"
+                    f"<td>×{html.escape(str(p.get('qty', 1)))}</td>"
+                    f'<td><a class="dl-btn" href="{html.escape(str(p["href"]))}" download>下载 STL</a></td>'
+                    "</tr>"
+                )
+        if custom_print_jobs:
+            print_thead = "<tr><th>零件</th><th>STL 路径</th><th>材料/颜色</th><th>摆放朝向</th><th>切片参数</th><th>数量</th></tr>"
+        else:
+            print_thead = "<tr><th>零件与尺寸</th><th>STL 相对路径</th><th>材料/工艺</th><th>打印说明</th><th>数量</th><th>文件</th></tr>"
+        sec2_num = "02B" if laser_sec_html else "02"
+        fdm_sec_html = f"""
+        <section class="sec">
+          <div class="sec-h">
+            <h2 class="sec-title"><span class="sec-num">{sec2_num}</span> 3D 打印工艺卡（仅含可打印件 · 已隔离参考模型）</h2>
+            <span style="font-size:12px;color:var(--muted);">共 {len(custom_print_jobs) or len(printable_parts)} 件可打印 STL</span>
+          </div>
+          {f'<div class="table-wrap"><table><thead>{print_thead}</thead><tbody>{"".join(print_rows_html)}</tbody></table></div>' if print_rows_html else '<p style="color:var(--muted);font-size:13px;">当前阶段尚未生成可打印 STL。</p>'}
+        </section>
+        """
+        sec2_html = laser_sec_html + fdm_sec_html
 
     # 3. PCB Ordering Spec Cards
     custom_pcb_orders = mplan.get("pcb_orders") if isinstance(mplan.get("pcb_orders"), list) else []
@@ -916,11 +1345,20 @@ def build_manufacturing_plan_html(
 </script>
 """
 
+    mfg_subtitle = (
+        "分批启动建议 · 激光切割工艺卡与拼板方案 · 采购备料 · 限流通电与 G1–G5 验收"
+        if is_laser
+        else (
+            "分批启动建议 · 激光切割与 3D 打印工艺卡 · PCB 下单参数 · 采购备料与 G1–G5 验收"
+            if is_hybrid
+            else "分批启动建议 · 3D 打印工艺表 · PCB 下单参数 · 采购备料 · 限流通电与 G1–G5 验收"
+        )
+    )
     return render_subpage_shell(
         page_title="制造计划与工艺卡（Manufacturing Plan）",
         project_title=project_title,
         version=version,
-        subtitle="分批启动建议 · 3D 打印工艺表 · PCB 下单参数 · 采购备料 · 限流通电与 G1–G5 验收",
+        subtitle=mfg_subtitle,
         index_href=index_href,
         nav_items=nav_items,
         body_html=sec1_html + sec2_html + sec3_html + sec4_html + sec5_html + sec6_html,

@@ -50,9 +50,13 @@ SVG_GEOMETRY_RULE_IDS: tuple[str, ...] = (
     "SVG-CONTAIN-01",
     "SVG-OPEN-SLOT-01",
     "SVG-OVERLAP-01",
+    "SVG-LIGAMENT-01",
 )
 SVG_BOUNDARY_TOL_MM = 0.15
 SVG_OVERLAP_TOL_MM = 0.05
+SVG_LIGAMENT_FAIL_DEFAULT_MM = 2.0
+SVG_LIGAMENT_WARN_DEFAULT_MM = 3.5
+LASER_LABEL_MIN_PANELS = 6
 
 MIN_KERF_MM = 0.05
 MAX_KERF_MM = 0.40
@@ -1255,14 +1259,113 @@ def _polyline_overlaps_polygon(
     return False
 
 
-def _evaluate_svg_geometry_rules(elements: list[dict[str, Any]]) -> dict[str, Any]:
-    """Run true 2D geometric checks: SVG-CONTAIN-01, SVG-OPEN-SLOT-01, SVG-OVERLAP-01."""
+def _polygon_area_mm2(poly: list[tuple[float, float]]) -> float:
+    """Shoelace area of a 2D closed polygon in mm^2."""
+    n = len(poly)
+    if n < 3:
+        return 0.0
+    acc = 0.0
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        acc += x1 * y2 - x2 * y1
+    return abs(acc) * 0.5
+
+
+def _path_length_mm(poly: list[tuple[float, float]], closed: bool) -> float:
+    """Total polyline/polygon perimeter length in mm."""
+    n = len(poly)
+    if n < 2:
+        return 0.0
+    total = 0.0
+    edge_count = n if closed else n - 1
+    for i in range(edge_count):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        total += math.hypot(x2 - x1, y2 - y1)
+    return total
+
+
+def _parse_svg_length_mm(raw: str | None) -> float | None:
+    if not raw:
+        return None
+    text = raw.strip().lower()
+    if text.endswith("mm"):
+        return _as_float(text[:-2].strip())
+    if text.endswith("cm"):
+        val = _as_float(text[:-2].strip())
+        return val * 10.0 if val is not None else None
+    if text.endswith("in"):
+        val = _as_float(text[:-2].strip())
+        return val * 25.4 if val is not None else None
+    return _as_float(text)
+
+
+def _parse_svg_bed_mm(root: ET.Element) -> list[float] | None:
+    """Extract [width_mm, height_mm] from SVG viewBox or width/height attributes."""
+    w = _parse_svg_length_mm(root.get("width"))
+    h = _parse_svg_length_mm(root.get("height"))
+    if w is not None and h is not None and w > 0.0 and h > 0.0:
+        return [round(w, 3), round(h, 3)]
+    vb = root.get("viewBox")
+    if vb:
+        nums = [float(v) for v in re.findall(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?", vb)]
+        if len(nums) == 4 and nums[2] > 0.0 and nums[3] > 0.0:
+            return [round(nums[2], 3), round(nums[3], 3)]
+    return None
+
+
+def _polygon_min_boundary_dist(
+    poly_a: list[tuple[float, float]],
+    poly_b: list[tuple[float, float]],
+) -> float:
+    """Minimum Euclidean distance between the boundaries of two closed polygons."""
+    best = float("inf")
+    na, nb = len(poly_a), len(poly_b)
+    if na < 2 or nb < 2:
+        return best
+    for i in range(na):
+        p = poly_a[i]
+        mid = ((p[0] + poly_a[(i + 1) % na][0]) * 0.5, (p[1] + poly_a[(i + 1) % na][1]) * 0.5)
+        for sample in (p, mid):
+            d = _point_to_polygon_boundary_dist(sample, poly_b)
+            if d < best:
+                best = d
+    for j in range(nb):
+        q = poly_b[j]
+        mid = ((q[0] + poly_b[(j + 1) % nb][0]) * 0.5, (q[1] + poly_b[(j + 1) % nb][1]) * 0.5)
+        for sample in (q, mid):
+            d = _point_to_polygon_boundary_dist(sample, poly_a)
+            if d < best:
+                best = d
+    return best
+
+
+def _evaluate_svg_geometry_rules(
+    elements: list[dict[str, Any]],
+    *,
+    thickness_mm: float | None = None,
+) -> dict[str, Any]:
+    """Run true 2D geometric checks: SVG-CONTAIN-01, SVG-OPEN-SLOT-01, SVG-OVERLAP-01, SVG-LIGAMENT-01."""
     outers = [item for item in elements if item["layer"] == "outer_cut" and item["closed"] and len(item["poly"]) >= 3]
     inners = [item for item in elements if item["layer"] == "inner_cut" and len(item["poly"]) >= 2]
 
     contain_violations: list[dict[str, Any]] = []
     open_slot_violations: list[dict[str, Any]] = []
     overlap_violations: list[dict[str, Any]] = []
+    ligament_violations: list[dict[str, Any]] = []
+    ligament_warnings: list[dict[str, Any]] = []
+
+    lig_fail_mm = (
+        max(float(thickness_mm), SVG_LIGAMENT_FAIL_DEFAULT_MM)
+        if thickness_mm is not None and thickness_mm > 0.0
+        else SVG_LIGAMENT_FAIL_DEFAULT_MM
+    )
+    lig_warn_mm = (
+        max(1.5 * float(thickness_mm), SVG_LIGAMENT_WARN_DEFAULT_MM)
+        if thickness_mm is not None and thickness_mm > 0.0
+        else SVG_LIGAMENT_WARN_DEFAULT_MM
+    )
 
     if outers and inners:
         outers_by_panel: dict[str, list[dict[str, Any]]] = {}
@@ -1335,6 +1438,41 @@ def _evaluate_svg_geometry_rules(elements: list[dict[str, Any]]) -> dict[str, An
                             "detail": "Closed inner cut floats outside all outer panel outlines.",
                         }
                     )
+                elif best_outer is not None and not inner["hinge_zone"]:
+                    min_lig = _polygon_min_boundary_dist(inner["poly"], best_outer["poly"])
+                    if min_lig > SVG_BOUNDARY_TOL_MM:
+                        if min_lig < lig_fail_mm - EPS:
+                            ligament_violations.append(
+                                {
+                                    "rule": "SVG-LIGAMENT-01",
+                                    "panel": panel or best_outer["panel"],
+                                    "inner_order": inner["order"],
+                                    "outer_order": best_outer["order"],
+                                    "min_ligament_mm": round(min_lig, 3),
+                                    "threshold_mm": round(lig_fail_mm, 3),
+                                    "bbox": [round(v, 3) for v in inner["bbox"]],
+                                    "detail": (
+                                        f"Minimum web/ligament {min_lig:.2f} mm between inner cutout and outer edge "
+                                        f"< {lig_fail_mm:.2f} mm; thin wood/acrylic strip will char or snap during cutting/assembly."
+                                    ),
+                                }
+                            )
+                        elif min_lig < lig_warn_mm - EPS:
+                            ligament_warnings.append(
+                                {
+                                    "rule": "SVG-LIGAMENT-01",
+                                    "panel": panel or best_outer["panel"],
+                                    "inner_order": inner["order"],
+                                    "outer_order": best_outer["order"],
+                                    "min_ligament_mm": round(min_lig, 3),
+                                    "threshold_mm": round(lig_warn_mm, 3),
+                                    "bbox": [round(v, 3) for v in inner["bbox"]],
+                                    "detail": (
+                                        f"Narrow web/ligament {min_lig:.2f} mm between inner cutout and outer edge "
+                                        f"(< recommended {lig_warn_mm:.2f} mm); consider widening the border or opening the slot to the edge."
+                                    ),
+                                }
+                            )
             else:
                 if outside_pts:
                     contain_violations.append(
@@ -1390,22 +1528,34 @@ def _evaluate_svg_geometry_rules(elements: list[dict[str, Any]]) -> dict[str, An
                     }
                 )
 
+    lig_status = (
+        "FAIL"
+        if ligament_violations
+        else ("WARN" if ligament_warnings else ("PASS" if outers and closed_inners else "NOT_EVALUATED"))
+    )
+
     return {
         "contain_violations": contain_violations,
         "open_slot_violations": open_slot_violations,
         "overlap_violations": overlap_violations,
+        "ligament_violations": ligament_violations,
+        "ligament_warnings": ligament_warnings,
         "contain_violation_count": len(contain_violations),
         "open_slot_violation_count": len(open_slot_violations),
         "overlap_violation_count": len(overlap_violations),
+        "ligament_violation_count": len(ligament_violations),
+        "ligament_warning_count": len(ligament_warnings),
+        "ligament_thresholds_mm": {"fail_mm": round(lig_fail_mm, 3), "warn_mm": round(lig_warn_mm, 3)},
         "geometry_rule_coverage": {
             "SVG-CONTAIN-01": "FAIL" if contain_violations else ("PASS" if outers and inners else "NOT_EVALUATED"),
             "SVG-OPEN-SLOT-01": "FAIL" if open_slot_violations else ("PASS" if outers and closed_inners else "NOT_EVALUATED"),
             "SVG-OVERLAP-01": "FAIL" if overlap_violations else ("PASS" if len(inners) >= 2 else "NOT_EVALUATED"),
+            "SVG-LIGAMENT-01": lig_status,
         },
     }
 
 
-def analyze_nesting_svg(svg_path: Path) -> dict[str, Any]:
+def analyze_nesting_svg(svg_path: Path, *, thickness_mm: float | None = None) -> dict[str, Any]:
     """Parse a nesting SVG and return classified cut elements, geometry audit, and derived facts.
 
     Returns ``{"ok", "error", "elements", ...}``; it never raises for bad input.
@@ -1416,6 +1566,7 @@ def analyze_nesting_svg(svg_path: Path) -> dict[str, Any]:
     except (OSError, ET.ParseError, ValueError) as exc:
         result["error"] = str(exc)
         return result
+    svg_bed_mm = _parse_svg_bed_mm(root)
     raw: list[dict[str, Any]] = []
     _walk_svg(root, None, None, raw)
 
@@ -1491,12 +1642,34 @@ def analyze_nesting_svg(svg_path: Path) -> dict[str, Any]:
         box = item["bbox"]
         overall = list(box) if overall is None else [min(overall[0], box[0]), min(overall[1], box[1]), max(overall[2], box[2]), max(overall[3], box[3])]
 
-    geom_audit = _evaluate_svg_geometry_rules(elements)
+    parts_area_mm2 = sum(_polygon_area_mm2(item["poly"]) for item in outer if item["closed"] and len(item["poly"]) >= 3)
+    sheet_area_mm2: float | None = None
+    if svg_bed_mm is not None:
+        sheet_area_mm2 = svg_bed_mm[0] * svg_bed_mm[1]
+    elif overall is not None:
+        sheet_area_mm2 = max(0.0, (overall[2] - overall[0]) * (overall[3] - overall[1]))
+    utilization_pct = (
+        round(100.0 * parts_area_mm2 / sheet_area_mm2, 2)
+        if sheet_area_mm2 is not None and sheet_area_mm2 > 0.0
+        else None
+    )
+    cut_length_mm = round(sum(_path_length_mm(item["poly"], item["closed"]) for item in cuts), 2)
+    panel_names = sorted(panel_boxes.keys())
+    panel_count = len(panel_names) if panel_names else len(outer)
+
+    geom_audit = _evaluate_svg_geometry_rules(elements, thickness_mm=thickness_mm)
 
     result.update(
         {
             "ok": True,
             "elements": elements,
+            "svg_bed_mm": svg_bed_mm,
+            "panel_count": panel_count,
+            "panel_names": panel_names,
+            "parts_area_mm2": round(parts_area_mm2, 2),
+            "sheet_area_mm2": round(sheet_area_mm2, 2) if sheet_area_mm2 is not None else None,
+            "utilization_pct": utilization_pct,
+            "cut_length_mm": cut_length_mm,
             "counts": {
                 "inner_cut": len(inner),
                 "outer_cut": len(outer),
@@ -1561,6 +1734,7 @@ def _render_svg_qa_preview(analysis: dict[str, Any], out_png: Path) -> tuple[boo
         ("contain_violations", "#ff6d00"),
         ("open_slot_violations", "#d500f9"),
         ("overlap_violations", "#ff1744"),
+        ("ligament_violations", "#f59e0b"),
     ]
     for key, color in highlight_styles:
         for item in geom.get(key, []):
@@ -1587,12 +1761,14 @@ def _render_svg_qa_preview(analysis: dict[str, Any], out_png: Path) -> tuple[boo
         geom.get("contain_violation_count", 0)
         + geom.get("open_slot_violation_count", 0)
         + geom.get("overlap_violation_count", 0)
+        + geom.get("ligament_violation_count", 0)
     )
     ax.set_title(
         f"Laser Gate SVG QA: {Path(analysis['path']).name} | "
         f"CONTAIN={geom.get('contain_violation_count', 0)} "
         f"OPEN-SLOT={geom.get('open_slot_violation_count', 0)} "
         f"OVERLAP={geom.get('overlap_violation_count', 0)} "
+        f"LIGAMENT={geom.get('ligament_violation_count', 0)} "
         f"({'FAIL' if n_err else 'CLEAN'})",
         fontsize=10,
     )
@@ -1612,10 +1788,11 @@ def _check_svg(
     evaluated: set[str],
     *,
     render_path: Path | None = None,
+    thickness_mm: float | None = None,
 ) -> dict[str, Any]:
     evaluated.update({"LASER-NEST-01", "LASER-NEST-02"})
     report: dict[str, Any] = {"path": str(svg_path)}
-    analysis = analyze_nesting_svg(svg_path)
+    analysis = analyze_nesting_svg(svg_path, thickness_mm=thickness_mm)
     if not analysis["ok"]:
         _fail(failures, "LASER-NEST-01", f"Cannot read/parse nesting SVG '{svg_path}': {analysis['error']}", "E4_layout")
         return report
@@ -1683,6 +1860,36 @@ def _check_svg(
             f"(panels: {', '.join(panels_hit[:6])}); overlapping cuts destroy mounting holes, detach islands, or sever hinge bridges.",
             "E4_layout",
         )
+    if geom["ligament_violation_count"]:
+        panels_hit = sorted({str(v.get("panel") or "<unnamed>") for v in geom["ligament_violations"]})
+        worst_lig = min(v["min_ligament_mm"] for v in geom["ligament_violations"])
+        fail_thr = geom["ligament_thresholds_mm"]["fail_mm"]
+        _fail(
+            failures,
+            "SVG-LIGAMENT-01",
+            f"{geom['ligament_violation_count']} inner cutout(s) leave < {fail_thr:.2f} mm web/ligament to the outer edge "
+            f"(worst {worst_lig:.2f} mm on {', '.join(panels_hit[:6])}); narrow wood/acrylic bridges char or snap during cutting.",
+            "E4_layout",
+        )
+    if geom["ligament_warning_count"]:
+        panels_hit = sorted({str(v.get("panel") or "<unnamed>") for v in geom["ligament_warnings"]})
+        worst_lig = min(v["min_ligament_mm"] for v in geom["ligament_warnings"])
+        warn_thr = geom["ligament_thresholds_mm"]["warn_mm"]
+        _warn(
+            warnings,
+            "SVG-LIGAMENT-01",
+            f"{geom['ligament_warning_count']} inner cutout(s) leave a narrow web/ligament < {warn_thr:.2f} mm to the outer edge "
+            f"(worst {worst_lig:.2f} mm on {', '.join(panels_hit[:6])}); widen the border or convert to an open notch.",
+            "E4_layout",
+        )
+    if analysis["panel_count"] >= LASER_LABEL_MIN_PANELS and counts["engrave"] == 0:
+        _warn(
+            warnings,
+            "LASER-LABEL-01",
+            f"Sheet contains {analysis['panel_count']} panels but 0 green (#00FF00) engrave labels; "
+            "add green part-ID / orientation engravings so similar laser-cut ribs or layers are not mixed up during assembly.",
+            "E4_layout",
+        )
 
     boxes = analysis["panel_boxes"]
     panels = [(name, (box[0], box[1], box[2] - box[0], box[3] - box[1])) for name, box in boxes.items()]
@@ -1713,6 +1920,7 @@ def check_svg_only(
     bed_mm: tuple[float, float] | None = None,
     margin_mm: float | None = None,
     render_path: str | Path | None = None,
+    thickness_mm: float | None = None,
 ) -> dict[str, Any]:
     """Audit a standalone nesting SVG without requiring a laser-spec.json."""
     failures: list[str] = []
@@ -1726,6 +1934,7 @@ def check_svg_only(
         warnings,
         evaluated,
         render_path=Path(render_path) if render_path is not None else None,
+        thickness_mm=thickness_mm,
     )
     return {
         "status": "FAIL" if failures else ("WARN" if warnings else "PASS"),
@@ -1970,6 +2179,7 @@ def check_laser_spec(
             warnings,
             evaluated,
             render_path=Path(render_path) if render_path is not None else None,
+            thickness_mm=reference_thickness,
         )
 
     nesting_report, _ = _check_nesting(
@@ -2026,12 +2236,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--svg", type=Path, default=None, help="Nesting SVG to verify (red outer / blue inner / green engrave, 1 unit = 1 mm)")
     parser.add_argument("--no-auto-svg", action="store_true", help="Disable automatic sibling .svg lookup when checking a JSON spec")
     parser.add_argument("--render", type=Path, default=None, help="Optional PNG path for a color-coded SVG QA preview with violation highlights")
+    parser.add_argument("--thickness", type=float, default=None, help="Optional sheet thickness in mm for standalone SVG ligament checks")
     parser.add_argument("--out", type=Path, default=None, help="Also write the standard JSON report to this path")
     args = parser.parse_args(argv)
 
     if args.spec.suffix.lower() == ".svg":
         try:
-            report = check_svg_only(args.spec, render_path=args.render)
+            report = check_svg_only(args.spec, render_path=args.render, thickness_mm=args.thickness)
         except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError) as exc:
             report = _input_error_report(f"SVG gate evaluation aborted: {type(exc).__name__}: {exc}")
     else:

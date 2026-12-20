@@ -671,13 +671,28 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
     from cockpit_i18n import inject_html  # local sibling module
     from subpages import (
         _classify_download,
+        _is_laser_part,
         _is_pcb_reference_part,
         build_manufacturing_plan_html,
         build_markdown_subpage_html,
+        collect_laser_sheets,
         compute_manufacturing_readiness,
+        detect_project_process,
         format_file_size,
         render_delivery_matrix_html,
+        render_laser_cutting_section_html,
         slugify_doc_filename,
+    )
+
+    # Detect primary fabrication process & analyze any 1:1 laser cutting sheet SVGs
+    laser_sheets, nesting_plans = collect_laser_sheets(m, guide_dir, _resolve_asset)
+    project_process = detect_project_process(m, parts_payload, laser_sheets)
+    laser_section_html = render_laser_cutting_section_html(
+        laser_sheets,
+        nesting_plans,
+        m,
+        sec_num="02B",
+        include_job_card=False,
     )
 
     # Normalize gerber_zip paths on pcb_boards so manufacturing.html links stay valid
@@ -713,7 +728,14 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
         if rp in seen_paths or not tgt.exists():
             return
         seen_paths.add(rp)
-        grp, role = _classify_download(safe_href, label, kind, explicit_group, explicit_role)
+        grp, role = _classify_download(
+            safe_href,
+            label,
+            kind,
+            explicit_group,
+            explicit_role,
+            project_process=project_process,
+        )
         delivery_entries.append({
             "label": label,
             "href": safe_href,
@@ -784,17 +806,21 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
                 if h:
                     hp, sh = _resolve_asset(guide_dir, h)
                     _add_delivery(hp, sh, f"{b_lbl} · {lbl}", kind=dk)
+    for sh_info in laser_sheets:
+        sp, sh = _resolve_asset(guide_dir, sh_info["href"])
+        _add_delivery(sp, sh, str(sh_info["label"]), kind="laser_svg")
     if m.get("bom_csv"):
         bp, sh = _resolve_asset(guide_dir, m["bom_csv"])
         _add_delivery(bp, sh, "1:1 物料清单 BOM (CSV)", kind="bom")
     for p in parts_payload:
         sp, sh = _resolve_asset(guide_dir, p["href"])
         is_ref = _is_pcb_reference_part(p)
+        is_laser_p = _is_laser_part(p) or (project_process == "laser_cut" and not is_ref)
         _add_delivery(
             sp,
             sh,
             f"STL · {p['name']} ({p['file']})",
-            kind="pcb_ref" if is_ref else "stl",
+            kind="pcb_ref" if is_ref else ("laser_ref" if is_laser_p else "stl"),
         )
 
     norm_badges = [
@@ -806,7 +832,12 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
         f'<span class="badge badge-{html.escape(str(b.get("tone","ok")))}">{html.escape(str(b.get("label","")))}</span>'
         for b in norm_badges
     )
-    equip_html = " · ".join(html.escape(str(x)) for x in msum.get("equipment", [])) or "FDM 3D 打印 / 2 层 PCB 打样"
+    _equip_fallback = (
+        "激光切割机（CO₂ / 二极管）"
+        if project_process == "laser_cut"
+        else ("激光切割机 / FDM 3D 打印" if project_process == "hybrid" else "FDM 3D 打印 / 2 层 PCB 打样")
+    )
+    equip_html = " · ".join(html.escape(str(x)) for x in msum.get("equipment", [])) or _equip_fallback
     pins_html = "".join(
         f"<tr><td><code>{html.escape(str(r.get('pin','')))}</code></td>"
         f"<td><strong>{html.escape(str(r.get('signal','')))}</strong></td>"
@@ -894,7 +925,15 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
     ) if action_cards else ""
 
     # v1.5 Manufacturing Readiness Gate + Standalone Subpages (manufacturing.html + doc-*.html)
-    readiness = compute_manufacturing_readiness(cur_stage, norm_actions, parts_payload, pcb_boards, m)
+    readiness = compute_manufacturing_readiness(
+        cur_stage,
+        norm_actions,
+        parts_payload,
+        pcb_boards,
+        m,
+        project_process=project_process,
+        laser_sheets=laser_sheets,
+    )
     doc_href_map = {d["src_path"].name.lower(): d["html_name"] for d in compiled_docs}
     firmware_doc_href = next((d["html_name"] for d in compiled_docs if d["html_name"] == "doc-firmware.html"), "")
 
@@ -925,6 +964,9 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
         index_href=index_href,
         nav_items=_nav_for("manufacturing.html"),
         firmware_doc_href=firmware_doc_href,
+        project_process=project_process,
+        laser_sheets=laser_sheets,
+        nesting_plans=nesting_plans,
         lang=str(m.get("language", "zh-CN")),
     )
     mfg_file.write_text(inject_html(mfg_html, title_en=title_en), encoding="utf-8")
@@ -947,18 +989,30 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
         generated_subpages.append(sub_file)
 
     # Add companion subpages into the Delivery Matrix so users see them cleanly indexed
+    _mfg_role = (
+        "独立页面：是否可制造判定、激光切割工艺卡与拼板方案、采购备料与限流通电指引"
+        if project_process == "laser_cut"
+        else "独立页面：是否可制造判定、分批计划、工艺卡/PCB 下单与限流通电指引"
+    )
     delivery_entries.insert(0, {
         "label": "制造计划与工艺卡（Manufacturing Plan）",
         "href": "manufacturing.html",
         "display_path": "guide/manufacturing.html",
         "group": "docs",
-        "role": "独立页面：是否可制造判定、分批计划、3D 打印/PCB 下单与限流通电指引",
+        "role": _mfg_role,
         "size": format_file_size(mfg_file),
         "is_page": True,
     })
     for d in compiled_docs:
         sub_file = out_html.parent / d["html_name"]
-        grp, role = _classify_download(d["html_name"], d["label"], "doc", "", d["role"])
+        grp, role = _classify_download(
+            d["html_name"],
+            d["label"],
+            "doc",
+            "",
+            d["role"],
+            project_process=project_process,
+        )
         delivery_entries.append({
             "label": d["label"],
             "href": d["html_name"],
@@ -969,7 +1023,12 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
             "is_page": True,
         })
 
-    delivery_matrix_html = render_delivery_matrix_html(delivery_entries)
+    delivery_matrix_html = render_delivery_matrix_html(delivery_entries, project_process=project_process)
+    delivery_sec_note = (
+        "PRD、固件烧录指引与制造计划已编译为独立离线子页；1:1 激光切割 SVG 与 3D 装配预览参考模型已分组隔离，避免误 3D 打印。"
+        if project_process == "laser_cut"
+        else "PRD、固件烧录指引与制造计划已编译为独立离线子页；可制造加工文件与 3D 装配参考模型已分组隔离，避免误打印。"
+    )
 
     # Readiness Gate Banner + Companion Subpage Strip right below Hero
     r_go_html = "".join(f"<li>{html.escape(x)}</li>" for x in readiness["can_start_now"][:3])
@@ -1627,6 +1686,22 @@ html[data-theme="dark"] .dl-role-warn {{ color: #FBBF24; }}
 html[data-theme="dark"] .dl-btn {{ background: var(--surface-soft); color: var(--ink); border-color: var(--line); }}
 html[data-theme="dark"] .dl-btn:hover {{ border-color: var(--accent); background: #21262D; }}
 html[data-theme="dark"] .dl-btn-page {{ background: var(--teal); color: #0B1117; border-color: var(--teal); }}
+.laser-kpi-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }}
+.laser-kpi {{ background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }}
+.laser-kpi-k {{ font-size: 11px; color: var(--muted); font-weight: 700; }}
+.laser-kpi-v {{ font-size: 14.5px; font-weight: 800; margin-top: 2px; color: var(--ink); }}
+.laser-legend {{ display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 12px; margin-bottom: 14px; }}
+.laser-legend-lbl {{ font-weight: 800; color: var(--ink); }}
+.laser-dot {{ display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; }}
+.laser-sheets-wrap {{ display: flex; flex-direction: column; gap: 14px; }}
+.laser-sheet-card {{ border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }}
+.laser-sheet-head {{ display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: var(--surface-soft); border-bottom: 1px solid var(--line); font-size: 13.5px; }}
+.laser-sheet-meta {{ font-size: 11.5px; color: var(--muted); margin-top: 2px; }}
+.laser-svg-stage {{ background: #FFFFFF; padding: 12px; text-align: center; overflow: auto; }}
+.laser-svg-stage svg {{ max-width: 100%; height: auto; display: inline-block; }}
+.laser-part-chips {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 14px; border-top: 1px dashed var(--line); background: var(--surface-soft); }}
+.laser-chip {{ font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; color: var(--ink); }}
+html[data-theme="dark"] .laser-svg-stage {{ background: #FFFFFF; }}
 </style>
 </head>
 <body>
@@ -1736,6 +1811,8 @@ html[data-theme="dark"] .dl-btn-page {{ background: var(--teal); color: #0B1117;
     {section_cut_html}
   </section>
 
+  {laser_section_html}
+
   <section class="sec">
     <div class="sec-h">
       <h2 class="sec-title"><span class="sec-num">03</span> {pcb_sec_title}</h2>
@@ -1771,7 +1848,7 @@ html[data-theme="dark"] .dl-btn-page {{ background: var(--teal); color: #0B1117;
     </div>
     <div class="chk-list" id="chkList">{chk_html}</div>
     <h4 style="margin:20px 0 6px;font-size:14.5px;">全部制造与工程文件（按用途分组 · 相对路径本地交付）</h4>
-    <p style="margin:0 0 10px;font-size:12.5px;color:var(--muted);">PRD、固件烧录指引与制造计划已编译为独立离线子页；3D 打印件与 PCB 装配参考模型已分组隔离，避免误打印。</p>
+    <p style="margin:0 0 10px;font-size:12.5px;color:var(--muted);">{delivery_sec_note}</p>
     {delivery_matrix_html}
   </section>
 </div>
@@ -2745,7 +2822,7 @@ function exitSoloAndReset(resetAngles = false) {{
 }}
 
 // Categorized Part, Reference Volume & Hardware Catalog with Search & Category Eye Toggle
-const CAT_LABELS = {{ printed: '3D 打印与结构件', pcb: '自制 PCB 板卡', electronics: '外购电子与内部参考体', fasteners: '标准五金紧固件' }};
+const CAT_LABELS = {{ laser: '激光切割板件（3D 装配预览）', printed: '3D 打印与结构件', pcb: '自制 PCB 板卡', electronics: '外购电子与内部参考体', fasteners: '标准五金紧固件' }};
 const partList = document.getElementById('partList');
 const partSearch = document.getElementById('partSearch');
 
@@ -2755,7 +2832,7 @@ function renderPartList() {{
   const btnShowAll = document.getElementById('btnShowAll');
   if (btnShowAll) btnShowAll.style.display = hiddenIds.size ? 'inline-block' : 'none';
   const curStepNum = (activeStepIdx >= 0 && STEPS[activeStepIdx]) ? (STEPS[activeStepIdx].step ?? (activeStepIdx + 1)) : null;
-  const groups = {{ printed: [], pcb: [], electronics: [], fasteners: [] }};
+  const groups = {{ laser: [], printed: [], pcb: [], electronics: [], fasteners: [] }};
   PARTS.forEach(p => {{ (groups[p.category] || groups.printed).push({{ ...p, _is3d: true }}); }});
   CTX_VOLS.forEach(v => {{ if (v._submesh) return; (groups[v.category || 'electronics'] || groups.electronics).push({{ ...v, _is3d: true }}); }});
   HW_ITEMS.forEach(h => {{ (groups[h.category || 'fasteners'] || groups.fasteners).push({{ ...h, _is3d: false }}); }});

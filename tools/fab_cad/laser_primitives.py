@@ -17,6 +17,7 @@ slot; both parts keep the same shoulder and finger count.
 from __future__ import annotations
 
 import math
+import struct
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -1124,6 +1125,522 @@ def _optional(mapping: dict[str, Any], keys: tuple[str, ...]) -> float | None:
     return None
 
 
+# --------------------------------------------------------------------------
+# 2D -> 3D SSOT extrusion (pure-stdlib watertight binary STL)
+# --------------------------------------------------------------------------
+
+def _signed_area_2d(poly: Sequence[tuple[float, float]]) -> float:
+    n = len(poly)
+    if n < 3:
+        return 0.0
+    acc = 0.0
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        acc += x1 * y2 - x2 * y1
+    return acc * 0.5
+
+
+def _clean_ring_2d(points: Sequence[Sequence[float]], tol: float = 1e-6) -> list[tuple[float, float]]:
+    out: list[tuple[float, float]] = []
+    for p in points:
+        pt = (float(p[0]), float(p[1]))
+        if not out or math.hypot(pt[0] - out[-1][0], pt[1] - out[-1][1]) > tol:
+            out.append(pt)
+    if len(out) > 1 and math.hypot(out[0][0] - out[-1][0], out[0][1] - out[-1][1]) <= tol:
+        out.pop()
+    return out
+
+
+def _orient_ring(poly: list[tuple[float, float]], *, ccw: bool) -> list[tuple[float, float]]:
+    area = _signed_area_2d(poly)
+    if (ccw and area < 0.0) or (not ccw and area > 0.0):
+        return list(reversed(poly))
+    return list(poly)
+
+
+def _cross_2d(a: tuple[float, float], b: tuple[float, float], c: tuple[float, float]) -> float:
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
+def _point_in_tri_2d(
+    p: tuple[float, float],
+    a: tuple[float, float],
+    b: tuple[float, float],
+    c: tuple[float, float],
+    eps: float = 1e-9,
+) -> bool:
+    c1 = _cross_2d(a, b, p)
+    c2 = _cross_2d(b, c, p)
+    c3 = _cross_2d(c, a, p)
+    return c1 >= -eps and c2 >= -eps and c3 >= -eps
+
+
+def _bridge_hole_into_outer(
+    outer: list[tuple[float, float]],
+    hole: list[tuple[float, float]],
+) -> list[tuple[float, float]]:
+    """Merge one CW hole into a CCW outer polygon using a horizontal ray-visibility bridge."""
+    m_idx = max(range(len(hole)), key=lambda i: (hole[i][0], -hole[i][1]))
+    mx, my = hole[m_idx]
+
+    best_x = float("inf")
+    best_edge_i = -1
+    n_out = len(outer)
+    for i in range(n_out):
+        a = outer[i]
+        b = outer[(i + 1) % n_out]
+        if (a[1] > my) == (b[1] > my):
+            continue
+        if abs(b[1] - a[1]) <= 1e-12:
+            continue
+        ix = a[0] + (my - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
+        if ix >= mx - 1e-9 and ix < best_x:
+            best_x = ix
+            best_edge_i = i
+
+    if best_edge_i < 0:
+        p_idx = min(range(n_out), key=lambda i: math.hypot(outer[i][0] - mx, outer[i][1] - my))
+    else:
+        a = outer[best_edge_i]
+        b = outer[(best_edge_i + 1) % n_out]
+        p_idx = best_edge_i if a[0] >= b[0] else (best_edge_i + 1) % n_out
+        p_cand = outer[p_idx]
+        inter = (best_x, my)
+        tri_a, tri_b, tri_c = (mx, my), inter, p_cand
+        if _cross_2d(tri_a, tri_b, tri_c) < 0.0:
+            tri_b, tri_c = tri_c, tri_b
+        best_angle = float("inf")
+        best_dist = float("inf")
+        chosen = p_idx
+        for i in range(n_out):
+            if i == p_idx:
+                continue
+            v = outer[i]
+            if v[0] < mx - 1e-9:
+                continue
+            prev_v = outer[(i - 1) % n_out]
+            next_v = outer[(i + 1) % n_out]
+            if _cross_2d(prev_v, v, next_v) < -1e-9 and _point_in_tri_2d(v, tri_a, tri_b, tri_c):
+                ang = abs(math.atan2(v[1] - my, v[0] - mx))
+                dist = math.hypot(v[0] - mx, v[1] - my)
+                if ang < best_angle - 1e-9 or (abs(ang - best_angle) <= 1e-9 and dist < best_dist):
+                    best_angle = ang
+                    best_dist = dist
+                    chosen = i
+        p_idx = chosen
+
+    reordered_hole = hole[m_idx:] + hole[:m_idx] + [hole[m_idx]]
+    return outer[: p_idx + 1] + reordered_hole + outer[p_idx:]
+
+
+def _triangulate_polygon_with_holes(
+    outer_pts: Sequence[Sequence[float]],
+    holes_pts: Sequence[Sequence[Sequence[float]]] = (),
+) -> tuple[list[tuple[float, float]], list[tuple[int, int, int]]]:
+    """Pure-stdlib ear-clipping triangulation for a 2D polygon with optional holes."""
+    outer = _orient_ring(_clean_ring_2d(outer_pts), ccw=True)
+    if len(outer) < 3:
+        raise ValueError("Outer outline must have at least 3 distinct vertices")
+    holes: list[list[tuple[float, float]]] = []
+    for h in holes_pts:
+        ring = _orient_ring(_clean_ring_2d(h), ccw=False)
+        if len(ring) >= 3 and abs(_signed_area_2d(ring)) > 1e-9:
+            holes.append(ring)
+    holes.sort(key=lambda r: max(p[0] for p in r), reverse=True)
+    merged = list(outer)
+    for hole in holes:
+        merged = _bridge_hole_into_outer(merged, hole)
+
+    verts = list(merged)
+    indices = list(range(len(verts)))
+    triangles: list[tuple[int, int, int]] = []
+    max_iters = max(len(indices) * len(indices), 64)
+    iters = 0
+
+    while len(indices) > 3 and iters < max_iters:
+        iters += 1
+        ear_found = False
+        n = len(indices)
+        for i in range(n):
+            i_prev = indices[(i - 1) % n]
+            i_curr = indices[i]
+            i_next = indices[(i + 1) % n]
+            a, b, c = verts[i_prev], verts[i_curr], verts[i_next]
+            if _cross_2d(a, b, c) <= 1e-10:
+                continue
+            contains_other = False
+            for j in range(n):
+                ij = indices[j]
+                if ij in (i_prev, i_curr, i_next):
+                    continue
+                p = verts[ij]
+                if p == a or p == b or p == c:
+                    continue
+                if _point_in_tri_2d(p, a, b, c, eps=1e-9):
+                    contains_other = True
+                    break
+            if not contains_other:
+                triangles.append((i_prev, i_curr, i_next))
+                indices.pop(i)
+                ear_found = True
+                break
+        if not ear_found:
+            removed = False
+            for i in range(n):
+                a = verts[indices[(i - 1) % n]]
+                b = verts[indices[i]]
+                c = verts[indices[(i + 1) % n]]
+                if abs(_cross_2d(a, b, c)) <= 1e-8:
+                    indices.pop(i)
+                    removed = True
+                    break
+            if not removed:
+                best_i = max(
+                    range(n),
+                    key=lambda k: _cross_2d(verts[indices[(k - 1) % n]], verts[indices[k]], verts[indices[(k + 1) % n]]),
+                )
+                triangles.append((indices[(best_i - 1) % n], indices[best_i], indices[(best_i + 1) % n]))
+                indices.pop(best_i)
+
+    if len(indices) == 3:
+        a, b, c = verts[indices[0]], verts[indices[1]], verts[indices[2]]
+        if abs(_cross_2d(a, b, c)) > 1e-10:
+            triangles.append((indices[0], indices[1], indices[2]))
+    return verts, triangles
+
+
+def _panel_2d_rings(
+    panel: dict[str, Any],
+    circle_segments: int = 24,
+) -> tuple[list[tuple[float, float]], list[list[tuple[float, float]]]]:
+    """Extract CCW outer ring and CW hole rings from a laser_primitives panel dict."""
+    w = _positive(panel.get("w_mm", panel.get("width_mm", 1.0)), "panel.w_mm")
+    h = _positive(panel.get("h_mm", panel.get("height_mm", 1.0)), "panel.h_mm")
+    outline = panel.get("outline_mm")
+    outer_raw = list(outline) if outline else [[0.0, 0.0], [w, 0.0], [w, h], [0.0, h]]
+    outer = _orient_ring(_clean_ring_2d(outer_raw), ccw=True)
+    holes: list[list[tuple[float, float]]] = []
+    for hole in panel.get("holes", []) or []:
+        if not isinstance(hole, dict):
+            continue
+        if hole.get("outline_mm") or hole.get("points_mm"):
+            pts = hole.get("outline_mm", hole.get("points_mm"))
+            ring = _orient_ring(_clean_ring_2d(pts), ccw=False)
+            if len(ring) >= 3:
+                holes.append(ring)
+        else:
+            d = _optional(hole, ("d_mm", "diameter_mm"))
+            r = _optional(hole, ("r_mm", "radius_mm"))
+            rad = float(d) * 0.5 if d is not None else (float(r) if r is not None else 0.0)
+            if rad > 0.0:
+                cx = float(hole.get("cx_mm", hole.get("x_mm", w * 0.5)))
+                cy = float(hole.get("cy_mm", hole.get("y_mm", h * 0.5)))
+                ring = [
+                    (
+                        cx + rad * math.cos(-2.0 * math.pi * k / circle_segments),
+                        cy + rad * math.sin(-2.0 * math.pi * k / circle_segments),
+                    )
+                    for k in range(circle_segments)
+                ]
+                holes.append(ring)
+    return outer, holes
+
+
+def _transform_pt_3d(
+    pt: tuple[float, float, float],
+    pos_mm: Sequence[float] = (0.0, 0.0, 0.0),
+    rot_deg: Sequence[float] = (0.0, 0.0, 0.0),
+) -> tuple[float, float, float]:
+    x, y, z = pt
+    rx, ry, rz = (
+        math.radians(float(rot_deg[0])),
+        math.radians(float(rot_deg[1])),
+        math.radians(float(rot_deg[2])),
+    )
+    if rx:
+        cy, sy = math.cos(rx), math.sin(rx)
+        y, z = y * cy - z * sy, y * sy + z * cy
+    if ry:
+        cx, sx = math.cos(ry), math.sin(ry)
+        x, z = x * cx + z * sx, -x * sx + z * cx
+    if rz:
+        cz, sz = math.cos(rz), math.sin(rz)
+        x, y = x * cz - y * sz, x * sz + y * cz
+    return (x + float(pos_mm[0]), y + float(pos_mm[1]), z + float(pos_mm[2]))
+
+
+def _panel_extrusion_triangles(
+    panel: dict[str, Any],
+    thickness_mm: float,
+    *,
+    pos_mm: Sequence[float] = (0.0, 0.0, 0.0),
+    rot_deg: Sequence[float] = (0.0, 0.0, 0.0),
+    circle_segments: int = 24,
+) -> tuple[list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]], float]:
+    """Extrude a 2D panel (outline + holes) to 3D triangles in [0, thickness_mm] + optional transform."""
+    t = _positive(thickness_mm, "thickness_mm")
+    outer, holes = _panel_2d_rings(panel, circle_segments=circle_segments)
+    verts2d, tris2d = _triangulate_polygon_with_holes(outer, holes)
+    net_area = abs(_signed_area_2d(outer)) - sum(abs(_signed_area_2d(h)) for h in holes)
+    tris3d: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]] = []
+
+    def tf(p3: tuple[float, float, float]) -> tuple[float, float, float]:
+        return _transform_pt_3d(p3, pos_mm=pos_mm, rot_deg=rot_deg)
+
+    for i0, i1, i2 in tris2d:
+        x0, y0 = verts2d[i0]
+        x1, y1 = verts2d[i1]
+        x2, y2 = verts2d[i2]
+        tris3d.append((tf((x0, y0, t)), tf((x1, y1, t)), tf((x2, y2, t))))
+        tris3d.append((tf((x0, y0, 0.0)), tf((x2, y2, 0.0)), tf((x1, y1, 0.0))))
+
+    for ring in [outer, *holes]:
+        n = len(ring)
+        for i in range(n):
+            x0, y0 = ring[i]
+            x1, y1 = ring[(i + 1) % n]
+            b0 = tf((x0, y0, 0.0))
+            b1 = tf((x1, y1, 0.0))
+            t0 = tf((x0, y0, t))
+            t1 = tf((x1, y1, t))
+            tris3d.append((b0, b1, t1))
+            tris3d.append((b0, t1, t0))
+
+    return tris3d, max(0.0, net_area) * t
+
+
+def _write_binary_stl(
+    triangles: Sequence[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]],
+    out_stl_path: str | Path,
+    header_text: str = "laser_primitives 2D->3D SSOT",
+) -> dict[str, Any]:
+    path = Path(out_stl_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    header = header_text.encode("ascii", errors="replace")[:80].ljust(80, b" ")
+    xs: list[float] = []
+    ys: list[float] = []
+    zs: list[float] = []
+    buf = bytearray(header)
+    buf.extend(struct.pack("<I", len(triangles)))
+    for v0, v1, v2 in triangles:
+        ux, uy, uz = v1[0] - v0[0], v1[1] - v0[1], v1[2] - v0[2]
+        vx, vy, vz = v2[0] - v0[0], v2[1] - v0[1], v2[2] - v0[2]
+        nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+        nlen = math.hypot(nx, ny, nz)
+        if nlen > 1e-12:
+            nx, ny, nz = nx / nlen, ny / nlen, nz / nlen
+        else:
+            nx, ny, nz = 0.0, 0.0, 0.0
+        buf.extend(struct.pack("<12fH", nx, ny, nz, v0[0], v0[1], v0[2], v1[0], v1[1], v1[2], v2[0], v2[1], v2[2], 0))
+        for v in (v0, v1, v2):
+            xs.append(v[0])
+            ys.append(v[1])
+            zs.append(v[2])
+    path.write_bytes(bytes(buf))
+    bbox = (
+        [round(min(xs), 4), round(min(ys), 4), round(min(zs), 4), round(max(xs), 4), round(max(ys), 4), round(max(zs), 4)]
+        if xs
+        else [0.0] * 6
+    )
+    return {
+        "out_stl_path": str(path),
+        "triangle_count": len(triangles),
+        "bbox_mm": bbox,
+        "size_bytes": len(buf),
+    }
+
+
+def extrude_panel_to_stl(
+    panel: dict[str, Any],
+    thickness_mm: float,
+    out_stl_path: str | Path,
+    *,
+    pos_mm: Sequence[float] = (0.0, 0.0, 0.0),
+    rot_deg: Sequence[float] = (0.0, 0.0, 0.0),
+    circle_segments: int = 24,
+) -> dict[str, Any]:
+    """Extrude a single 2D laser panel dict into a watertight binary STL (2D -> 3D SSOT)."""
+    tris, vol = _panel_extrusion_triangles(
+        panel,
+        thickness_mm,
+        pos_mm=pos_mm,
+        rot_deg=rot_deg,
+        circle_segments=circle_segments,
+    )
+    meta = _write_binary_stl(tris, out_stl_path, header_text=f"SSOT panel: {panel.get('name', 'panel')}")
+    meta["thickness_mm"] = float(thickness_mm)
+    meta["volume_mm3"] = round(vol, 3)
+    meta["ssot_source"] = "2d_laser_panel"
+    return meta
+
+
+def export_panels_to_stl_ssot(
+    panels: Sequence[dict[str, Any]],
+    thickness_mm: float,
+    out_stl_path: str | Path,
+    *,
+    circle_segments: int = 24,
+) -> dict[str, Any]:
+    """Extrude a list of 2D laser panels into one assembled binary STL (each panel may carry pos_mm/rot_deg)."""
+    if not panels:
+        raise ValueError("panels must be non-empty")
+    all_tris: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]] = []
+    total_vol = 0.0
+    for panel in panels:
+        t = float(panel.get("thickness_mm", thickness_mm))
+        pos = panel.get("pos_mm", (0.0, 0.0, 0.0))
+        rot = panel.get("rot_deg", (0.0, 0.0, 0.0))
+        tris, vol = _panel_extrusion_triangles(panel, t, pos_mm=pos, rot_deg=rot, circle_segments=circle_segments)
+        all_tris.extend(tris)
+        total_vol += vol
+    meta = _write_binary_stl(all_tris, out_stl_path, header_text=f"SSOT assembly ({len(panels)} panels)")
+    meta["panel_count"] = len(panels)
+    meta["thickness_mm"] = float(thickness_mm)
+    meta["volume_mm3"] = round(total_vol, 3)
+    meta["ssot_source"] = "2d_laser_panels"
+    return meta
+
+
+# --------------------------------------------------------------------------
+# Multi-bed nesting planner (pure-stdlib FFDH shelf packer)
+# --------------------------------------------------------------------------
+
+def compute_sheet_nesting_plan(
+    panels: Sequence[dict[str, Any]],
+    *,
+    beds: Sequence[Sequence[float]] = ((300.0, 200.0), (600.0, 400.0)),
+    margin_mm: float = 10.0,
+    spacing_mm: float = 2.5,
+    allow_rotate: bool = True,
+) -> list[dict[str, Any]]:
+    """Compute multi-bed sheet counts, utilization %, and shelf-packed placement plans."""
+    margin = _positive(margin_mm, "margin_mm", allow_zero=True)
+    spacing = _positive(spacing_mm, "spacing_mm", allow_zero=True)
+
+    items: list[dict[str, Any]] = []
+    for idx, panel in enumerate(panels):
+        if not isinstance(panel, dict):
+            continue
+        name = str(panel.get("name", panel.get("id", f"panel-{idx + 1}"))).strip() or f"panel-{idx + 1}"
+        outline = panel.get("outline_mm")
+        if outline and len(outline) >= 3:
+            xs = [float(p[0]) for p in outline]
+            ys = [float(p[1]) for p in outline]
+            w = max(xs) - min(xs)
+            h = max(ys) - min(ys)
+            area = abs(_signed_area_2d([(float(p[0]), float(p[1])) for p in outline]))
+        else:
+            w = _positive(panel.get("w_mm", panel.get("width_mm", 10.0)), f"{name}.w_mm")
+            h = _positive(panel.get("h_mm", panel.get("height_mm", 10.0)), f"{name}.h_mm")
+            area = w * h
+        qty = max(1, int(panel.get("qty", 1)))
+        for q in range(qty):
+            label = name if qty == 1 else f"{name}#{q + 1}"
+            items.append({"name": label, "w": w, "h": h, "area": area})
+
+    plans: list[dict[str, Any]] = []
+    for bed in beds:
+        bed_w = _positive(bed[0], "bed[0]")
+        bed_h = _positive(bed[1], "bed[1]")
+        usable_w = max(0.0, bed_w - 2.0 * margin)
+        usable_h = max(0.0, bed_h - 2.0 * margin)
+        sheet_area = bed_w * bed_h
+
+        oversized: list[str] = []
+        packable: list[dict[str, Any]] = []
+        for it in items:
+            fits_normal = it["w"] <= usable_w + 1e-6 and it["h"] <= usable_h + 1e-6
+            fits_rot = allow_rotate and it["h"] <= usable_w + 1e-6 and it["w"] <= usable_h + 1e-6
+            if not fits_normal and not fits_rot:
+                oversized.append(it["name"])
+                continue
+            if fits_rot and (not fits_normal or (it["h"] > it["w"] and it["h"] <= usable_w)):
+                packable.append({"name": it["name"], "w": it["h"], "h": it["w"], "area": it["area"], "rotated": True})
+            else:
+                packable.append({"name": it["name"], "w": it["w"], "h": it["h"], "area": it["area"], "rotated": False})
+
+        packable.sort(key=lambda r: (r["h"], r["w"]), reverse=True)
+
+        sheets: list[dict[str, Any]] = []
+        for it in packable:
+            placed = False
+            for sheet in sheets:
+                for shelf in sheet["shelves"]:
+                    if it["h"] <= shelf["h"] + 1e-6 and shelf["cursor_x"] + it["w"] <= margin + usable_w + 1e-6:
+                        sheet["placements"].append({
+                            "name": it["name"],
+                            "x_mm": round(shelf["cursor_x"], 2),
+                            "y_mm": round(shelf["y"], 2),
+                            "w_mm": round(it["w"], 2),
+                            "h_mm": round(it["h"], 2),
+                            "rotated": it["rotated"],
+                        })
+                        sheet["parts_area_mm2"] += it["area"]
+                        shelf["cursor_x"] += it["w"] + spacing
+                        placed = True
+                        break
+                if placed:
+                    break
+                if sheet["next_y"] + it["h"] <= margin + usable_h + 1e-6:
+                    shelf = {"y": sheet["next_y"], "h": it["h"], "cursor_x": margin + it["w"] + spacing}
+                    sheet["shelves"].append(shelf)
+                    sheet["placements"].append({
+                        "name": it["name"],
+                        "x_mm": round(margin, 2),
+                        "y_mm": round(shelf["y"], 2),
+                        "w_mm": round(it["w"], 2),
+                        "h_mm": round(it["h"], 2),
+                        "rotated": it["rotated"],
+                    })
+                    sheet["parts_area_mm2"] += it["area"]
+                    sheet["next_y"] += it["h"] + spacing
+                    placed = True
+                    break
+            if not placed:
+                new_sheet = {
+                    "shelves": [{"y": margin, "h": it["h"], "cursor_x": margin + it["w"] + spacing}],
+                    "next_y": margin + it["h"] + spacing,
+                    "parts_area_mm2": it["area"],
+                    "placements": [{
+                        "name": it["name"],
+                        "x_mm": round(margin, 2),
+                        "y_mm": round(margin, 2),
+                        "w_mm": round(it["w"], 2),
+                        "h_mm": round(it["h"], 2),
+                        "rotated": it["rotated"],
+                    }],
+                }
+                sheets.append(new_sheet)
+
+        total_parts_area = sum(s["parts_area_mm2"] for s in sheets)
+        total_sheet_area = len(sheets) * sheet_area
+        plans.append({
+            "bed_mm": [round(bed_w, 1), round(bed_h, 1)],
+            "usable_mm": [round(usable_w, 1), round(usable_h, 1)],
+            "margin_mm": round(margin, 2),
+            "spacing_mm": round(spacing, 2),
+            "sheet_count": len(sheets),
+            "panel_count": sum(len(s["placements"]) for s in sheets),
+            "fits_all": len(oversized) == 0,
+            "oversized_panels": oversized,
+            "parts_area_mm2": round(total_parts_area, 2),
+            "total_sheet_area_mm2": round(total_sheet_area, 2),
+            "utilization_pct": round(100.0 * total_parts_area / total_sheet_area, 2) if total_sheet_area > 0 else 0.0,
+            "sheets": [
+                {
+                    "sheet_index": idx + 1,
+                    "panel_count": len(s["placements"]),
+                    "parts_area_mm2": round(s["parts_area_mm2"], 2),
+                    "utilization_pct": round(100.0 * s["parts_area_mm2"] / sheet_area, 2) if sheet_area > 0 else 0.0,
+                    "placements": s["placements"],
+                }
+                for idx, s in enumerate(sheets)
+            ],
+        })
+    return plans
+
+
 __all__ = [
     "finger_joint_panel_spec",
     "tslot_cutout_spec",
@@ -1132,4 +1649,7 @@ __all__ = [
     "laminated_layer_panel_spec",
     "cantilever_snap_panel_spec",
     "export_panels_to_svg",
+    "extrude_panel_to_stl",
+    "export_panels_to_stl_ssot",
+    "compute_sheet_nesting_plan",
 ]
