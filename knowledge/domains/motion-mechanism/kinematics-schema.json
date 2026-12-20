@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fab-kinematics/v1 Single-Source Kinematics Contract",
+  "description": "Shared lightweight kinematics manifest embedded in mech-spec.json and cockpit-manifest.json to drive CAD assembly poses, 3D multi-pose swept-collision checking (mech_gate.py --stl-dir), and offline WebGL cockpit motion sliders (fab_cockpit).",
+  "type": "object",
+  "required": ["schema", "joints"],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "fab-kinematics/v1"
+    },
+    "units": {
+      "type": "object",
+      "properties": {
+        "length": { "type": "string", "const": "mm" },
+        "angle": { "type": "string", "const": "deg" }
+      },
+      "default": { "length": "mm", "angle": "deg" }
+    },
+    "joints": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "axis", "range", "parts"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "label": { "type": "string" },
+          "type": {
+            "type": "string",
+            "enum": ["revolute", "prismatic", "four_bar"]
+          },
+          "parent": {
+            "type": "string",
+            "description": "Parent joint id, or 'base' for ground-mounted joints.",
+            "default": "base"
+          },
+          "pivot_mm": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "3D pivot origin in assembly frame (required for revolute/four_bar)."
+          },
+          "axis": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "Unit rotation axis (revolute) or translation direction (prismatic)."
+          },
+          "range": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "[min, max] in deg (revolute) or mm (prismatic)."
+          },
+          "default": {
+            "type": "number",
+            "default": 0.0
+          },
+          "parts": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "STL filenames (relative to exports dir) rigid-attached to this joint."
+          },
+          "linkage_ref": {
+            "type": "string",
+            "description": "Name of matching entry in mech-spec.json linkages[] when type == 'four_bar'."
+          }
+        }
+      }
+    },
+    "couplings": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "object",
+        "required": ["driver_joint", "driven_joint", "ratio"],
+        "properties": {
+          "driver_joint": { "type": "string" },
+          "driven_joint": { "type": "string" },
+          "ratio": {
+            "type": "number",
+            "description": "driven_value = ratio * driver_value + offset"
+          },
+          "offset": { "type": "number", "default": 0.0 },
+          "kind": {
+            "type": "string",
+            "enum": ["gear_pair", "rack_pinion", "planetary", "belt", "cam", "linkage"],
+            "default": "gear_pair"
+          }
+        }
+      }
+    },
+    "static_parts": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": [],
+      "description": "Stationary STL filenames checked against all moving joint parts."
+    },
+    "ignore_pairs": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "array",
+        "items": { "type": "string" },
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "description": "Intentional contact/mating STL pairs (e.g. meshing gear pair or bearing-in-seat) excluded from collision FAIL."
+    },
+    "sample_steps": {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 73,
+      "default": 21
+    }
+  }
+}

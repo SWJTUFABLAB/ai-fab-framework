@@ -344,7 +344,45 @@
 
 ---
 
-## 4. 权威参考来源
+## 4. v0.2 扩展红线（Sprint M1 新增：线性滑轨防卡死与 FDM 防象脚倒角）
+
+> 依据 [`RES-0024`](../../../research/RES-0024-maker-transmission-primitives-and-kinematics.md) 与单源运动学契约 [`kinematics-schema.json`](kinematics-schema.json) 增补；既有 15 条 v0.1 公共契约编号与阈值保持不变。
+
+### `MECH-SLIDE-01`｜线性滑轨 / 滑套 2:1 防卡死准则：导长偏心比 $L/D \ge 1.5$（推荐 $\ge 2.0$）
+
+- **规则 ID**：`MECH-SLIDE-01`
+- **硬阈值（可写进 Python if 语句）**：
+  ```python
+  SLIDE_RATIO_FAIL = 1.5   # 未润滑 PLA/PETG 滑套（mu_s ~ 0.30-0.40）防自锁底线
+  SLIDE_RATIO_WARN = 2.0   # PBC Linear 2:1 稳态推荐线
+  for s in linear_slides:
+      if s.drive_offset_mm <= 0.0:
+          continue  # 中心对称驱动（D ≈ 0）无偏心自锁风险
+      ratio = s.bearing_length_mm / s.drive_offset_mm
+      if ratio < SLIDE_RATIO_FAIL:
+          raise GateFail(f"MECH-SLIDE-01: {s.name} 导长/偏心比 {ratio:.2f} < 1.5，偏心推拉必然爬行卡死")
+      if ratio < SLIDE_RATIO_WARN:
+          gate.warn(f"MECH-SLIDE-01: {s.name} 导长/偏心比 {ratio:.2f} < 2.0，建议加长滑套或改双导轨")
+  ```
+- **物理机理**：偏心驱动直线滑套时，静摩擦产生的倾覆力矩使滑套两端死咬导轨（Stick-Slip 爬行锁死），经典条件为 $L > 2 \mu_s D$（`RES-0009`）。未润滑 FDM 塑料件静摩擦系数 $\mu_s \approx 0.30\text{–}0.40$，叠加工艺误差后，当 $L/D < 1.5$ 时几乎必然卡滞；改为双光轴对称导向或中心对称齿条驱动（$D \approx 0$）可彻底规避。
+- **证据等级**：E1_datasheet（PBC Linear 2:1 白皮书）+ E2_calc（PLA/PETG 静摩擦推导）。
+
+### `MECH-GEAR-06`｜FDM 平躺齿轮 / 齿条底面防象脚倒角：`0.3–0.5 mm × 45°`
+
+- **规则 ID**：`MECH-GEAR-06`
+- **硬阈值（可写进 Python if 语句）**：
+  ```python
+  CHAMFER_MIN, CHAMFER_MAX = 0.30, 0.50
+  for g in fdm_printed_gears:
+      if g.print_orientation == "flat" and not (CHAMFER_MIN <= g.bottom_chamfer_mm <= CHAMFER_MAX):
+          gate.warn(f"MECH-GEAR-06: {g.name} 底面防象脚倒角 {g.bottom_chamfer_mm}mm 不在 [0.30, 0.50]mm")
+  ```
+- **物理机理**：0.4 mm 喷嘴热床首层受挤压常产生 0.15–0.30 mm 外溢（Elephant's Foot），即使中心距留了 0.25 mm 侧隙，平躺打印的齿轮底面仍会在首层刮擦卡死。所有由 `mech_primitives.py` 直出 3D STL 的齿轮/齿条/带轮默认自动施加 `0.4 mm × 45°` 底面倒角。
+- **证据等级**：E2_calc（FDM 首层外溢工艺模型与 `RES-0024` 汇总）。
+
+---
+
+## 5. 权威参考来源
 
 **本包规则引用的 E1 一手源（已在成稿前逐一打开核验）**：
 
