@@ -50,6 +50,20 @@ from tools.fab_models.glb_io import (  # noqa: E402
 
 # Port kinds/IDs skipped by default unless explicitly listed in `port_checks`
 INTERNAL_PORT_IDS = {"xiao_header", "pin_header", "solder_pads", "test_pads"}
+INTERNAL_PIN_KINDS = {
+    "internal_header",
+    "header_pin",
+    "solder_pad",
+    "gpio",
+    "5v",
+    "3v3",
+    "gnd",
+    "i2c",
+    "spi",
+    "uart",
+    "pwm",
+    "i2s",
+}
 
 AXIS_MAP: dict[str, tuple[float, float, float]] = {
     "+x": (1.0, 0.0, 0.0),
@@ -643,12 +657,13 @@ def _select_ports_for_check(meta_ports: list[dict[str, Any]], port_checks: Any) 
     if isinstance(port_checks, list):
         wanted = {str(x).lower() for x in port_checks}
         return [p for p in meta_ports if str(p.get("id") or "").lower() in wanted]
-    # Default: check external/pluggable ports, skip internal stacking headers
+    # Default: check external/pluggable ports, skip internal stacking headers & board-edge solder pins
     selected = []
     for p in meta_ports:
         pid = str(p.get("id") or "").lower()
         kind = str(p.get("kind") or "").lower()
-        if pid in INTERNAL_PORT_IDS or kind == "internal_header":
+        has_plug_spec = bool(p.get("plug_size_mm") or p.get("corridor_mm"))
+        if pid in INTERNAL_PORT_IDS or (kind in INTERNAL_PIN_KINDS and not has_plug_spec):
             continue
         selected.append(p)
     return selected
