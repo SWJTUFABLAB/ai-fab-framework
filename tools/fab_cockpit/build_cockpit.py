@@ -1700,8 +1700,22 @@ html[data-theme="dark"] .dl-btn-page {{ background: var(--teal); color: #0B1117;
 .laser-svg-stage {{ background: #FFFFFF; padding: 12px; text-align: center; overflow: auto; }}
 .laser-svg-stage svg {{ max-width: 100%; height: auto; display: inline-block; }}
 .laser-part-chips {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 14px; border-top: 1px dashed var(--line); background: var(--surface-soft); }}
-.laser-chip {{ font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; color: var(--ink); }}
+.laser-chip {{ font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; color: var(--ink); cursor: pointer; transition: border-color .15s, background .15s, color .15s; }}
+.laser-chip:hover {{ border-color: var(--accent); background: var(--accent-soft); }}
+.laser-chip.active {{ background: var(--teal); color: #FFFFFF; border-color: var(--teal); font-weight: 700; }}
+.laser-hint {{ margin-left: auto; font-size: 11.5px; color: var(--teal); font-weight: 700; }}
+.laser-subasm-bar {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }}
+.laser-subasm-pill {{ font-size: 11.5px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--ink); }}
+.laser-subasm-pill.ok {{ background: var(--green-soft); border-color: var(--green); color: #065F46; }}
+.laser-subasm-pill.split {{ background: var(--accent-soft); border-color: var(--accent); color: #92400E; }}
+.laser-svg-stage [data-panel] {{ cursor: pointer; transition: opacity .15s ease; }}
+.laser-svg-stage.has-laser-hl [data-panel] {{ opacity: 0.24; }}
+.laser-svg-stage [data-panel].laser-hl {{ opacity: 1 !important; filter: drop-shadow(0 0 1.4px rgba(15, 118, 110, 0.95)); }}
+.laser-svg-stage [data-panel].laser-hl path, .laser-svg-stage [data-panel].laser-hl circle, .laser-svg-stage [data-panel].laser-hl line, .laser-svg-stage [data-panel].laser-hl rect {{ stroke-width: 0.75 !important; }}
 html[data-theme="dark"] .laser-svg-stage {{ background: #FFFFFF; }}
+html[data-theme="dark"] .laser-chip.active {{ background: var(--teal); color: #0B1117; border-color: var(--teal); }}
+html[data-theme="dark"] .laser-subasm-pill.ok {{ color: var(--green); }}
+html[data-theme="dark"] .laser-subasm-pill.split {{ color: var(--accent); }}
 </style>
 </head>
 <body>
@@ -2790,6 +2804,7 @@ function updateMeasureHud() {{
 
 // Single-part inspection & camera actions
 function updateInspector() {{
+  if (typeof syncLaserHighlight === 'function') syncLaserHighlight(soloId || selectedId);
   const bar = document.getElementById('partInspector');
   const it = find3DItem(soloId || selectedId);
   if (!it || measureMode) {{ bar.classList.remove('show'); return; }}
@@ -3470,6 +3485,100 @@ if (PARTS.length) {{
   renderStepPanel();
   render3D();
 }}
+
+// Section 02B: 2D Laser SVG <-> 3D Viewport Bidirectional Highlight Bridge
+let _activeLaserKey = null;
+function _normLaserKey(s) {{
+  return String(s || '').replace(/\\.stl$/i, '').trim().toLowerCase().replace(/[^a-z0-9\\u4e00-\\u9fff]+/g, '-').replace(/^-+|-+$/g, '');
+}}
+function _match3DPartForLaserKey(rawKey) {{
+  const nk = _normLaserKey(rawKey);
+  if (!nk || !PARTS.length) return null;
+  for (const p of PARTS) {{
+    const cands = [p.id, p.name, p.file].map(_normLaserKey).filter(Boolean);
+    if (cands.includes(nk)) return p;
+  }}
+  for (const p of PARTS) {{
+    const cands = [p.id, p.name, p.file].map(_normLaserKey).filter(Boolean);
+    if (cands.some(c => c.length >= 2 && (c.includes(nk) || nk.includes(c)))) return p;
+  }}
+  return null;
+}}
+function _applyLaserDomHighlight(keyNorms) {{
+  const keys = Array.isArray(keyNorms) ? keyNorms.filter(Boolean) : (keyNorms ? [keyNorms] : []);
+  const stages = document.querySelectorAll('.laser-svg-stage');
+  const chips = document.querySelectorAll('.laser-chip[data-laser-part]');
+  if (!keys.length) {{
+    stages.forEach(st => {{
+      st.classList.remove('has-laser-hl');
+      st.querySelectorAll('[data-panel].laser-hl').forEach(g => g.classList.remove('laser-hl'));
+    }});
+    chips.forEach(c => c.classList.remove('active'));
+    return;
+  }}
+  const matchesKey = (raw) => {{
+    const n = _normLaserKey(raw);
+    if (!n) return false;
+    return keys.some(k => n === k || (n.length >= 2 && k.length >= 2 && (n.includes(k) || k.includes(n))));
+  }};
+  stages.forEach(st => {{
+    let anyHit = false;
+    st.querySelectorAll('[data-panel]').forEach(g => {{
+      const hit = matchesKey(g.getAttribute('data-part-id')) || matchesKey(g.getAttribute('data-panel'));
+      g.classList.toggle('laser-hl', hit);
+      if (hit) anyHit = true;
+    }});
+    st.classList.toggle('has-laser-hl', anyHit);
+  }});
+  chips.forEach(c => c.classList.toggle('active', matchesKey(c.dataset.laserPart)));
+}}
+function syncLaserHighlight(partIdOrNull) {{
+  if (!partIdOrNull) {{
+    _activeLaserKey = null;
+    _applyLaserDomHighlight([]);
+    return;
+  }}
+  const it = find3DItem(partIdOrNull);
+  if (!it) {{
+    _applyLaserDomHighlight([_normLaserKey(partIdOrNull)]);
+    return;
+  }}
+  const keys = [it.id, it.name, it.file].map(_normLaserKey).filter(Boolean);
+  _activeLaserKey = keys[0] || null;
+  _applyLaserDomHighlight(keys);
+}}
+(function initLaser2D3DBridge() {{
+  function handleLaserPick(rawKey) {{
+    const nk = _normLaserKey(rawKey);
+    if (!nk) return;
+    const matched3D = _match3DPartForLaserKey(rawKey);
+    if (_activeLaserKey === nk) {{
+      _activeLaserKey = null;
+      _applyLaserDomHighlight([]);
+      if (matched3D && (selectedId === matched3D.id || soloId === matched3D.id)) {{
+        selectedId = null; soloId = null; pickDirty = true;
+        updateInspector(); renderPartList(); renderStepPanel(); render3D();
+      }}
+      return;
+    }}
+    _activeLaserKey = nk;
+    if (matched3D) {{
+      focusPart(matched3D.id, false);
+      _applyLaserDomHighlight([nk, _normLaserKey(matched3D.id), _normLaserKey(matched3D.name), _normLaserKey(matched3D.file)]);
+    }} else {{
+      _applyLaserDomHighlight([nk]);
+    }}
+  }}
+  document.querySelectorAll('.laser-svg-stage [data-panel]').forEach(g => {{
+    g.addEventListener('click', ev => {{
+      ev.stopPropagation();
+      handleLaserPick(g.getAttribute('data-part-id') || g.getAttribute('data-panel'));
+    }});
+  }});
+  document.querySelectorAll('.laser-chip[data-laser-part]').forEach(btn => {{
+    btn.addEventListener('click', () => handleLaserPick(btn.dataset.laserPart));
+  }});
+}})();
 
 // Section 04: 2D / 3D Physical Wiring Toggle & Lightweight Zero-CDN WebGL 1.0 3D Wiring Viewer
 (function initWiring3D() {{

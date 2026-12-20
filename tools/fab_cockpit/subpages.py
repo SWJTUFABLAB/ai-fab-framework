@@ -404,11 +404,17 @@ def collect_laser_sheets(
         bed_mm = analysis.get("svg_bed_mm") or [300.0, 200.0]
         panel_names = list(analysis.get("panel_names") or [])
         panel_boxes = analysis.get("panel_boxes") if isinstance(analysis.get("panel_boxes"), dict) else {}
+        subasm_map: dict[str, str] = {}
+        for m_sa in re.finditer(r'data-panel="([^"]+)"[^>]*data-subassembly="([^"]+)"', svg_raw):
+            subasm_map[html.unescape(m_sa.group(1))] = html.unescape(m_sa.group(2))
         for pname, box in panel_boxes.items():
             if isinstance(box, (list, tuple)) and len(box) == 4:
                 w = max(1.0, float(box[2]) - float(box[0]))
                 h = max(1.0, float(box[3]) - float(box[1]))
-                all_panels.append({"name": str(pname), "width_mm": round(w, 2), "height_mm": round(h, 2)})
+                p_entry: dict[str, Any] = {"name": str(pname), "width_mm": round(w, 2), "height_mm": round(h, 2)}
+                if str(pname) in subasm_map:
+                    p_entry["subassembly"] = subasm_map[str(pname)]
+                all_panels.append(p_entry)
 
         sheets.append({
             "index": idx + 1,
@@ -480,6 +486,7 @@ def render_laser_cutting_section_html(
       <span><i class="laser-dot" style="background:#00AA00;"></i> 1. 绿 <code>#00FF00</code> 表面雕刻 / 编号（最先）</span>
       <span><i class="laser-dot" style="background:#0000FF;"></i> 2. 蓝 <code>#0000FF</code> 内孔 / 榫槽 / 透光缝（先切）</span>
       <span><i class="laser-dot" style="background:#FF0000;"></i> 3. 红 <code>#FF0000</code> 外轮廓全切（最后落料）</span>
+      <span class="laser-hint">💡 点击 2D 板件轮廓或标签，与 3D 视口双向高亮</span>
     </div>
     """
 
@@ -511,9 +518,34 @@ def render_laser_cutting_section_html(
                 f"<td>{html.escape(fit_str)}</td>"
                 "</tr>"
             )
+        subasm_bar_html = ""
+        ref_plan = next(
+            (pl for pl in nesting_plans if pl.get("grouping_mode") == "subassembly" and pl.get("subassembly_summary")),
+            None,
+        )
+        if ref_plan:
+            pills = []
+            for sa_name, sa_info in ref_plan["subassembly_summary"].items():
+                coloc = bool(sa_info.get("colocated"))
+                sh_list = ",".join(str(x) for x in (sa_info.get("sheets") or []))
+                cls = "ok" if coloc else "split"
+                mark = "✅" if coloc else "⚠️"
+                loc_lbl = f"同板 Sheet {sh_list}" if coloc else f"跨板 Sheet {sh_list}"
+                pills.append(
+                    f'<span class="laser-subasm-pill {cls}">{mark} <strong>{html.escape(str(sa_name))}</strong>'
+                    f' · {int(sa_info.get("panel_count", 0))} 件（{html.escape(loc_lbl)}）</span>'
+                )
+            if pills:
+                subasm_bar_html = (
+                    '<div class="laser-subasm-bar">'
+                    '<span style="font-size:11.5px;font-weight:700;color:var(--muted);">Roadkill 子装配就近排料：</span>'
+                    + "".join(pills)
+                    + "</div>"
+                )
         nesting_html = f"""
         <div style="margin:14px 0 16px;">
           <h4 style="margin:0 0 8px;font-size:13.5px;color:var(--muted);">多幅面自动拼板方案对比（10 mm 边距 · 2.5 mm 间距 · 允许 90° 旋转）</h4>
+          {subasm_bar_html}
           <div class="table-wrap"><table>
             <thead><tr><th>目标激光机幅面</th><th>所需整板数</th><th>整体板材利用率</th><th>分板排布建议</th><th>幅面适配</th></tr></thead>
             <tbody>{"".join(plan_rows)}</tbody>
@@ -534,7 +566,11 @@ def render_laser_cutting_section_html(
         ]
         if sh.get("material"):
             meta_bits.insert(0, str(sh["material"]))
-        chips = "".join(f'<span class="laser-chip">{html.escape(str(n))}</span>' for n in (sh.get("panel_names") or []))
+        chips = "".join(
+            f'<button type="button" class="laser-chip" data-laser-part="{html.escape(str(n))}" '
+            f'title="点击在 2D 切割图与 3D 视口中双向高亮">{html.escape(str(n))}</button>'
+            for n in (sh.get("panel_names") or [])
+        )
         chips_html = f'<div class="laser-part-chips"><span style="font-size:11.5px;color:var(--muted);">本板含件：</span>{chips}</div>' if chips else ""
         sheet_cards.append(
             '<div class="laser-sheet-card">'
@@ -980,11 +1016,25 @@ html[data-theme="dark"] .sec-num { background: var(--accent-soft); color: var(--
 .laser-svg-stage { background: #FFFFFF; padding: 12px; text-align: center; overflow: auto; }
 .laser-svg-stage svg { max-width: 100%; height: auto; display: inline-block; }
 .laser-part-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 14px; border-top: 1px dashed var(--line); background: var(--surface-soft); }
-.laser-chip { font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; color: var(--ink); }
+.laser-chip { font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; color: var(--ink); cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.laser-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+.laser-chip.active { background: var(--teal); color: #FFFFFF; border-color: var(--teal); font-weight: 700; }
+.laser-hint { margin-left: auto; font-size: 11.5px; color: var(--teal); font-weight: 700; }
+.laser-subasm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.laser-subasm-pill { font-size: 11.5px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--ink); }
+.laser-subasm-pill.ok { background: var(--green-soft); border-color: var(--green); color: #065F46; }
+.laser-subasm-pill.split { background: var(--accent-soft); border-color: var(--accent); color: #92400E; }
+.laser-svg-stage [data-panel] { cursor: pointer; transition: opacity .15s ease; }
+.laser-svg-stage.has-laser-hl [data-panel] { opacity: 0.24; }
+.laser-svg-stage [data-panel].laser-hl { opacity: 1 !important; filter: drop-shadow(0 0 1.4px rgba(15, 118, 110, 0.95)); }
+.laser-svg-stage [data-panel].laser-hl path, .laser-svg-stage [data-panel].laser-hl circle, .laser-svg-stage [data-panel].laser-hl line, .laser-svg-stage [data-panel].laser-hl rect { stroke-width: 0.75 !important; }
 html[data-theme="dark"] .chk-gate { background: var(--accent); color: #111827; }
 html[data-theme="dark"] .dl-btn { border-color: var(--line); }
 html[data-theme="dark"] code { color: #FDE68A; }
 html[data-theme="dark"] .laser-svg-stage { background: #FFFFFF; }
+html[data-theme="dark"] .laser-chip.active { background: var(--teal); color: #0B1117; border-color: var(--teal); }
+html[data-theme="dark"] .laser-subasm-pill.ok { color: var(--green); }
+html[data-theme="dark"] .laser-subasm-pill.split { color: var(--accent); }
 @media print { #fabThemeBtn, #fabLangBar, .topbar { display: none !important; } .wrap { max-width: 100%; padding: 0; } }
 """
 

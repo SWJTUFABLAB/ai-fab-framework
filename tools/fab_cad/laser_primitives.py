@@ -1196,14 +1196,22 @@ def _xml_escape(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
-def export_panels_to_svg(panels: Sequence[dict[str, Any]], bed_mm: Sequence[float], out_svg_path: str | Path) -> dict[str, Any]:
+def export_panels_to_svg(
+    panels: Sequence[dict[str, Any]],
+    bed_mm: Sequence[float],
+    out_svg_path: str | Path,
+    *,
+    auto_label: bool = False,
+) -> dict[str, Any]:
     """Write a 1:1 mm nesting SVG: inner cuts blue, outer outlines red, engraving green.
 
     Each panel is ``{"name", "x_mm", "y_mm", "w_mm", "h_mm", "outline_mm"?,
-    "holes"?, "engraving"?}``. Holes are circles (``d_mm``/``r_mm`` plus
-    ``cx_mm``/``cy_mm``) or closed polygons (``outline_mm``), both in panel
-    coordinates. All inner cuts of every panel are written before any outer
-    outline, so a cutter that follows document order cuts holes first.
+    "holes"?, "engraving"?, "part_id"?, "subassembly"?}``. Holes are circles
+    (``d_mm``/``r_mm`` plus ``cx_mm``/``cy_mm``) or closed polygons
+    (``outline_mm``), both in panel coordinates. All inner cuts of every panel
+    are written before any outer outline, so a cutter that follows document
+    order cuts holes first. Set ``auto_label=True`` to engrave centered part IDs
+    on panels that do not already declare explicit ``engraving`` items.
     """
     if isinstance(bed_mm, (str, bytes)) or not isinstance(bed_mm, Sequence) or len(bed_mm) != 2:
         raise ValueError("bed_mm must be a [width, height] pair")
@@ -1225,6 +1233,11 @@ def export_panels_to_svg(panels: Sequence[dict[str, Any]], bed_mm: Sequence[floa
         if name in names:
             raise ValueError(f"Duplicate panel name {name!r}")
         names.add(name)
+        part_id = str(panel.get("part_id") or panel.get("id") or name).strip() or name
+        subassembly = str(panel.get("subassembly") or panel.get("group") or "").strip()
+        panel_attrs = f'data-panel="{_xml_escape(name)}" data-part-id="{_xml_escape(part_id)}"'
+        if subassembly:
+            panel_attrs += f' data-subassembly="{_xml_escape(subassembly)}"'
         x = _positive(panel.get("x_mm", panel.get("x", 0.0)), f"{name}.x_mm", allow_zero=True)
         y = _positive(panel.get("y_mm", panel.get("y", 0.0)), f"{name}.y_mm", allow_zero=True)
         w = _positive(panel.get("w_mm", panel.get("width_mm")), f"{name}.w_mm")
@@ -1253,7 +1266,7 @@ def export_panels_to_svg(panels: Sequence[dict[str, Any]], bed_mm: Sequence[floa
                 cy = _positive(hole.get("cy_mm", hole.get("y_mm", h / 2.0)), f"{label}.cy_mm", allow_zero=True)
                 hole_chunks.append(f'<circle cx="{_fmt(cx + x)}" cy="{_fmt(cy + y)}" r="{_fmt(radius)}"/>')
         if hole_chunks:
-            inner_chunks.append(f'    <g id="inner-{_xml_escape(name)}" data-panel="{_xml_escape(name)}">')
+            inner_chunks.append(f'    <g id="inner-{_xml_escape(name)}" {panel_attrs}>')
             inner_chunks.extend(f"      {chunk}" for chunk in hole_chunks)
             inner_chunks.append("    </g>")
             counts["inner_cut"] += len(hole_chunks)
@@ -1282,14 +1295,14 @@ def export_panels_to_svg(panels: Sequence[dict[str, Any]], bed_mm: Sequence[floa
             )
         if slit_chunks:
             inner_chunks.append(
-                f'    <g id="hinge-{_xml_escape(name)}" data-panel="{_xml_escape(name)}" data-hinge-zone="true" data-kerf-offset="0">'
+                f'    <g id="hinge-{_xml_escape(name)}" {panel_attrs} data-hinge-zone="true" data-kerf-offset="0">'
             )
             inner_chunks.extend(f"      {chunk}" for chunk in slit_chunks)
             inner_chunks.append("    </g>")
             counts["inner_cut"] += len(slit_chunks)
             counts["hinge_slit"] = counts.get("hinge_slit", 0) + len(slit_chunks)
 
-        outer_chunks.append(f'    <g id="outer-{_xml_escape(name)}" data-panel="{_xml_escape(name)}">')
+        outer_chunks.append(f'    <g id="outer-{_xml_escape(name)}" {panel_attrs}>')
         outer_chunks.append(f'      <path d="{_polygon_path(outline_points, x, y)}"/>')
         outer_chunks.append("    </g>")
         counts["outer_cut"] += 1
@@ -1313,8 +1326,19 @@ def export_panels_to_svg(panels: Sequence[dict[str, Any]], bed_mm: Sequence[floa
                 )
             else:
                 raise ValueError(f"{name}.engraving[{item_index}] needs 'text' or 'points_mm'")
+        if auto_label and not text_chunks:
+            box = boxes[name]
+            cx = (box[0] + box[2]) * 0.5
+            cy = (box[1] + box[3]) * 0.5
+            label_size = max(2.2, min(4.5, min(box[2] - box[0], box[3] - box[1]) * 0.16))
+            label_txt = f"{subassembly}:{name}" if subassembly else name
+            text_chunks.append(
+                f'      <text x="{_fmt(cx)}" y="{_fmt(cy)}" font-size="{_fmt(label_size)}" '
+                f'text-anchor="middle" dominant-baseline="central" '
+                f'font-family="sans-serif" fill="{LAYER_ENGRAVE}" stroke="none">{_xml_escape(label_txt)}</text>'
+            )
         if text_chunks:
-            engrave_chunks.append(f'    <g id="engrave-{_xml_escape(name)}" data-panel="{_xml_escape(name)}">')
+            engrave_chunks.append(f'    <g id="engrave-{_xml_escape(name)}" {panel_attrs}>')
             engrave_chunks.extend(text_chunks)
             engrave_chunks.append("    </g>")
             counts["engrave"] += len(text_chunks)
@@ -1750,8 +1774,16 @@ def compute_sheet_nesting_plan(
     margin_mm: float = 10.0,
     spacing_mm: float = 2.5,
     allow_rotate: bool = True,
+    group_by_subassembly: bool = True,
 ) -> list[dict[str, Any]]:
-    """Compute multi-bed sheet counts, utilization %, and shelf-packed placement plans."""
+    """Compute multi-bed sheet counts, utilization %, and shelf-packed placement plans.
+
+    When ``group_by_subassembly=True`` and at least one panel carries a
+    ``subassembly`` (or ``group``) tag, applies Roadkill-style subassembly-grouped
+    nesting (HPI CHI 2023): panels belonging to the same subassembly are packed
+    contiguously on dedicated shelves / sheets so post-cut picking and assembly
+    stay physically co-located. Otherwise falls back to standard height-sorted FFDH.
+    """
     margin = _positive(margin_mm, "margin_mm", allow_zero=True)
     spacing = _positive(spacing_mm, "spacing_mm", allow_zero=True)
 
@@ -1760,6 +1792,7 @@ def compute_sheet_nesting_plan(
         if not isinstance(panel, dict):
             continue
         name = str(panel.get("name", panel.get("id", f"panel-{idx + 1}"))).strip() or f"panel-{idx + 1}"
+        subassembly = str(panel.get("subassembly") or panel.get("group") or "").strip()
         outline = panel.get("outline_mm")
         if outline and len(outline) >= 3:
             xs = [float(p[0]) for p in outline]
@@ -1774,7 +1807,26 @@ def compute_sheet_nesting_plan(
         qty = max(1, int(panel.get("qty", 1)))
         for q in range(qty):
             label = name if qty == 1 else f"{name}#{q + 1}"
-            items.append({"name": label, "w": w, "h": h, "area": area})
+            items.append({"name": label, "w": w, "h": h, "area": area, "subassembly": subassembly})
+
+    use_subassembly_grouping = bool(group_by_subassembly and any(it["subassembly"] for it in items))
+
+    def _make_placement(it: dict[str, Any], px: float, py: float) -> dict[str, Any]:
+        pl: dict[str, Any] = {
+            "name": it["name"],
+            "x_mm": round(px, 2),
+            "y_mm": round(py, 2),
+            "w_mm": round(it["w"], 2),
+            "h_mm": round(it["h"], 2),
+            "rotated": it["rotated"],
+        }
+        if it["subassembly"]:
+            pl["subassembly"] = it["subassembly"]
+        return pl
+
+    def _record_subassembly(sheet: dict[str, Any], sa: str) -> None:
+        if sa and sa not in sheet["subassemblies"]:
+            sheet["subassemblies"].append(sa)
 
     plans: list[dict[str, Any]] = []
     for bed in beds:
@@ -1793,62 +1845,124 @@ def compute_sheet_nesting_plan(
                 oversized.append(it["name"])
                 continue
             if fits_rot and (not fits_normal or (it["h"] > it["w"] and it["h"] <= usable_w)):
-                packable.append({"name": it["name"], "w": it["h"], "h": it["w"], "area": it["area"], "rotated": True})
+                packable.append({"name": it["name"], "w": it["h"], "h": it["w"], "area": it["area"], "rotated": True, "subassembly": it["subassembly"]})
             else:
-                packable.append({"name": it["name"], "w": it["w"], "h": it["h"], "area": it["area"], "rotated": False})
-
-        packable.sort(key=lambda r: (r["h"], r["w"]), reverse=True)
+                packable.append({"name": it["name"], "w": it["w"], "h": it["h"], "area": it["area"], "rotated": False, "subassembly": it["subassembly"]})
 
         sheets: list[dict[str, Any]] = []
-        for it in packable:
-            placed = False
-            for sheet in sheets:
-                for shelf in sheet["shelves"]:
-                    if it["h"] <= shelf["h"] + 1e-6 and shelf["cursor_x"] + it["w"] <= margin + usable_w + 1e-6:
-                        sheet["placements"].append({
-                            "name": it["name"],
-                            "x_mm": round(shelf["cursor_x"], 2),
-                            "y_mm": round(shelf["y"], 2),
-                            "w_mm": round(it["w"], 2),
-                            "h_mm": round(it["h"], 2),
-                            "rotated": it["rotated"],
-                        })
+        if use_subassembly_grouping:
+            grouped: list[tuple[str, list[dict[str, Any]]]] = []
+            group_index: dict[str, int] = {}
+            for it in packable:
+                gkey = it["subassembly"] or "_ungrouped"
+                if gkey not in group_index:
+                    group_index[gkey] = len(grouped)
+                    grouped.append((gkey, []))
+                grouped[group_index[gkey]][1].append(it)
+
+            for gkey, grp_items in grouped:
+                grp_items.sort(key=lambda r: (r["h"], r["w"]), reverse=True)
+                group_sheet_indices: list[int] = []
+                for it in grp_items:
+                    placed = False
+                    # 1. Prefer an existing shelf belonging to the same subassembly on its active sheet(s)
+                    for s_idx in group_sheet_indices:
+                        sheet = sheets[s_idx]
+                        for shelf in sheet["shelves"]:
+                            if shelf.get("subassembly") == gkey and it["h"] <= shelf["h"] + 1e-6 and shelf["cursor_x"] + it["w"] <= margin + usable_w + 1e-6:
+                                sheet["placements"].append(_make_placement(it, shelf["cursor_x"], shelf["y"]))
+                                sheet["parts_area_mm2"] += it["area"]
+                                _record_subassembly(sheet, it["subassembly"])
+                                shelf["cursor_x"] += it["w"] + spacing
+                                placed = True
+                                break
+                        if placed:
+                            break
+                    # 2. Open a new shelf for this subassembly on one of its active sheet(s)
+                    if not placed:
+                        for s_idx in group_sheet_indices:
+                            sheet = sheets[s_idx]
+                            if sheet["next_y"] + it["h"] <= margin + usable_h + 1e-6:
+                                shelf = {"y": sheet["next_y"], "h": it["h"], "cursor_x": margin + it["w"] + spacing, "subassembly": gkey}
+                                sheet["shelves"].append(shelf)
+                                sheet["placements"].append(_make_placement(it, margin, shelf["y"]))
+                                sheet["parts_area_mm2"] += it["area"]
+                                _record_subassembly(sheet, it["subassembly"])
+                                sheet["next_y"] += it["h"] + spacing
+                                placed = True
+                                break
+                    # 3. Open a dedicated shelf on an existing sheet that still has vertical room
+                    if not placed:
+                        for s_idx, sheet in enumerate(sheets):
+                            if sheet["next_y"] + it["h"] <= margin + usable_h + 1e-6:
+                                shelf = {"y": sheet["next_y"], "h": it["h"], "cursor_x": margin + it["w"] + spacing, "subassembly": gkey}
+                                sheet["shelves"].append(shelf)
+                                sheet["placements"].append(_make_placement(it, margin, shelf["y"]))
+                                sheet["parts_area_mm2"] += it["area"]
+                                _record_subassembly(sheet, it["subassembly"])
+                                sheet["next_y"] += it["h"] + spacing
+                                if s_idx not in group_sheet_indices:
+                                    group_sheet_indices.append(s_idx)
+                                placed = True
+                                break
+                    # 4. Allocate a fresh sheet for this subassembly
+                    if not placed:
+                        new_sheet: dict[str, Any] = {
+                            "shelves": [{"y": margin, "h": it["h"], "cursor_x": margin + it["w"] + spacing, "subassembly": gkey}],
+                            "next_y": margin + it["h"] + spacing,
+                            "parts_area_mm2": it["area"],
+                            "subassemblies": [it["subassembly"]] if it["subassembly"] else [],
+                            "placements": [_make_placement(it, margin, margin)],
+                        }
+                        sheets.append(new_sheet)
+                        group_sheet_indices.append(len(sheets) - 1)
+        else:
+            packable.sort(key=lambda r: (r["h"], r["w"]), reverse=True)
+            for it in packable:
+                placed = False
+                for sheet in sheets:
+                    for shelf in sheet["shelves"]:
+                        if it["h"] <= shelf["h"] + 1e-6 and shelf["cursor_x"] + it["w"] <= margin + usable_w + 1e-6:
+                            sheet["placements"].append(_make_placement(it, shelf["cursor_x"], shelf["y"]))
+                            sheet["parts_area_mm2"] += it["area"]
+                            _record_subassembly(sheet, it["subassembly"])
+                            shelf["cursor_x"] += it["w"] + spacing
+                            placed = True
+                            break
+                    if placed:
+                        break
+                    if sheet["next_y"] + it["h"] <= margin + usable_h + 1e-6:
+                        shelf = {"y": sheet["next_y"], "h": it["h"], "cursor_x": margin + it["w"] + spacing}
+                        sheet["shelves"].append(shelf)
+                        sheet["placements"].append(_make_placement(it, margin, shelf["y"]))
                         sheet["parts_area_mm2"] += it["area"]
-                        shelf["cursor_x"] += it["w"] + spacing
+                        _record_subassembly(sheet, it["subassembly"])
+                        sheet["next_y"] += it["h"] + spacing
                         placed = True
                         break
-                if placed:
-                    break
-                if sheet["next_y"] + it["h"] <= margin + usable_h + 1e-6:
-                    shelf = {"y": sheet["next_y"], "h": it["h"], "cursor_x": margin + it["w"] + spacing}
-                    sheet["shelves"].append(shelf)
-                    sheet["placements"].append({
-                        "name": it["name"],
-                        "x_mm": round(margin, 2),
-                        "y_mm": round(shelf["y"], 2),
-                        "w_mm": round(it["w"], 2),
-                        "h_mm": round(it["h"], 2),
-                        "rotated": it["rotated"],
-                    })
-                    sheet["parts_area_mm2"] += it["area"]
-                    sheet["next_y"] += it["h"] + spacing
-                    placed = True
-                    break
-            if not placed:
-                new_sheet = {
-                    "shelves": [{"y": margin, "h": it["h"], "cursor_x": margin + it["w"] + spacing}],
-                    "next_y": margin + it["h"] + spacing,
-                    "parts_area_mm2": it["area"],
-                    "placements": [{
-                        "name": it["name"],
-                        "x_mm": round(margin, 2),
-                        "y_mm": round(margin, 2),
-                        "w_mm": round(it["w"], 2),
-                        "h_mm": round(it["h"], 2),
-                        "rotated": it["rotated"],
-                    }],
-                }
-                sheets.append(new_sheet)
+                if not placed:
+                    new_sheet = {
+                        "shelves": [{"y": margin, "h": it["h"], "cursor_x": margin + it["w"] + spacing}],
+                        "next_y": margin + it["h"] + spacing,
+                        "parts_area_mm2": it["area"],
+                        "subassemblies": [it["subassembly"]] if it["subassembly"] else [],
+                        "placements": [_make_placement(it, margin, margin)],
+                    }
+                    sheets.append(new_sheet)
+
+        subassembly_summary: dict[str, dict[str, Any]] = {}
+        if use_subassembly_grouping:
+            for s_idx, sh in enumerate(sheets):
+                for pl in sh["placements"]:
+                    sa = pl.get("subassembly")
+                    if not sa:
+                        continue
+                    entry = subassembly_summary.setdefault(sa, {"panel_count": 0, "sheets": []})
+                    entry["panel_count"] += 1
+                    if (s_idx + 1) not in entry["sheets"]:
+                        entry["sheets"].append(s_idx + 1)
+            for entry in subassembly_summary.values():
+                entry["colocated"] = len(entry["sheets"]) == 1
 
         total_parts_area = sum(s["parts_area_mm2"] for s in sheets)
         total_sheet_area = len(sheets) * sheet_area
@@ -1857,6 +1971,8 @@ def compute_sheet_nesting_plan(
             "usable_mm": [round(usable_w, 1), round(usable_h, 1)],
             "margin_mm": round(margin, 2),
             "spacing_mm": round(spacing, 2),
+            "grouping_mode": "subassembly" if use_subassembly_grouping else "area_height",
+            "subassembly_summary": subassembly_summary,
             "sheet_count": len(sheets),
             "panel_count": sum(len(s["placements"]) for s in sheets),
             "fits_all": len(oversized) == 0,
@@ -1870,6 +1986,7 @@ def compute_sheet_nesting_plan(
                     "panel_count": len(s["placements"]),
                     "parts_area_mm2": round(s["parts_area_mm2"], 2),
                     "utilization_pct": round(100.0 * s["parts_area_mm2"] / sheet_area, 2) if sheet_area > 0 else 0.0,
+                    "subassemblies": list(s.get("subassemblies") or []),
                     "placements": s["placements"],
                 }
                 for idx, s in enumerate(sheets)

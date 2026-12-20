@@ -1211,6 +1211,117 @@ class LaserPrimitiveTests(unittest.TestCase):
         self.assertEqual(rep_ok["status"], "PASS", rep_ok)
         self.assertEqual(rep_ok["metrics"]["extended_rule_coverage"]["LASER-THERM-01"], "PASS")
 
+    def test_roadkill_subassembly_grouped_nesting_and_colocation(self) -> None:
+        panels = [
+            {"name": "base_bottom", "w_mm": 110.0, "h_mm": 75.0, "subassembly": "base"},
+            {"name": "rib_1", "w_mm": 90.0, "h_mm": 75.0, "subassembly": "shade"},
+            {"name": "base_top", "w_mm": 110.0, "h_mm": 75.0, "subassembly": "base"},
+            {"name": "rib_2", "w_mm": 90.0, "h_mm": 75.0, "subassembly": "shade"},
+            {"name": "rib_3", "w_mm": 90.0, "h_mm": 75.0, "subassembly": "shade"},
+            {"name": "rib_4", "w_mm": 90.0, "h_mm": 75.0, "subassembly": "shade"},
+        ]
+        grouped = laser_primitives.compute_sheet_nesting_plan(
+            panels,
+            beds=((300.0, 200.0), (600.0, 400.0)),
+            margin_mm=10.0,
+            spacing_mm=2.5,
+            group_by_subassembly=True,
+        )
+        desktop = grouped[0]
+        self.assertEqual(desktop["grouping_mode"], "subassembly")
+        self.assertIn("base", desktop["subassembly_summary"])
+        self.assertIn("shade", desktop["subassembly_summary"])
+        self.assertTrue(desktop["subassembly_summary"]["base"]["colocated"])
+        self.assertEqual(desktop["subassembly_summary"]["base"]["panel_count"], 2)
+        self.assertEqual(desktop["subassembly_summary"]["shade"]["panel_count"], 4)
+        # On 300x200 sheet 1, both base panels stay on the same shelf (same y_mm)
+        base_pls = [
+            pl for sh in desktop["sheets"] for pl in sh["placements"] if pl.get("subassembly") == "base"
+        ]
+        self.assertEqual(len(base_pls), 2)
+        self.assertEqual(base_pls[0]["y_mm"], base_pls[1]["y_mm"])
+        self.assertIn("base", desktop["sheets"][0]["subassemblies"])
+
+        # Opting out falls back to standard area_height FFDH
+        flat = laser_primitives.compute_sheet_nesting_plan(
+            panels,
+            beds=((300.0, 200.0),),
+            group_by_subassembly=False,
+        )
+        self.assertEqual(flat[0]["grouping_mode"], "area_height")
+        self.assertEqual(flat[0]["subassembly_summary"], {})
+
+    def test_export_svg_metadata_part_id_subassembly_and_auto_label(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="laser-svg-meta-") as temp_dir:
+            root = Path(temp_dir)
+            panels = [
+                {"name": "base_plate", "part_id": "base", "subassembly": "chassis", "x_mm": 12, "y_mm": 12, "w_mm": 80, "h_mm": 50},
+                {
+                    "name": "lid_plate",
+                    "part_id": "lid",
+                    "subassembly": "chassis",
+                    "x_mm": 110,
+                    "y_mm": 12,
+                    "w_mm": 80,
+                    "h_mm": 50,
+                    "engraving": [{"text": "CUSTOM", "x_mm": 20, "y_mm": 20}],
+                },
+            ]
+            svg_default = root / "default.svg"
+            res_default = laser_primitives.export_panels_to_svg(panels, [300, 200], svg_default)
+            txt_default = svg_default.read_text(encoding="utf-8")
+            self.assertIn('data-panel="base_plate" data-part-id="base" data-subassembly="chassis"', txt_default)
+            self.assertEqual(res_default["layer_counts"]["engrave"], 1)  # only CUSTOM
+
+            svg_labeled = root / "labeled.svg"
+            res_labeled = laser_primitives.export_panels_to_svg(panels, [300, 200], svg_labeled, auto_label=True)
+            txt_labeled = svg_labeled.read_text(encoding="utf-8")
+            self.assertEqual(res_labeled["layer_counts"]["engrave"], 2)  # auto label + CUSTOM
+            self.assertIn("chassis:base_plate", txt_labeled)
+            self.assertIn("CUSTOM", txt_labeled)
+
+    def test_cockpit_2d_3d_laser_highlight_bridge_and_subassembly_badges(self) -> None:
+        from tools.fab_cockpit.build_cockpit import compile_cockpit
+        with tempfile.TemporaryDirectory(prefix="laser-cockpit-bridge-") as temp_dir:
+            root = Path(temp_dir)
+            design_dir = root / "design"
+            guide_dir = root / "guide"
+            design_dir.mkdir()
+            guide_dir.mkdir()
+
+            svg_path = design_dir / "sheet-1.svg"
+            laser_primitives.export_panels_to_svg(
+                [
+                    {"name": "base", "part_id": "base", "subassembly": "chassis", "x_mm": 12, "y_mm": 12, "w_mm": 90, "h_mm": 60},
+                    {"name": "rib-1", "part_id": "rib-1", "subassembly": "shade", "x_mm": 110, "y_mm": 12, "w_mm": 70, "h_mm": 50},
+                ],
+                [300, 200],
+                svg_path,
+                auto_label=True,
+            )
+            stl_path = design_dir / "base.stl"
+            laser_primitives.extrude_panel_to_stl({"name": "base", "w_mm": 90, "h_mm": 60}, 3.0, stl_path)
+
+            manifest_path = guide_dir / "cockpit-manifest.json"
+            manifest_path.write_text(
+                json.dumps({
+                    "title": "双向高亮测试灯",
+                    "version": "v1.0",
+                    "stage": 5,
+                    "parts": [{"id": "base", "name": "底板", "stl": "../design/base.stl", "category": "laser", "process": "3mm 椴木激光切割"}],
+                    "pcb": {"mode": "cots_reference", "title": "无自制 PCB"},
+                    "downloads": [{"label": "切割图 Sheet-1（1:1 分色）", "href": "../design/sheet-1.svg", "kind": "img"}],
+                }, ensure_ascii=False),
+                encoding="utf-8",
+            )
+            out_html = compile_cockpit(manifest_path)
+            idx_txt = out_html.read_text(encoding="utf-8")
+            self.assertIn('data-laser-part="base"', idx_txt)
+            self.assertIn("laser-subasm-bar", idx_txt)
+            self.assertIn("Roadkill 子装配就近排料", idx_txt)
+            self.assertIn("syncLaserHighlight", idx_txt)
+            self.assertIn("initLaser2D3DBridge", idx_txt)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
