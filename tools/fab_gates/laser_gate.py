@@ -1122,6 +1122,18 @@ def _walk_svg(
             "order": len(output),
             "id": element_id,
         })
+    elif tag == "text":
+        text_color = _normalize_color(element.get("fill")) or stroke
+        if SVG_LAYER_CLASSES.get(text_color or "", None) == "engrave":
+            output.append({
+                "tag": "text",
+                "stroke": text_color,
+                "panel": panel,
+                "hinge_zone": False,
+                "geometry": None,
+                "order": len(output),
+                "id": element_id,
+            })
     for child in element:
         _walk_svg(child, stroke, panel, output, hinge_zone=is_hinge, transform=cur_tf)
 
@@ -1711,7 +1723,10 @@ def analyze_nesting_svg(svg_path: Path, *, thickness_mm: float | None = None) ->
                 "inner_cut": len(inner),
                 "outer_cut": len(outer),
                 "hinge_slit": len(hinge_open_slits),
-                "engrave": sum(1 for item in elements if item["layer"] == "engrave"),
+                "engrave": (
+                    sum(1 for item in elements if item["layer"] == "engrave")
+                    + sum(1 for item in raw if item["tag"] == "text" and SVG_LAYER_CLASSES.get(item["stroke"] or "", None) == "engrave")
+                ),
                 "unclassified": unclassified,
                 "unparsed": unparsed,
             },

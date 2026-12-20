@@ -1,0 +1,120 @@
+{
+  "title": "EXP-0107｜轨道 C 单张 A4 波浪活页夜灯（Track C 验证）",
+  "version": "v1.0",
+  "stage": 5,
+  "parts": [
+    {
+      "id": "plinth_bottom",
+      "name": "plinth_bottom",
+      "stl": "../exports/plinth_bottom.stl",
+      "category": "laser",
+      "process": "3 mm 椴木激光切割（Track C · 1×A4）"
+    },
+    {
+      "id": "plinth_mid",
+      "name": "plinth_mid",
+      "stl": "../exports/plinth_mid.stl",
+      "category": "laser",
+      "process": "3 mm 椴木激光切割（Track C · 1×A4）"
+    },
+    {
+      "id": "plinth_top",
+      "name": "plinth_top",
+      "stl": "../exports/plinth_top.stl",
+      "category": "laser",
+      "process": "3 mm 椴木激光切割（Track C · 1×A4）"
+    },
+    {
+      "id": "rib_x1",
+      "name": "rib_x1",
+      "stl": "../exports/rib_x1.stl",
+      "category": "laser",
+      "process": "3 mm 椴木激光切割（Track C · 1×A4）"
+    },
+    {
+      "id": "rib_x2",
+      "name": "rib_x2",
+      "stl": "../exports/rib_x2.stl",
+      "category": "laser",
+      "process": "3 mm 椴木激光切割（Track C · 1×A4）"
+    },
+    {
+      "id": "rib_x3",
+      "name": "rib_x3",
+      "stl": "../exports/rib_x3.stl",
+      "category": "laser",
+      "process": "3 mm 椴木激光切割（Track C · 1×A4）"
+    },
+    {
+      "id": "rib_y1_cofifab",
+      "name": "rib_y1_cofifab",
+      "stl": "../exports/rib_y1_cofifab.stl",
+      "category": "laser",
+      "process": "3 mm 椴木激光切割（Track C · 1×A4）"
+    },
+    {
+      "id": "rib_y2_springfit",
+      "name": "rib_y2_springfit",
+      "stl": "../exports/rib_y2_springfit.stl",
+      "category": "laser",
+      "process": "3 mm 椴木激光切割（Track C · 1×A4）"
+    },
+    {
+      "id": "hinge_door",
+      "name": "hinge_door",
+      "stl": "../exports/hinge_door.stl",
+      "category": "laser",
+      "process": "3 mm 椴木激光切割（Track C · 1×A4）"
+    }
+  ],
+  "context_volumes": [
+    {
+      "id": "xiao_esp32c3",
+      "name": "Seeed Studio XIAO ESP32C3（底部电子仓）",
+      "shape": "box",
+      "size_mm": [
+        21.0,
+        17.5,
+        4.5
+      ],
+      "pos_mm": [
+        36.0,
+        26.0,
+        5.25
+      ],
+      "color": "#16a34a"
+    },
+    {
+      "id": "ws2812_strip",
+      "name": "WS2812B 5V 灯珠条（下沉底座出光口）",
+      "shape": "box",
+      "size_mm": [
+        34.0,
+        10.0,
+        2.0
+      ],
+      "pos_mm": [
+        45.0,
+        26.0,
+        8.0
+      ],
+      "color": "#f59e0b"
+    }
+  ],
+  "pcb": {
+    "mode": "cots_reference",
+    "title": "XIAO ESP32C3 + WS2812 灯带（下沉底部叠层底座）"
+  },
+  "downloads": [
+    {
+      "label": "1×A4 分色切割图（300×200 mm）",
+      "href": "../exports/exp0107-wave-nightlight-a4.svg",
+      "kind": "img"
+    },
+    {
+      "label": "2D→3D 同源装配 STL",
+      "href": "../exports/exp0107-wave-nightlight-assembly.stl",
+      "kind": "stl"
+    }
+  ]
+}

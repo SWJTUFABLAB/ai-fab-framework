@@ -1618,6 +1618,19 @@ class LaserPrimitiveTests(unittest.TestCase):
         self.assertLess(rep_tip["com_margin_mm"], 0.0)
         self.assertTrue(any("WAFFLE-TIP-01" in f for f in rep_tip["failures"]))
 
+    def test_exp0107_track_c_wave_nightlight_svg_and_auto_label_gate(self) -> None:
+        repo_root = HERE.parent.parent
+        exp_svg = repo_root / "experiments" / "EXP-0107-laser-track-c-wave-nightlight" / "exports" / "exp0107-wave-nightlight-a4.svg"
+        self.assertTrue(exp_svg.is_file(), f"Missing {exp_svg}")
+        rep = check_svg_only(exp_svg, bed_mm=(300.0, 200.0), margin_mm=10.0, thickness_mm=3.0)
+        self.assertEqual(rep["status"], "PASS", rep)
+        self.assertEqual(rep["failure_count"], 0, rep)
+        self.assertEqual(rep["warning_count"], 0, rep)
+        counts = rep["metrics"]["svg"]["counts"]
+        self.assertEqual(counts["outer_cut"], 9)
+        self.assertEqual(counts["engrave"], 9)
+        self.assertEqual(counts["hinge_slit"], 20)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

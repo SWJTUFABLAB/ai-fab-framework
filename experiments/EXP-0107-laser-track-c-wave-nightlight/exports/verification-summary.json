@@ -1,0 +1,28 @@
+{
+  "svg_path": "/Users/leonfeng/Baiduyun/柴火创客空间/空间改造/ai-digital-fabrication/experiments/EXP-0107-laser-track-c-wave-nightlight/exports/exp0107-wave-nightlight-a4.svg",
+  "assembly_stl": "/Users/leonfeng/Baiduyun/柴火创客空间/空间改造/ai-digital-fabrication/experiments/EXP-0107-laser-track-c-wave-nightlight/exports/exp0107-wave-nightlight-assembly.stl",
+  "cockpit_html": "/Users/leonfeng/Baiduyun/柴火创客空间/空间改造/ai-digital-fabrication/experiments/EXP-0107-laser-track-c-wave-nightlight/guide/index.html",
+  "a4_sheet_count": 1,
+  "a4_utilization_pct": 53.79,
+  "subassembly_colocated": {
+    "plinth": true,
+    "shade": true,
+    "door": true
+  },
+  "cofifab_75deg_slot_w_mm": 3.759676,
+  "spline_rib_vertices": 47,
+  "waffle_audit_status": "PASS",
+  "waffle_com_margin_mm": 26.0,
+  "laser_gate_status": "PASS",
+  "laser_gate_failures": 0,
+  "laser_gate_warnings": 0,
+  "stl_gate_status": "PASS",
+  "stl_open_edges": 0,
+  "assembly_triangles": 1884,
+  "svg_layer_counts": {
+    "inner_cut": 28,
+    "outer_cut": 9,
+    "engrave": 9,
+    "hinge_slit": 20
+  }
+}

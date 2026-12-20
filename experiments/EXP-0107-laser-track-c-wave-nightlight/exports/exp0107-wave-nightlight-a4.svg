@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- laser-enclosure nesting: 1 SVG user unit = 1 mm; blue = inner cut (first), red = outer cut, green = engrave -->
+<svg xmlns="http://www.w3.org/2000/svg" width="300mm" height="200mm" viewBox="0 0 300 200">
+  <title>laser-enclosure nesting</title>
+  <g id="layer-inner-cut" data-layer="inner_cut" fill="none" stroke="#0000FF" stroke-width="0.1">
+    <g id="inner-plinth_bottom" data-panel="plinth_bottom" data-part-id="plinth_bottom" data-subassembly="plinth">
+      <circle cx="17.925" cy="17.925" r="1.425"/>
+      <circle cx="92.075" cy="48.075" r="1.425"/>
+    </g>
+    <g id="inner-plinth_mid" data-panel="plinth_mid" data-part-id="plinth_mid" data-subassembly="plinth">
+      <circle cx="110.925" cy="17.925" r="1.425"/>
+      <circle cx="185.075" cy="48.075" r="1.425"/>
+      <path d="M 168 24 L 168.5176 24.0681 L 169 24.2679 L 169.4142 24.5858 L 169.7321 25 L 169.9319 25.4824 L 170 26 L 170 46 L 169.9319 46.5176 L 169.7321 47 L 169.4142 47.4142 L 169 47.7321 L 168.5176 47.9319 L 168 48 L 128 48 L 127.4824 47.9319 L 127 47.7321 L 126.5858 47.4142 L 126.2679 47 L 126.0681 46.5176 L 126 46 L 126 26 L 126.0681 25.4824 L 126.2679 25 L 126.5858 24.5858 L 127 24.2679 L 127.4824 24.0681 L 128 24 Z"/>
+    </g>
+    <g id="inner-plinth_top" data-panel="plinth_top" data-part-id="plinth_top" data-subassembly="plinth">
+      <circle cx="203.925" cy="17.925" r="1.425"/>
+      <circle cx="278.075" cy="48.075" r="1.425"/>
+      <path d="M 258 27 L 258.5176 27.0681 L 259 27.2679 L 259.4142 27.5858 L 259.7321 28 L 259.9319 28.4824 L 260 29 L 260 43 L 259.9319 43.5176 L 259.7321 44 L 259.4142 44.4142 L 259 44.7321 L 258.5176 44.9319 L 258 45 L 224 45 L 223.4824 44.9319 L 223 44.7321 L 222.5858 44.4142 L 222.2679 44 L 222.0681 43.5176 L 222 43 L 222 29 L 222.0681 28.4824 L 222.2679 28 L 222.5858 27.5858 L 223 27.2679 L 223.4824 27.0681 L 224 27 Z"/>
+    </g>
+    <g id="hinge-hinge_door" data-panel="hinge_door" data-part-id="hinge_door" data-subassembly="door" data-hinge-zone="true" data-kerf-offset="0">
+      <line x1="27.2" y1="164" x2="27.2" y2="180"/>
+      <line x1="29.6" y1="166" x2="29.6" y2="182"/>
+      <line x1="32" y1="164" x2="32" y2="180"/>
+      <line x1="34.4" y1="166" x2="34.4" y2="182"/>
+      <line x1="36.8" y1="164" x2="36.8" y2="180"/>
+      <line x1="39.2" y1="166" x2="39.2" y2="182"/>
+      <line x1="41.6" y1="164" x2="41.6" y2="180"/>
+      <line x1="44" y1="166" x2="44" y2="182"/>
+      <line x1="46.4" y1="164" x2="46.4" y2="180"/>
+      <line x1="48.8" y1="166" x2="48.8" y2="182"/>
+      <line x1="51.2" y1="164" x2="51.2" y2="180"/>
+      <line x1="53.6" y1="166" x2="53.6" y2="182"/>
+      <line x1="56" y1="164" x2="56" y2="180"/>
+      <line x1="58.4" y1="166" x2="58.4" y2="182"/>
+      <line x1="60.8" y1="164" x2="60.8" y2="180"/>
+      <line x1="63.2" y1="166" x2="63.2" y2="182"/>
+      <line x1="65.6" y1="164" x2="65.6" y2="180"/>
+      <line x1="68" y1="166" x2="68" y2="182"/>
+      <line x1="70.4" y1="164" x2="70.4" y2="180"/>
+      <line x1="72.8" y1="166" x2="72.8" y2="182"/>
+    </g>
+  </g>
+  <g id="layer-outer-cut" data-layer="outer_cut" fill="none" stroke="#FF0000" stroke-width="0.1">
+    <g id="outer-plinth_bottom" data-panel="plinth_bottom" data-part-id="plinth_bottom" data-subassembly="plinth">
+      <path d="M 96 10 L 97.0353 10.1363 L 98 10.5359 L 98.8284 11.1716 L 99.4641 12 L 99.8637 12.9647 L 100 14 L 100 58 L 99.8637 59.0353 L 99.4641 60 L 98.8284 60.8284 L 98 61.4641 L 97.0353 61.8637 L 96 62 L 14 62 L 12.9647 61.8637 L 12 61.4641 L 11.1716 60.8284 L 10.5359 60 L 10.1363 59.0353 L 10 58 L 10 14 L 10.1363 12.9647 L 10.5359 12 L 11.1716 11.1716 L 12 10.5359 L 12.9647 10.1363 L 14 10 Z"/>
+    </g>
+    <g id="outer-plinth_mid" data-panel="plinth_mid" data-part-id="plinth_mid" data-subassembly="plinth">
+      <path d="M 189 10 L 190.0353 10.1363 L 191 10.5359 L 191.8284 11.1716 L 192.4641 12 L 192.8637 12.9647 L 193 14 L 193 58 L 192.8637 59.0353 L 192.4641 60 L 191.8284 60.8284 L 191 61.4641 L 190.0353 61.8637 L 189 62 L 107 62 L 105.9647 61.8637 L 105 61.4641 L 104.1716 60.8284 L 103.5359 60 L 103.1363 59.0353 L 103 58 L 103 14 L 103.1363 12.9647 L 103.5359 12 L 104.1716 11.1716 L 105 10.5359 L 105.9647 10.1363 L 107 10 Z"/>
+    </g>
+    <g id="outer-plinth_top" data-panel="plinth_top" data-part-id="plinth_top" data-subassembly="plinth">
+      <path d="M 282 10 L 283.0353 10.1363 L 284 10.5359 L 284.8284 11.1716 L 285.4641 12 L 285.8637 12.9647 L 286 14 L 286 58 L 285.8637 59.0353 L 285.4641 60 L 284.8284 60.8284 L 284 61.4641 L 283.0353 61.8637 L 282 62 L 200 62 L 198.9647 61.8637 L 198 61.4641 L 197.1716 60.8284 L 196.5359 60 L 196.1363 59.0353 L 196 58 L 196 14 L 196.1363 12.9647 L 196.5359 12 L 197.1716 11.1716 L 198 10.5359 L 198.9647 10.1363 L 200 10 Z"/>
+    </g>
+    <g id="outer-rib_x1" data-panel="rib_x1" data-part-id="rib_x1" data-subassembly="shade">
+      <path d="M 97 103 L 99.6225 104.3751 L 102.2414 105.9288 L 104.8588 107.554 L 107.477 109.1434 L 110.0981 110.59 L 112.7241 111.7864 L 115.3574 112.6254 L 118 113 L 120.6092 112.7306 L 123.2291 111.8478 L 125.8565 110.5539 L 128.4886 109.0513 L 131.122 107.5422 L 133.7538 106.2291 L 136.3808 105.3143 L 139 105 L 141.636 105.4391 L 144.2712 106.5048 L 146.9046 107.9819 L 149.5347 109.6549 L 152.1606 111.3086 L 154.7809 112.7276 L 157.3944 113.6965 L 160 114 L 162.6439 113.599 L 165.2778 112.6811 L 167.9039 111.3658 L 170.5247 109.7721 L 173.1424 108.0195 L 175.7593 106.227 L 178.3777 104.5141 L 181 103 L 181 65 L 159.6798 65 L 158.8798 65.8 L 158.8798 83 L 155.1202 83 L 155.1202 65.8 L 154.3202 65 L 123.6798 65 L 122.8798 65.8 L 122.8798 83 L 119.1202 83 L 119.1202 65.8 L 118.3202 65 L 97 65 Z"/>
+    </g>
+    <g id="outer-rib_x2" data-panel="rib_x2" data-part-id="rib_x2" data-subassembly="shade">
+      <path d="M 10 105 L 12.6225 106.3751 L 15.2414 107.9288 L 17.8588 109.554 L 20.477 111.1434 L 23.0981 112.59 L 25.7241 113.7864 L 28.3574 114.6254 L 31 115 L 33.608 114.7364 L 36.225 113.8678 L 38.849 112.5915 L 41.4778 111.1047 L 44.1094 109.6049 L 46.7417 108.2893 L 49.3726 107.3552 L 52 107 L 54.6274 107.3552 L 57.2583 108.2893 L 59.8906 109.6049 L 62.5222 111.1047 L 65.151 112.5915 L 67.775 113.8678 L 70.392 114.7364 L 73 115 L 75.6426 114.6254 L 78.2759 113.7864 L 80.9019 112.59 L 83.523 111.1434 L 86.1412 109.554 L 88.7586 107.9288 L 91.3775 106.3751 L 94 105 L 94 65 L 72.6798 65 L 71.8798 65.8 L 71.8798 83 L 68.1202 83 L 68.1202 65.8 L 67.3202 65 L 36.6798 65 L 35.8798 65.8 L 35.8798 83 L 32.1202 83 L 32.1202 65.8 L 31.3202 65 L 10 65 Z"/>
+    </g>
+    <g id="outer-rib_x3" data-panel="rib_x3" data-part-id="rib_x3" data-subassembly="shade">
+      <path d="M 184 103 L 186.6223 104.5141 L 189.2407 106.227 L 191.8576 108.0195 L 194.4753 109.7721 L 197.0961 111.3658 L 199.7222 112.6811 L 202.3561 113.599 L 205 114 L 207.6056 113.6965 L 210.2191 112.7276 L 212.8394 111.3086 L 215.4653 109.6549 L 218.0954 107.9819 L 220.7288 106.5048 L 223.364 105.4391 L 226 105 L 228.6192 105.3143 L 231.2462 106.2291 L 233.878 107.5422 L 236.5114 109.0513 L 239.1435 110.5539 L 241.7709 111.8478 L 244.3908 112.7306 L 247 113 L 249.6426 112.6254 L 252.2759 111.7864 L 254.9019 110.59 L 257.523 109.1434 L 260.1412 107.554 L 262.7586 105.9288 L 265.3775 104.3751 L 268 103 L 268 65 L 246.6798 65 L 245.8798 65.8 L 245.8798 83 L 242.1202 83 L 242.1202 65.8 L 241.3202 65 L 210.6798 65 L 209.8798 65.8 L 209.8798 83 L 206.1202 83 L 206.1202 65.8 L 205.3202 65 L 184 65 Z"/>
+    </g>
+    <g id="outer-rib_y1_cofifab" data-panel="rib_y1_cofifab" data-part-id="rib_y1_cofifab" data-subassembly="shade">
+      <path d="M 10 156 L 23.3202 156 L 24.1202 155.2 L 24.1202 138 L 27.8798 138 L 27.8798 155.2 L 28.6798 156 L 43.3202 156 L 44.1202 155.2 L 44.1202 138 L 47.8798 138 L 47.8798 155.2 L 48.6798 156 L 63.3202 156 L 64.1202 155.2 L 64.1202 138 L 67.8798 138 L 67.8798 155.2 L 68.6798 156 L 82 156 L 82 118 L 10 118 Z"/>
+    </g>
+    <g id="outer-rib_y2_springfit" data-panel="rib_y2_springfit" data-part-id="rib_y2_springfit" data-subassembly="shade">
+      <path d="M 85 156 L 118.75 156 L 119.35 155.4 L 119.35 138 L 122.65 138 L 122.65 147.9 L 122.2 152.04 L 122.65 155.4 L 122.65 156 L 125.05 156 L 125.05 139.1 L 125.1974 138.55 L 125.6 138.1474 L 126.15 138 L 126.7 138.1474 L 127.1026 138.55 L 127.25 139.1 L 127.25 156 L 157 156 L 157 118 L 85 118 Z"/>
+    </g>
+    <g id="outer-hinge_door" data-panel="hinge_door" data-part-id="hinge_door" data-subassembly="door">
+      <path d="M 10 159 L 90 159 L 90 187 L 10 187 Z"/>
+    </g>
+  </g>
+  <g id="layer-engrave" data-layer="engrave" fill="none" stroke="#00FF00" stroke-width="0.1">
+    <g id="engrave-plinth_bottom" data-panel="plinth_bottom" data-part-id="plinth_bottom" data-subassembly="plinth">
+      <text x="55" y="36" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">plinth:plinth_bottom</text>
+    </g>
+    <g id="engrave-plinth_mid" data-panel="plinth_mid" data-part-id="plinth_mid" data-subassembly="plinth">
+      <text x="148" y="36" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">plinth:plinth_mid</text>
+    </g>
+    <g id="engrave-plinth_top" data-panel="plinth_top" data-part-id="plinth_top" data-subassembly="plinth">
+      <text x="241" y="36" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">plinth:plinth_top</text>
+    </g>
+    <g id="engrave-rib_x1" data-panel="rib_x1" data-part-id="rib_x1" data-subassembly="shade">
+      <text x="139" y="89.5" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">shade:rib_x1</text>
+    </g>
+    <g id="engrave-rib_x2" data-panel="rib_x2" data-part-id="rib_x2" data-subassembly="shade">
+      <text x="52" y="90" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">shade:rib_x2</text>
+    </g>
+    <g id="engrave-rib_x3" data-panel="rib_x3" data-part-id="rib_x3" data-subassembly="shade">
+      <text x="226" y="89.5" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">shade:rib_x3</text>
+    </g>
+    <g id="engrave-rib_y1_cofifab" data-panel="rib_y1_cofifab" data-part-id="rib_y1_cofifab" data-subassembly="shade">
+      <text x="46" y="137" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">shade:rib_y1_cofifab</text>
+    </g>
+    <g id="engrave-rib_y2_springfit" data-panel="rib_y2_springfit" data-part-id="rib_y2_springfit" data-subassembly="shade">
+      <text x="121" y="137" font-size="4.5" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">shade:rib_y2_springfit</text>
+    </g>
+    <g id="engrave-hinge_door" data-panel="hinge_door" data-part-id="hinge_door" data-subassembly="door">
+      <text x="50" y="173" font-size="4.48" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" fill="#00FF00" stroke="none">door:hinge_door</text>
+    </g>
+  </g>
+</svg>
