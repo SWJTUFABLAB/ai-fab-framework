@@ -46,6 +46,13 @@ RULE_IDS: tuple[str, ...] = (
     "LASER-NEST-01", "LASER-NEST-02", "LASER-NEST-03", "LASER-NEST-04",
     "LASER-MAT-01", "LASER-MAT-02", "LASER-MAT-03",
 )
+SVG_GEOMETRY_RULE_IDS: tuple[str, ...] = (
+    "SVG-CONTAIN-01",
+    "SVG-OPEN-SLOT-01",
+    "SVG-OVERLAP-01",
+)
+SVG_BOUNDARY_TOL_MM = 0.15
+SVG_OVERLAP_TOL_MM = 0.05
 
 MIN_KERF_MM = 0.05
 MAX_KERF_MM = 0.40
@@ -107,7 +114,8 @@ SVG_CONTAINER_TAGS = {"g", "svg", "a", "symbol", "defs", "use", "switch"}
 SVG_CUT_TAGS = {"path", "circle", "rect", "line", "polyline", "polygon", "ellipse"}
 SVG_STYLE_STROKE_RE = re.compile(r"stroke\s*:\s*([^;]+)", re.IGNORECASE)
 SVG_PATH_TOKEN_RE = re.compile(r"[MmLlHhVvZzAaCcSsQqTt]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
-RULE_ID_RE = re.compile(r"LASER-[A-Z]+-\d{2}")
+SVG_TRANSFORM_RE = re.compile(r"([a-zA-Z]+)\s*\(([^)]*)\)")
+RULE_ID_RE = re.compile(r"(?:LASER|SVG)-[A-Z-]+-\d{2}")
 EPS = 1e-9
 
 
@@ -788,7 +796,7 @@ def _check_bed_margin(
 
 
 # --------------------------------------------------------------------------
-# SVG parsing
+# SVG parsing & 2D geometric audit (pure Python stdlib)
 # --------------------------------------------------------------------------
 
 def _normalize_color(raw: Any) -> str | None:
@@ -806,8 +814,81 @@ def _normalize_color(raw: Any) -> str | None:
     return None
 
 
+Affine2D = tuple[float, float, float, float, float, float]  # (a, b, c, d, e, f)
+IDENTITY_2D: Affine2D = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+
+
+def _mul_affine(m1: Affine2D, m2: Affine2D) -> Affine2D:
+    a1, b1, c1, d1, e1, f1 = m1
+    a2, b2, c2, d2, e2, f2 = m2
+    return (
+        a1 * a2 + c1 * b2,
+        b1 * a2 + d1 * b2,
+        a1 * c2 + c1 * d2,
+        b1 * c2 + d1 * d2,
+        a1 * e2 + c1 * f2 + e1,
+        b1 * e2 + d1 * f2 + f1,
+    )
+
+
+def _apply_affine(m: Affine2D, pt: tuple[float, float]) -> tuple[float, float]:
+    a, b, c, d, e, f = m
+    x, y = pt
+    return (a * x + c * y + e, b * x + d * y + f)
+
+
+def _parse_svg_transform(raw: str | None) -> Affine2D:
+    if not raw or not raw.strip():
+        return IDENTITY_2D
+    mat = IDENTITY_2D
+    for name, arg_str in SVG_TRANSFORM_RE.findall(raw):
+        nums = [float(v) for v in re.findall(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?", arg_str)]
+        op = name.lower()
+        step: Affine2D = IDENTITY_2D
+        if op == "translate" and len(nums) >= 1:
+            tx = nums[0]
+            ty = nums[1] if len(nums) >= 2 else 0.0
+            step = (1.0, 0.0, 0.0, 1.0, tx, ty)
+        elif op == "scale" and len(nums) >= 1:
+            sx = nums[0]
+            sy = nums[1] if len(nums) >= 2 else sx
+            step = (sx, 0.0, 0.0, sy, 0.0, 0.0)
+        elif op == "rotate" and len(nums) >= 1:
+            rad = math.radians(nums[0])
+            ca, sa = math.cos(rad), math.sin(rad)
+            if len(nums) >= 3:
+                cx, cy = nums[1], nums[2]
+                step = _mul_affine(
+                    (1.0, 0.0, 0.0, 1.0, cx, cy),
+                    _mul_affine((ca, sa, -sa, ca, 0.0, 0.0), (1.0, 0.0, 0.0, 1.0, -cx, -cy)),
+                )
+            else:
+                step = (ca, sa, -sa, ca, 0.0, 0.0)
+        elif op == "matrix" and len(nums) == 6:
+            step = (nums[0], nums[1], nums[2], nums[3], nums[4], nums[5])
+        mat = _mul_affine(mat, step)
+    return mat
+
+
+def _sample_cubic(
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    p2: tuple[float, float],
+    p3: tuple[float, float],
+    steps: int = 8,
+) -> list[tuple[float, float]]:
+    pts: list[tuple[float, float]] = []
+    for i in range(1, steps + 1):
+        t = i / steps
+        mt = 1.0 - t
+        x = (mt**3) * p0[0] + 3 * (mt**2) * t * p1[0] + 3 * mt * (t**2) * p2[0] + (t**3) * p3[0]
+        y = (mt**3) * p0[1] + 3 * (mt**2) * t * p1[1] + 3 * mt * (t**2) * p2[1] + (t**3) * p3[1]
+        pts.append((x, y))
+    return pts
+
+
 def parse_path_d(d: str) -> tuple[list[tuple[float, float]], bool, bool]:
-    """Parse an SVG path into points, closed flag and parsed flag (M/L/H/V/Z/A/C)."""
+    """Parse an SVG path into ordered points, closed flag and parsed flag (M/L/H/V/Z/A/C/Q)."""
     tokens = SVG_PATH_TOKEN_RE.findall(d)
     points: list[tuple[float, float]] = []
     closed = False
@@ -816,7 +897,7 @@ def parse_path_d(d: str) -> tuple[list[tuple[float, float]], bool, bool]:
     command: str | None = None
     x = y = 0.0
     start = (0.0, 0.0)
-    arity = {"M": 2, "L": 2, "H": 1, "V": 1, "A": 7, "C": 6, "Z": 0}
+    arity = {"M": 2, "L": 2, "H": 1, "V": 1, "A": 7, "C": 6, "Q": 4, "Z": 0}
 
     def take(count: int) -> list[float] | None:
         nonlocal index
@@ -834,7 +915,6 @@ def parse_path_d(d: str) -> tuple[list[tuple[float, float]], bool, bool]:
             if command is None:
                 parsed = False
                 break
-            # Implicit repeat: M -> L, m -> l.
             command = {"M": "L", "m": "l"}.get(command, command)
         else:
             command = token
@@ -866,18 +946,27 @@ def parse_path_d(d: str) -> tuple[list[tuple[float, float]], bool, bool]:
                 start = (x, y)
             points.append((x, y))
         elif upper == "A":
-            rx, ry = abs(values[0]), abs(values[1])
             ex = values[5] + (x if relative else 0.0)
             ey = values[6] + (y if relative else 0.0)
-            # Conservative bbox: the arc stays inside the endpoint-radius boxes.
-            points.extend([(ex - rx, ey), (ex + rx, ey), (ex, ey - ry), (ex, ey + ry)])
+            points.append(((x + ex) * 0.5, (y + ey) * 0.5))
             x, y = ex, ey
             points.append((x, y))
-        else:  # C: control points bound the Bezier hull.
+        elif upper == "Q":
             base_x, base_y = (x, y) if relative else (0.0, 0.0)
-            for k in range(0, 6, 2):
-                points.append((values[k] + base_x, values[k + 1] + base_y))
-            x, y = points[-1]
+            cx1, cy1 = values[0] + base_x, values[1] + base_y
+            ex, ey = values[2] + base_x, values[3] + base_y
+            for i in range(1, 7):
+                t = i / 6.0
+                mt = 1.0 - t
+                points.append((mt * mt * x + 2 * mt * t * cx1 + t * t * ex, mt * mt * y + 2 * mt * t * cy1 + t * t * ey))
+            x, y = ex, ey
+        else:  # C: sample cubic Bezier curve
+            base_x, base_y = (x, y) if relative else (0.0, 0.0)
+            p1 = (values[0] + base_x, values[1] + base_y)
+            p2 = (values[2] + base_x, values[3] + base_y)
+            p3 = (values[4] + base_x, values[5] + base_y)
+            points.extend(_sample_cubic((x, y), p1, p2, p3, steps=8))
+            x, y = p3
     return points, closed, parsed
 
 
@@ -895,8 +984,15 @@ def _attr_float(element: ET.Element, *names: str) -> float | None:
     return None
 
 
+def _discretize_ellipse(cx: float, cy: float, rx: float, ry: float, segments: int = 32) -> list[tuple[float, float]]:
+    return [
+        (cx + rx * math.cos(2.0 * math.pi * i / segments), cy + ry * math.sin(2.0 * math.pi * i / segments))
+        for i in range(segments)
+    ]
+
+
 def _element_geometry(element: ET.Element, tag: str) -> tuple[list[tuple[float, float]], bool, bool] | None:
-    """Return (points, closed, parsed) for a drawable SVG element."""
+    """Return (ordered_points, closed, parsed) for a drawable SVG element."""
     if tag == "path":
         d = element.get("d", "")
         return parse_path_d(d)
@@ -904,25 +1000,25 @@ def _element_geometry(element: ET.Element, tag: str) -> tuple[list[tuple[float, 
         cx = _attr_float(element, "cx") or 0.0
         cy = _attr_float(element, "cy") or 0.0
         r = _attr_float(element, "r")
-        if r is None:
+        if r is None or r <= 0.0:
             return [], True, False
-        return [(cx - r, cy - r), (cx + r, cy + r), (cx - r, cy + r), (cx + r, cy - r)], True, True
+        return _discretize_ellipse(cx, cy, r, r, 32), True, True
     if tag == "ellipse":
         cx = _attr_float(element, "cx") or 0.0
         cy = _attr_float(element, "cy") or 0.0
         rx = _attr_float(element, "rx")
         ry = _attr_float(element, "ry")
-        if rx is None or ry is None:
+        if rx is None or ry is None or rx <= 0.0 or ry <= 0.0:
             return [], True, False
-        return [(cx - rx, cy - ry), (cx + rx, cy + ry)], True, True
+        return _discretize_ellipse(cx, cy, rx, ry, 32), True, True
     if tag == "rect":
         x = _attr_float(element, "x") or 0.0
         y = _attr_float(element, "y") or 0.0
         w = _attr_float(element, "width")
         h = _attr_float(element, "height")
-        if w is None or h is None:
+        if w is None or h is None or w < 0.0 or h < 0.0:
             return [], True, False
-        return [(x, y), (x + w, y + h)], True, True
+        return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)], True, True
     if tag == "line":
         pts = [(_attr_float(element, "x1") or 0.0, _attr_float(element, "y1") or 0.0), (_attr_float(element, "x2") or 0.0, _attr_float(element, "y2") or 0.0)]
         return pts, False, True
@@ -931,7 +1027,7 @@ def _element_geometry(element: ET.Element, tag: str) -> tuple[list[tuple[float, 
         numbers = [float(item) for item in re.findall(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?", raw_points)]
         pts = list(zip(numbers[0::2], numbers[1::2]))
         if tag == "polygon":
-            return pts, True, True  # a polygon is closed by definition
+            return pts, True, True
         return pts, False, True
     return None
 
@@ -952,10 +1048,13 @@ def _walk_svg(
     panel: str | None,
     output: list[dict[str, Any]],
     hinge_zone: bool = False,
+    transform: Affine2D = IDENTITY_2D,
 ) -> None:
     tag = element.tag.rsplit("}", 1)[-1].lower()
     stroke = _stroke_of(element) or stroke
     panel = element.get("data-panel") or panel
+    local_tf = _parse_svg_transform(element.get("transform"))
+    cur_tf = _mul_affine(transform, local_tf)
     is_hinge = hinge_zone or (
         str(element.get("data-hinge-zone", "")).strip().lower() in {"true", "1", "yes"}
         or str(element.get("data-layer", "")).strip().lower() == "hinge_zone"
@@ -968,6 +1067,11 @@ def _walk_svg(
                 break
     if tag in SVG_CUT_TAGS:
         geometry = _element_geometry(element, tag)
+        if geometry is not None:
+            pts, closed, parsed = geometry
+            if cur_tf != IDENTITY_2D and pts:
+                pts = [_apply_affine(cur_tf, p) for p in pts]
+            geometry = (pts, closed, parsed)
         output.append({
             "tag": tag,
             "stroke": stroke,
@@ -975,13 +1079,334 @@ def _walk_svg(
             "hinge_zone": is_hinge,
             "geometry": geometry,
             "order": len(output),
+            "id": element_id,
         })
     for child in element:
-        _walk_svg(child, stroke, panel, output, hinge_zone=is_hinge)
+        _walk_svg(child, stroke, panel, output, hinge_zone=is_hinge, transform=cur_tf)
+
+
+# --- 2D Computational Geometry Helpers (pure stdlib) ---
+
+def _clean_polygon(pts: list[tuple[float, float]], tol: float = 1e-6) -> list[tuple[float, float]]:
+    out: list[tuple[float, float]] = []
+    for p in pts:
+        if not out or math.hypot(p[0] - out[-1][0], p[1] - out[-1][1]) > tol:
+            out.append(p)
+    if len(out) > 1 and math.hypot(out[0][0] - out[-1][0], out[0][1] - out[-1][1]) <= tol:
+        out.pop()
+    return out
+
+
+def _bbox_disjoint(b1: list[float], b2: list[float], pad: float = 0.0) -> bool:
+    return (
+        b1[2] < b2[0] - pad
+        or b2[2] < b1[0] - pad
+        or b1[3] < b2[1] - pad
+        or b2[3] < b1[1] - pad
+    )
+
+
+def _point_to_segment_dist(p: tuple[float, float], a: tuple[float, float], b: tuple[float, float]) -> float:
+    px, py = p
+    ax, ay = a
+    bx, by = b
+    dx, dy = bx - ax, by - ay
+    len2 = dx * dx + dy * dy
+    if len2 <= 1e-18:
+        return math.hypot(px - ax, py - ay)
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / len2))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+
+def _point_to_polygon_boundary_dist(p: tuple[float, float], poly: list[tuple[float, float]]) -> float:
+    n = len(poly)
+    if n < 2:
+        return float("inf")
+    best = float("inf")
+    for i in range(n):
+        d = _point_to_segment_dist(p, poly[i], poly[(i + 1) % n])
+        if d < best:
+            best = d
+    return best
+
+
+def _point_in_polygon_ray(p: tuple[float, float], poly: list[tuple[float, float]]) -> bool:
+    x, y = p
+    inside = False
+    n = len(poly)
+    j = n - 1
+    for i in range(n):
+        xi, yi = poly[i]
+        xj, yj = poly[j]
+        if ((yi > y) != (yj > y)) and (x < (xj - xi) * (y - yi) / (yj - yi + 1e-30) + xi):
+            inside = not inside
+        j = i
+    return inside
+
+
+def _point_in_polygon_status(p: tuple[float, float], poly: list[tuple[float, float]], tol: float = SVG_BOUNDARY_TOL_MM) -> str:
+    """Return 'on_boundary', 'inside', or 'outside' relative to closed polygon."""
+    if len(poly) < 3:
+        return "outside"
+    if _point_to_polygon_boundary_dist(p, poly) <= tol:
+        return "on_boundary"
+    return "inside" if _point_in_polygon_ray(p, poly) else "outside"
+
+
+def _segments_properly_cross(
+    a1: tuple[float, float],
+    a2: tuple[float, float],
+    b1: tuple[float, float],
+    b2: tuple[float, float],
+    tol: float = 1e-4,
+) -> bool:
+    """True when open segments (a1, a2) and (b1, b2) cross strictly in their interiors."""
+    ax, ay = a2[0] - a1[0], a2[1] - a1[1]
+    bx, by = b2[0] - b1[0], b2[1] - b1[1]
+    denom = ax * by - ay * bx
+    if abs(denom) <= 1e-12:
+        return False
+    cx, cy = b1[0] - a1[0], b1[1] - a1[1]
+    t = (cx * by - cy * bx) / denom
+    u = (cx * ay - cy * ax) / denom
+    if not (0.0 < t < 1.0 and 0.0 < u < 1.0):
+        return False
+    len_a = math.hypot(ax, ay)
+    len_b = math.hypot(bx, by)
+    if min(t, 1.0 - t) * len_a <= tol or min(u, 1.0 - u) * len_b <= tol:
+        return False
+    return True
+
+
+def _sample_shape_points(pts: list[tuple[float, float]], closed: bool) -> list[tuple[float, float]]:
+    """Vertices plus edge midpoints (and centroid for closed shapes) for robust containment/overlap tests."""
+    if not pts:
+        return []
+    samples = list(pts)
+    n = len(pts)
+    edge_count = n if closed else max(0, n - 1)
+    for i in range(edge_count):
+        p0, p1 = pts[i], pts[(i + 1) % n]
+        samples.append(((p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5))
+    if closed and n >= 3:
+        samples.append((sum(p[0] for p in pts) / n, sum(p[1] for p in pts) / n))
+    return samples
+
+
+def _polygons_overlap(
+    poly_a: list[tuple[float, float]],
+    bbox_a: list[float],
+    poly_b: list[tuple[float, float]],
+    bbox_b: list[float],
+    tol: float = SVG_OVERLAP_TOL_MM,
+) -> bool:
+    """True when two closed polygons destructively intersect (boundary crossing).
+
+    Strictly concentric / nested cutouts with zero boundary crossing (e.g. a washer
+    ring or a sub-coupon cut inside a calibration card) are allowed.
+    """
+    if len(poly_a) < 3 or len(poly_b) < 3:
+        return False
+    if _bbox_disjoint(bbox_a, bbox_b, pad=-tol):
+        return False
+    na, nb = len(poly_a), len(poly_b)
+    for i in range(na):
+        a1, a2 = poly_a[i], poly_a[(i + 1) % na]
+        for j in range(nb):
+            b1, b2 = poly_b[j], poly_b[(j + 1) % nb]
+            if _segments_properly_cross(a1, a2, b1, b2, tol=tol):
+                return True
+    # Check boundary points (vertices + edge midpoints, NOT interior centroid) so concentric rings pass
+    def _boundary_pts(poly: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        n = len(poly)
+        pts = list(poly)
+        for k in range(n):
+            p0, p1 = poly[k], poly[(k + 1) % n]
+            pts.append(((p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5))
+        return pts
+
+    statuses_a = [_point_in_polygon_status(pt, poly_b, tol=tol) for pt in _boundary_pts(poly_a)]
+    if "inside" in statuses_a and "outside" in statuses_a:
+        return True
+    statuses_b = [_point_in_polygon_status(pt, poly_a, tol=tol) for pt in _boundary_pts(poly_b)]
+    if "inside" in statuses_b and "outside" in statuses_b:
+        return True
+    return False
+
+
+def _polyline_overlaps_polygon(
+    line_pts: list[tuple[float, float]],
+    bbox_l: list[float],
+    poly: list[tuple[float, float]],
+    bbox_p: list[float],
+    tol: float = SVG_OVERLAP_TOL_MM,
+) -> bool:
+    """True when an open slit/polyline crosses the boundary of a closed cutout."""
+    if len(line_pts) < 2 or len(poly) < 3:
+        return False
+    if _bbox_disjoint(bbox_l, bbox_p, pad=-tol):
+        return False
+    np = len(poly)
+    for i in range(len(line_pts) - 1):
+        a1, a2 = line_pts[i], line_pts[i + 1]
+        for j in range(np):
+            if _segments_properly_cross(a1, a2, poly[j], poly[(j + 1) % np], tol=tol):
+                return True
+    return False
+
+
+def _evaluate_svg_geometry_rules(elements: list[dict[str, Any]]) -> dict[str, Any]:
+    """Run true 2D geometric checks: SVG-CONTAIN-01, SVG-OPEN-SLOT-01, SVG-OVERLAP-01."""
+    outers = [item for item in elements if item["layer"] == "outer_cut" and item["closed"] and len(item["poly"]) >= 3]
+    inners = [item for item in elements if item["layer"] == "inner_cut" and len(item["poly"]) >= 2]
+
+    contain_violations: list[dict[str, Any]] = []
+    open_slot_violations: list[dict[str, Any]] = []
+    overlap_violations: list[dict[str, Any]] = []
+
+    if outers and inners:
+        outers_by_panel: dict[str, list[dict[str, Any]]] = {}
+        for o in outers:
+            if o["panel"]:
+                outers_by_panel.setdefault(o["panel"], []).append(o)
+
+        for inner in inners:
+            panel = inner["panel"]
+            candidates = outers_by_panel.get(panel, []) if panel else []
+            if not candidates:
+                candidates = [o for o in outers if not _bbox_disjoint(inner["bbox"], o["bbox"], pad=1.0)]
+                if not candidates:
+                    candidates = outers
+
+            samples = _sample_shape_points(inner["poly"], closed=inner["closed"])
+            best_outer = None
+            best_inside_ratio = -1.0
+            best_statuses: list[str] = []
+            best_crosses = False
+
+            for outer in candidates:
+                opoly = outer["poly"]
+                statuses = [_point_in_polygon_status(pt, opoly, tol=SVG_BOUNDARY_TOL_MM) for pt in samples]
+                inside_or_on = sum(1 for s in statuses if s in ("inside", "on_boundary"))
+                ratio = inside_or_on / max(1, len(statuses))
+                crosses = False
+                if not _bbox_disjoint(inner["bbox"], outer["bbox"], pad=SVG_BOUNDARY_TOL_MM):
+                    ipoly = inner["poly"]
+                    ni = len(ipoly) if inner["closed"] else len(ipoly) - 1
+                    no = len(opoly)
+                    for i in range(ni):
+                        a1, a2 = ipoly[i], ipoly[(i + 1) % len(ipoly)]
+                        for j in range(no):
+                            if _segments_properly_cross(a1, a2, opoly[j], opoly[(j + 1) % no], tol=SVG_BOUNDARY_TOL_MM):
+                                crosses = True
+                                break
+                        if crosses:
+                            break
+                if ratio > best_inside_ratio or (ratio == best_inside_ratio and crosses and not best_crosses):
+                    best_inside_ratio = ratio
+                    best_outer = outer
+                    best_statuses = statuses
+                    best_crosses = crosses
+
+            outside_pts = [pt for pt, st in zip(samples, best_statuses) if st == "outside"]
+            inside_pts = [pt for pt, st in zip(samples, best_statuses) if st == "inside"]
+
+            if inner["closed"]:
+                if best_crosses or (outside_pts and inside_pts):
+                    open_slot_violations.append(
+                        {
+                            "rule": "SVG-OPEN-SLOT-01",
+                            "panel": panel or (best_outer["panel"] if best_outer else None),
+                            "inner_order": inner["order"],
+                            "outer_order": best_outer["order"] if best_outer else None,
+                            "bbox": [round(v, 3) for v in inner["bbox"]],
+                            "outside_point_count": len(outside_pts),
+                            "detail": "Closed inner cut crosses/pierces outer perimeter edge; merge as an open notch in the outer outline.",
+                        }
+                    )
+                elif outside_pts:
+                    contain_violations.append(
+                        {
+                            "rule": "SVG-CONTAIN-01",
+                            "panel": panel,
+                            "inner_order": inner["order"],
+                            "bbox": [round(v, 3) for v in inner["bbox"]],
+                            "outside_point_count": len(outside_pts),
+                            "detail": "Closed inner cut floats outside all outer panel outlines.",
+                        }
+                    )
+            else:
+                if outside_pts:
+                    contain_violations.append(
+                        {
+                            "rule": "SVG-CONTAIN-01",
+                            "panel": panel,
+                            "inner_order": inner["order"],
+                            "hinge_zone": inner["hinge_zone"],
+                            "bbox": [round(v, 3) for v in inner["bbox"]],
+                            "outside_point_count": len(outside_pts),
+                            "detail": "Open inner cut / living-hinge slit extends outside its owning outer outline.",
+                        }
+                    )
+
+    closed_inners = [item for item in inners if item["closed"] and len(item["poly"]) >= 3]
+    open_inners = [item for item in inners if not item["closed"] and len(item["poly"]) >= 2]
+
+    for i in range(len(closed_inners)):
+        a = closed_inners[i]
+        for j in range(i + 1, len(closed_inners)):
+            b = closed_inners[j]
+            if a["panel"] and b["panel"] and a["panel"] != b["panel"]:
+                continue
+            if a["key"] == b["key"]:
+                continue
+            if _polygons_overlap(a["poly"], a["bbox"], b["poly"], b["bbox"], tol=SVG_OVERLAP_TOL_MM):
+                overlap_violations.append(
+                    {
+                        "rule": "SVG-OVERLAP-01",
+                        "kind": "closed_vs_closed",
+                        "panel": a["panel"] or b["panel"],
+                        "a_order": a["order"],
+                        "b_order": b["order"],
+                        "a_bbox": [round(v, 3) for v in a["bbox"]],
+                        "b_bbox": [round(v, 3) for v in b["bbox"]],
+                    }
+                )
+
+    for slit in open_inners:
+        for closed_cut in closed_inners:
+            if slit["panel"] and closed_cut["panel"] and slit["panel"] != closed_cut["panel"]:
+                continue
+            if _polyline_overlaps_polygon(slit["poly"], slit["bbox"], closed_cut["poly"], closed_cut["bbox"], tol=SVG_OVERLAP_TOL_MM):
+                overlap_violations.append(
+                    {
+                        "rule": "SVG-OVERLAP-01",
+                        "kind": "hinge_slit_vs_closed",
+                        "panel": slit["panel"] or closed_cut["panel"],
+                        "a_order": slit["order"],
+                        "b_order": closed_cut["order"],
+                        "a_bbox": [round(v, 3) for v in slit["bbox"]],
+                        "b_bbox": [round(v, 3) for v in closed_cut["bbox"]],
+                    }
+                )
+
+    return {
+        "contain_violations": contain_violations,
+        "open_slot_violations": open_slot_violations,
+        "overlap_violations": overlap_violations,
+        "contain_violation_count": len(contain_violations),
+        "open_slot_violation_count": len(open_slot_violations),
+        "overlap_violation_count": len(overlap_violations),
+        "geometry_rule_coverage": {
+            "SVG-CONTAIN-01": "FAIL" if contain_violations else ("PASS" if outers and inners else "NOT_EVALUATED"),
+            "SVG-OPEN-SLOT-01": "FAIL" if open_slot_violations else ("PASS" if outers and closed_inners else "NOT_EVALUATED"),
+            "SVG-OVERLAP-01": "FAIL" if overlap_violations else ("PASS" if len(inners) >= 2 else "NOT_EVALUATED"),
+        },
+    }
 
 
 def analyze_nesting_svg(svg_path: Path) -> dict[str, Any]:
-    """Parse a nesting SVG and return classified cut elements and derived facts.
+    """Parse a nesting SVG and return classified cut elements, geometry audit, and derived facts.
 
     Returns ``{"ok", "error", "elements", ...}``; it never raises for bad input.
     """
@@ -1008,13 +1433,17 @@ def analyze_nesting_svg(svg_path: Path) -> dict[str, Any]:
         if not parsed or not points:
             unparsed += 1
             continue
-        xs = [point[0] for point in points]
-        ys = [point[1] for point in points]
+        poly = _clean_polygon(points) if closed else list(points)
+        if not poly:
+            unparsed += 1
+            continue
+        xs = [point[0] for point in poly]
+        ys = [point[1] for point in poly]
         key: tuple[Any, ...]
         if item["tag"] in ("circle", "ellipse"):
             key = (item["tag"], round((min(xs) + max(xs)) / 2, 3), round((min(ys) + max(ys)) / 2, 3), round(max(xs) - min(xs), 3), round(max(ys) - min(ys), 3))
         else:
-            key = (item["tag"], tuple(sorted((round(px, 3), round(py, 3)) for px, py in points)))
+            key = (item["tag"], tuple(sorted((round(px, 3), round(py, 3)) for px, py in poly)))
         elements.append(
             {
                 "order": item["order"],
@@ -1024,6 +1453,7 @@ def analyze_nesting_svg(svg_path: Path) -> dict[str, Any]:
                 "panel": item["panel"],
                 "hinge_zone": bool(item.get("hinge_zone")),
                 "closed": closed,
+                "poly": poly,
                 "bbox": [min(xs), min(ys), max(xs), max(ys)],
                 "key": key,
             }
@@ -1061,6 +1491,8 @@ def analyze_nesting_svg(svg_path: Path) -> dict[str, Any]:
         box = item["bbox"]
         overall = list(box) if overall is None else [min(overall[0], box[0]), min(overall[1], box[1]), max(overall[2], box[2]), max(overall[3], box[3])]
 
+    geom_audit = _evaluate_svg_geometry_rules(elements)
+
     result.update(
         {
             "ok": True,
@@ -1080,9 +1512,95 @@ def analyze_nesting_svg(svg_path: Path) -> dict[str, Any]:
             "panel_boxes": {name: [round(v, 6) for v in box] for name, box in panel_boxes.items()},
             "cut_bbox": [round(v, 6) for v in overall] if overall else None,
             "layers_classified": sorted({item["layer"] for item in elements if item["layer"]}),
+            "geometry_audit": geom_audit,
         }
     )
     return result
+
+
+def _render_svg_qa_preview(analysis: dict[str, Any], out_png: Path) -> tuple[bool, str | None]:
+    """Optional visual QA PNG renderer (uses matplotlib if available, no hard dependency)."""
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        from matplotlib.patches import Rectangle
+    except Exception as exc:  # pragma: no cover
+        return False, f"matplotlib unavailable for --render: {exc}"
+
+    elements = analysis.get("elements", [])
+    bbox = analysis.get("cut_bbox")
+    if not elements or not bbox:
+        return False, "No cut elements to render."
+
+    pad = 8.0
+    x0, y0, x1, y1 = bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad
+    w_mm, h_mm = max(x1 - x0, 10.0), max(y1 - y0, 10.0)
+    aspect = h_mm / w_mm
+    fig_w = 10.0
+    fig_h = max(3.5, min(10.0, fig_w * aspect))
+    fig, ax = plt.subplots(figsize=(fig_w, fig_h), dpi=160)
+    ax.set_facecolor("#fafafa")
+
+    layer_colors = {"outer_cut": "#e53935", "inner_cut": "#1e88e5", "engrave": "#43a047"}
+    for el in elements:
+        poly = el.get("poly") or []
+        if len(poly) < 2:
+            continue
+        xs = [p[0] for p in poly]
+        ys = [p[1] for p in poly]
+        if el["closed"]:
+            xs.append(poly[0][0])
+            ys.append(poly[0][1])
+        color = layer_colors.get(el["layer"] or "", "#888888")
+        lw = 1.2 if el["layer"] == "outer_cut" else 0.9
+        ax.plot(xs, ys, color=color, linewidth=lw)
+
+    geom = analysis.get("geometry_audit", {})
+    highlight_styles = [
+        ("contain_violations", "#ff6d00"),
+        ("open_slot_violations", "#d500f9"),
+        ("overlap_violations", "#ff1744"),
+    ]
+    for key, color in highlight_styles:
+        for item in geom.get(key, []):
+            b = item.get("bbox") or item.get("a_bbox")
+            if not b:
+                continue
+            rect = Rectangle(
+                (b[0] - 0.8, b[1] - 0.8),
+                max(b[2] - b[0] + 1.6, 2.0),
+                max(b[3] - b[1] + 1.6, 2.0),
+                linewidth=1.5,
+                edgecolor=color,
+                facecolor=color,
+                alpha=0.18,
+            )
+            ax.add_patch(rect)
+
+    ax.set_xlim(x0, x1)
+    ax.set_ylim(y1, y0)
+    ax.set_aspect("equal", adjustable="box")
+    ax.set_xlabel("X (mm)")
+    ax.set_ylabel("Y (mm)")
+    n_err = (
+        geom.get("contain_violation_count", 0)
+        + geom.get("open_slot_violation_count", 0)
+        + geom.get("overlap_violation_count", 0)
+    )
+    ax.set_title(
+        f"Laser Gate SVG QA: {Path(analysis['path']).name} | "
+        f"CONTAIN={geom.get('contain_violation_count', 0)} "
+        f"OPEN-SLOT={geom.get('open_slot_violation_count', 0)} "
+        f"OVERLAP={geom.get('overlap_violation_count', 0)} "
+        f"({'FAIL' if n_err else 'CLEAN'})",
+        fontsize=10,
+    )
+    ax.grid(True, linestyle=":", alpha=0.35)
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_png, bbox_inches="tight")
+    plt.close(fig)
+    return True, None
 
 
 def _check_svg(
@@ -1092,6 +1610,8 @@ def _check_svg(
     failures: list[str],
     warnings: list[str],
     evaluated: set[str],
+    *,
+    render_path: Path | None = None,
 ) -> dict[str, Any]:
     evaluated.update({"LASER-NEST-01", "LASER-NEST-02"})
     report: dict[str, Any] = {"path": str(svg_path)}
@@ -1135,7 +1655,35 @@ def _check_svg(
     if counts["inner_cut"] == 0 and counts["outer_cut"]:
         _warn(warnings, "LASER-NEST-02", "The SVG has no blue inner-cut geometry; inner-first ordering is vacuous.", "E4_layout")
 
-    # Panel spacing and bed margin from real geometry when panel groups exist.
+    geom = analysis["geometry_audit"]
+    if geom["contain_violation_count"]:
+        panels_hit = sorted({str(v.get("panel") or "<unnamed>") for v in geom["contain_violations"]})
+        _fail(
+            failures,
+            "SVG-CONTAIN-01",
+            f"{geom['contain_violation_count']} inner cut(s) lie outside their owning outer cut outline "
+            f"(panels: {', '.join(panels_hit[:6])}); cuts in waste air or poking past panel edges ruin the sheet.",
+            "E4_layout",
+        )
+    if geom["open_slot_violation_count"]:
+        panels_hit = sorted({str(v.get("panel") or "<unnamed>") for v in geom["open_slot_violations"]})
+        _fail(
+            failures,
+            "SVG-OPEN-SLOT-01",
+            f"{geom['open_slot_violation_count']} closed inner cut(s) pierce/straddle an outer perimeter edge "
+            f"(panels: {', '.join(panels_hit[:6])}); edge-entry slots must be merged as open notches in the red outer outline.",
+            "E4_layout",
+        )
+    if geom["overlap_violation_count"]:
+        panels_hit = sorted({str(v.get("panel") or "<unnamed>") for v in geom["overlap_violations"]})
+        _fail(
+            failures,
+            "SVG-OVERLAP-01",
+            f"{geom['overlap_violation_count']} inner cut pair(s) intersect/overlap each other "
+            f"(panels: {', '.join(panels_hit[:6])}); overlapping cuts destroy mounting holes, detach islands, or sever hinge bridges.",
+            "E4_layout",
+        )
+
     boxes = analysis["panel_boxes"]
     panels = [(name, (box[0], box[1], box[2] - box[0], box[3] - box[1])) for name, box in boxes.items()]
     if len(panels) >= 2:
@@ -1151,7 +1699,58 @@ def _check_svg(
             evaluated,
             "E4_layout",
         )
+    if render_path is not None:
+        ok, err = _render_svg_qa_preview(analysis, render_path)
+        report["render_preview"] = {"path": str(render_path), "ok": ok, "error": err}
+        if not ok and err:
+            _warn(warnings, "LASER-NEST-01", f"SVG QA preview skipped: {err}", "E4_layout")
     return report
+
+
+def check_svg_only(
+    svg_path: str | Path,
+    *,
+    bed_mm: tuple[float, float] | None = None,
+    margin_mm: float | None = None,
+    render_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Audit a standalone nesting SVG without requiring a laser-spec.json."""
+    failures: list[str] = []
+    warnings: list[str] = []
+    evaluated: set[str] = set()
+    svg_report = _check_svg(
+        Path(svg_path),
+        bed_mm,
+        margin_mm,
+        failures,
+        warnings,
+        evaluated,
+        render_path=Path(render_path) if render_path is not None else None,
+    )
+    return {
+        "status": "FAIL" if failures else ("WARN" if warnings else "PASS"),
+        "failure_count": len(failures),
+        "warning_count": len(warnings),
+        "failures": failures,
+        "warnings": warnings,
+        "metrics": {
+            "svg": svg_report,
+            "svg_geometry_rule_coverage": svg_report.get("geometry_audit", {}).get("geometry_rule_coverage", {}),
+        },
+    }
+
+
+def _resolve_sibling_svg(spec_path: Path) -> Path | None:
+    """Auto-discover a sibling .svg for '<name>-spec.json' or '<name>.json'."""
+    candidates: list[Path] = []
+    stem = spec_path.stem
+    if stem.endswith("-spec"):
+        candidates.append(spec_path.with_name(stem[:-5] + ".svg"))
+    candidates.append(spec_path.with_suffix(".svg"))
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
 
 
 def _check_nesting(
@@ -1286,7 +1885,12 @@ def _rule_coverage(evaluated: set[str], failures: list[str], warnings: list[str]
     return coverage
 
 
-def check_laser_spec(spec: dict[str, Any], svg_path: str | Path | None = None) -> dict[str, Any]:
+def check_laser_spec(
+    spec: dict[str, Any],
+    svg_path: str | Path | None = None,
+    *,
+    render_path: str | Path | None = None,
+) -> dict[str, Any]:
     """Evaluate a laser specification (and optional nesting SVG); return the standard JSON report."""
     failures: list[str] = []
     warnings: list[str] = []
@@ -1358,7 +1962,15 @@ def check_laser_spec(spec: dict[str, Any], svg_path: str | Path | None = None) -
         bed_values = [_as_float(item) for item in bed_raw] if isinstance(bed_raw, (list, tuple)) and len(bed_raw) == 2 else []
         bed_for_svg = (float(bed_values[0]), float(bed_values[1])) if all(value is not None and value > 0 for value in bed_values) else None
         margin_for_svg = _optional_number(nesting, ("margin_mm", "bed_margin_mm")) if isinstance(nesting, dict) else None
-        svg_report = _check_svg(Path(svg_path), bed_for_svg, margin_for_svg, failures, warnings, evaluated)
+        svg_report = _check_svg(
+            Path(svg_path),
+            bed_for_svg,
+            margin_for_svg,
+            failures,
+            warnings,
+            evaluated,
+            render_path=Path(render_path) if render_path is not None else None,
+        )
 
     nesting_report, _ = _check_nesting(
         nesting,
@@ -1410,20 +2022,31 @@ def _input_error_report(message: str) -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Zero-dependency laser-cutting enclosure gate (laser-enclosure)")
-    parser.add_argument("spec", type=Path, help="Path to laser-spec.json")
+    parser.add_argument("spec", type=Path, help="Path to laser-spec.json or a standalone nesting .svg")
     parser.add_argument("--svg", type=Path, default=None, help="Nesting SVG to verify (red outer / blue inner / green engrave, 1 unit = 1 mm)")
+    parser.add_argument("--no-auto-svg", action="store_true", help="Disable automatic sibling .svg lookup when checking a JSON spec")
+    parser.add_argument("--render", type=Path, default=None, help="Optional PNG path for a color-coded SVG QA preview with violation highlights")
     parser.add_argument("--out", type=Path, default=None, help="Also write the standard JSON report to this path")
     args = parser.parse_args(argv)
 
-    try:
-        spec = json.loads(args.spec.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        report = _input_error_report(f"Cannot read/parse laser specification '{args.spec}': {exc}")
+    if args.spec.suffix.lower() == ".svg":
+        try:
+            report = check_svg_only(args.spec, render_path=args.render)
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError) as exc:
+            report = _input_error_report(f"SVG gate evaluation aborted: {type(exc).__name__}: {exc}")
     else:
         try:
-            report = check_laser_spec(spec, svg_path=args.svg)
-        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError) as exc:  # defensive: never crash into a silent pass
-            report = _input_error_report(f"Gate evaluation aborted on malformed input: {type(exc).__name__}: {exc}")
+            spec = json.loads(args.spec.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            report = _input_error_report(f"Cannot read/parse laser specification '{args.spec}': {exc}")
+        else:
+            svg_target = args.svg
+            if svg_target is None and not args.no_auto_svg:
+                svg_target = _resolve_sibling_svg(args.spec)
+            try:
+                report = check_laser_spec(spec, svg_path=svg_target, render_path=args.render)
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError) as exc:  # defensive: never crash into a silent pass
+                report = _input_error_report(f"Gate evaluation aborted on malformed input: {type(exc).__name__}: {exc}")
 
     if args.out is not None:
         try:

@@ -21,6 +21,7 @@
 | Q-0009 | P2 | AI-06、FA-00 | AI 参与后，哪些基础技能仍需亲手训练，哪些只要求审核能力？ | 人类最低能力清单的实验化评价方案 | queued |
 | Q-0010 | P2 | AI-08、AI-09 | 如何表示结论冲突、版本替代、经验失效和资源弃用，而不丢失历史？ | 冲突／替代关系的最小数据示例 | queued |
 | Q-0011 | P1 | AI-04、FA-02、FA-03 | 如何将「AI 30 秒 WOW 外观流 + 有机外衣/参数化 COTS 内胆混合管线」与真实 Image-to-3D 网格（自动水密抽壳、锥形免内撑承插口、QEM 减面）整合进主线？ | 已完成 [RES-0020](../research/RES-0020-ai-wow-id-and-hybrid-organic-shell-pipeline.md)、[EXP-0104](../experiments/EXP-0104-star-nightlight-hybrid-shell.md)（E3 实物闭环）、[EXP-0105](../experiments/EXP-0105-cloud-nightlight-hybrid-reuse.md)（云朵跨形态零改模复用）、通用引擎 `tools/fab_cad/organic_shell.py`、可选适配器 `tools/adapters/image_to_3d/`、`dfm_gate.py` 低 Z 内腔悬垂告警与 `build_cockpit.py` 浏览器 CMF/透视内胆升级，[LSN-0033](lessons/LSN-0033-hybrid-organic-shell-and-parametric-cots-chassis-e3.md) 已晋级 `validated_pattern` | validated |
+| Q-0012 | P2 | AI-02、AI-04、FA-01 | 能否用 1 MB 零依赖路径追踪引擎 [Bndrwe/bob](https://github.com/bndrwe/bob)（兼容 Sculta-Pipe）作为 `tools/adapters/` 可选离线写实渲染器，补齐 Stage 1 `clay_fallback` 无生图 API 时的工业设计渲染短板？ | 已在独立 Linux x86_64 沙盒完成 `v0.1.8`（1.1 MB）四组实测：XIAO 底座 `38.7 ms` / `shell(2.6)` 方盒 `6.9 ms` / 渐开线齿轮对 `9.2 ms`（内置 `clearance=0.0838 mm`）均全水密且 **100% 通过 `dfm_gate.py`**；但 960×720@64spp 2 核渲染需 `24–46 s`、`units("mm")` 下木纹/灯光尺度需手动调教，且仍缺 `darwin-arm64`/`win64` 二进制与 STEP 导出。结论：**不并入主线**，保留为 `SRC-BOB` 观察项，待跨平台二进制就绪或云端 Linux 服务端需要时再通过 `tools/adapters/` 接入 | watch |
 
 ## 入队规则
 

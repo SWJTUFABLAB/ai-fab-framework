@@ -19,8 +19,10 @@ if str(HERE) not in sys.path:
 
 from laser_gate import (  # noqa: E402
     RULE_IDS,
+    SVG_GEOMETRY_RULE_IDS,
     analyze_nesting_svg,
     check_laser_spec,
+    check_svg_only,
     rect_gap_mm,
 )
 
@@ -43,7 +45,7 @@ def _load_laser_primitives():
 
 laser_primitives = _load_laser_primitives()
 GATE_PATH = HERE / "laser_gate.py"
-RULE_RE = re.compile(r"LASER-[A-Z]+-\d{2}")
+RULE_RE = re.compile(r"(?:LASER|SVG)-[A-Z-]+-\d{2}")
 
 
 def pass_fixture() -> dict:
@@ -403,7 +405,10 @@ def _export_panels() -> list[dict]:
             "w_mm": 120,
             "h_mm": 80,
             "outline_mm": finger["outline_mm"],
-            "holes": [{"cx_mm": 15, "cy_mm": 15, "d_mm": 3.2}, {"outline_mm": tslot["through_outline_mm"]}],
+            "holes": [
+                {"cx_mm": 15, "cy_mm": 15, "d_mm": 3.2},
+                {"outline_mm": [[p[0] + 60.0, p[1] + 40.0] for p in tslot["through_outline_mm"]]},
+            ],
             "engraving": [{"text": "BOTTOM", "x_mm": 40, "y_mm": 40}],
         },
         {"name": "lid", "x_mm": 150, "y_mm": 10, "w_mm": 120, "h_mm": 80},
@@ -653,6 +658,202 @@ class LaserPrimitiveTests(unittest.TestCase):
             self.assertEqual(dup_report["status"], "FAIL", dup_report)
             self.assertIn("LASER-NEST-01", failure_rule_ids(dup_report))
             self.assertEqual(dup_report["metrics"]["svg"]["duplicate_cut_count"], 1)
+
+    def test_30_svg_contain_01_catches_floating_cutout_and_overhanging_hinge_slit(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="laser-svg-contain-") as temp_dir:
+            root = Path(temp_dir)
+            floating_svg = root / "floating.svg"
+            floating_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+                '<g id="layer-inner-cut" stroke="#0000FF">'
+                '<g data-panel="rib"><path d="M 120 20 L 140 20 L 140 24 L 120 24 Z"/></g>'
+                '<g data-panel="rib" data-hinge-zone="true"><line x1="75" y1="25" x2="95" y2="25"/></g>'
+                '</g>'
+                '<g id="layer-outer-cut" stroke="#FF0000">'
+                '<g data-panel="rib"><path d="M 20 10 L 80 10 L 80 60 L 20 60 Z"/></g>'
+                '</g></svg>',
+                encoding="utf-8",
+            )
+            report = check_svg_only(floating_svg)
+            self.assertEqual(report["status"], "FAIL", report)
+            self.assertIn("SVG-CONTAIN-01", failure_rule_ids(report))
+            self.assertEqual(report["metrics"]["svg"]["geometry_audit"]["contain_violation_count"], 2)
+
+    def test_31_svg_open_slot_01_catches_closed_slot_piercing_outer_border(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="laser-svg-openslot-") as temp_dir:
+            root = Path(temp_dir)
+            pierce_svg = root / "pierce.svg"
+            pierce_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+                '<g id="layer-inner-cut" stroke="#0000FF">'
+                '<g data-panel="rib"><path d="M 15 30 L 45 30 L 45 33 L 15 33 Z"/></g>'
+                '</g>'
+                '<g id="layer-outer-cut" stroke="#FF0000">'
+                '<g data-panel="rib"><path d="M 20 10 L 90 10 L 90 60 L 20 60 Z"/></g>'
+                '</g></svg>',
+                encoding="utf-8",
+            )
+            report = check_svg_only(pierce_svg)
+            self.assertEqual(report["status"], "FAIL", report)
+            self.assertIn("SVG-OPEN-SLOT-01", failure_rule_ids(report))
+            self.assertEqual(report["metrics"]["svg"]["geometry_audit"]["open_slot_violation_count"], 1)
+
+    def test_32_svg_overlap_01_catches_collisions_and_allows_concentric_ring(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="laser-svg-overlap-") as temp_dir:
+            root = Path(temp_dir)
+            collide_svg = root / "collide.svg"
+            collide_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+                '<g id="layer-inner-cut" stroke="#0000FF">'
+                '<g data-panel="base">'
+                '<circle cx="30" cy="30" r="4"/>'
+                '<path d="M 28 20 L 32 20 L 32 50 L 28 50 Z"/>'
+                '</g>'
+                '<g data-panel="base" data-hinge-zone="true"><line x1="25" y1="40" x2="40" y2="40"/></g>'
+                '</g>'
+                '<g id="layer-outer-cut" stroke="#FF0000">'
+                '<g data-panel="base"><path d="M 10 10 L 100 10 L 100 80 L 10 80 Z"/></g>'
+                '</g></svg>',
+                encoding="utf-8",
+            )
+            report = check_svg_only(collide_svg)
+            self.assertEqual(report["status"], "FAIL", report)
+            self.assertIn("SVG-OVERLAP-01", failure_rule_ids(report))
+            self.assertGreaterEqual(report["metrics"]["svg"]["geometry_audit"]["overlap_violation_count"], 2)
+
+            # Concentric nested inner cuts (washer / sub-coupon) must PASS
+            ring_svg = root / "ring.svg"
+            ring_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+                '<g id="layer-inner-cut" stroke="#0000FF">'
+                '<g data-panel="card">'
+                '<circle cx="50" cy="50" r="12"/>'
+                '<circle cx="50" cy="50" r="4"/>'
+                '</g></g>'
+                '<g id="layer-outer-cut" stroke="#FF0000">'
+                '<g data-panel="card"><path d="M 10 10 L 100 10 L 100 90 L 10 90 Z"/></g>'
+                '</g></svg>',
+                encoding="utf-8",
+            )
+            ring_report = check_svg_only(ring_svg)
+            self.assertEqual(ring_report["status"], "PASS", ring_report)
+            self.assertEqual(set(ring_report["metrics"]["svg_geometry_rule_coverage"]), set(SVG_GEOMETRY_RULE_IDS))
+
+    def test_33_cli_auto_resolves_sibling_svg_and_accepts_direct_svg(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="laser-cli-autosvg-") as temp_dir:
+            root = Path(temp_dir)
+            spec_path = root / "sheet-1-spec.json"
+            svg_path = root / "sheet-1.svg"
+            spec_path.write_text(json.dumps(pass_fixture()), encoding="utf-8")
+            svg_path.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">'
+                '<g id="layer-inner-cut" stroke="#0000FF">'
+                '<g data-panel="p1"><path d="M 5 30 L 40 30 L 40 33 L 5 33 Z"/></g>'
+                '</g>'
+                '<g id="layer-outer-cut" stroke="#FF0000">'
+                '<g data-panel="p1"><path d="M 15 15 L 80 15 L 80 70 L 15 70 Z"/></g>'
+                '</g></svg>',
+                encoding="utf-8",
+            )
+            # Passing only sheet-1-spec.json must auto-discover sheet-1.svg and FAIL SVG-OPEN-SLOT-01
+            auto_run = subprocess.run([sys.executable, str(GATE_PATH), str(spec_path)], text=True, capture_output=True, check=False)
+            self.assertEqual(auto_run.returncode, 1, auto_run.stdout + auto_run.stderr)
+            auto_rep = json.loads(auto_run.stdout)
+            self.assertIn("SVG-OPEN-SLOT-01", failure_rule_ids(auto_rep))
+
+            # Passing sheet-1.svg directly must also work
+            direct_run = subprocess.run([sys.executable, str(GATE_PATH), str(svg_path)], text=True, capture_output=True, check=False)
+            self.assertEqual(direct_run.returncode, 1, direct_run.stdout + direct_run.stderr)
+            direct_rep = json.loads(direct_run.stdout)
+            self.assertIn("SVG-OPEN-SLOT-01", failure_rule_ids(direct_rep))
+
+    def test_34_waffle_rib_panel_spec_open_notches_and_ligament_guard(self) -> None:
+        rib = laser_primitives.waffle_rib_panel_spec(
+            120.0,
+            80.0,
+            3.0,
+            slots=[
+                {"edge": "top", "pos_mm": 30.0, "depth_mm": 35.0},
+                {"edge": "top", "pos_mm": 90.0, "depth_mm": 35.0, "angle_deg": 60.0},
+            ],
+            kerf_mm=0.15,
+            wavy_edge={"edge": "bottom", "amplitude_mm": 8.0, "cycles": 1.5},
+        )
+        self.assertTrue(rib["topology_contract"]["closed_outline"])
+        self.assertTrue(rib["topology_contract"]["open_notches_merged"])
+        self.assertEqual(rib["holes"], [])
+        # 60 deg slot must be wider than 90 deg slot (t / sin(60) > t)
+        self.assertGreater(rib["slots"][1]["drawn_slot_w_mm"], rib["slots"][0]["drawn_slot_w_mm"])
+        self.assertAlmostEqual(rib["slots"][0]["drawn_slot_w_mm"], 3.0 - 0.15, places=5)
+        # Reject too-deep slot leaving < 5 mm ligament
+        with self.assertRaises(ValueError):
+            laser_primitives.waffle_rib_panel_spec(120.0, 80.0, 3.0, slots=[{"edge": "top", "pos_mm": 60.0, "depth_mm": 78.0}])
+        # Reject colliding opposing slots
+        with self.assertRaises(ValueError):
+            laser_primitives.waffle_rib_panel_spec(
+                120.0, 80.0, 3.0,
+                slots=[{"edge": "top", "pos_mm": 60.0, "depth_mm": 40.0}, {"edge": "bottom", "pos_mm": 60.0, "depth_mm": 38.0}],
+            )
+
+    def test_35_laminated_layer_panel_spec_poka_yoke_and_clearance_guard(self) -> None:
+        layer = laser_primitives.laminated_layer_panel_spec(
+            120.0,
+            80.0,
+            3.0,
+            corner_r_mm=4.0,
+            dowel_d_mm=3.0,
+            bolt_holes=[{"cx_mm": 12.0, "cy_mm": 68.0, "d_mm": 3.2}, {"cx_mm": 108.0, "cy_mm": 12.0, "d_mm": 3.2}],
+            cavity_mm={"x_mm": 35.0, "y_mm": 22.0, "w_mm": 50.0, "h_mm": 36.0},
+        )
+        self.assertTrue(layer["poka_yoke_asymmetric"])
+        self.assertEqual(layer["dowel_count"], 2)
+        self.assertEqual(layer["bolt_count"], 2)
+        self.assertEqual(len(layer["holes"]), 5)  # 2 dowels + 2 bolts + 1 cavity
+        # Reject colliding bolt hole inside cavity
+        with self.assertRaises(ValueError):
+            laser_primitives.laminated_layer_panel_spec(
+                120.0, 80.0, 3.0,
+                bolt_holes=[{"cx_mm": 50.0, "cy_mm": 40.0, "d_mm": 3.2}],
+                cavity_mm={"x_mm": 35.0, "y_mm": 22.0, "w_mm": 50.0, "h_mm": 36.0},
+            )
+
+    def test_36_cantilever_snap_and_beyond_box_primitives_pass_svg_gate(self) -> None:
+        snap = laser_primitives.cantilever_snap_panel_spec(
+            90.0, 60.0, 3.0, edge="top", arm_len_mm=24.0, root_w_mm=4.5, tip_w_mm=3.0, hook_overhang_mm=1.6, root_radius_mm=1.2
+        )
+        self.assertTrue(snap["topology_contract"]["closed_outline"])
+        self.assertLessEqual(snap["snap_metrics"]["estimated_root_strain"], 0.025)
+        # Reject sharp root radius < 1.0 mm and over-strained stiff cantilever
+        with self.assertRaises(ValueError):
+            laser_primitives.cantilever_snap_panel_spec(90.0, 60.0, 3.0, root_radius_mm=0.4)
+        with self.assertRaises(ValueError):
+            laser_primitives.cantilever_snap_panel_spec(90.0, 60.0, 3.0, arm_len_mm=12.0, root_w_mm=4.5)
+
+        rib = laser_primitives.waffle_rib_panel_spec(
+            100.0, 70.0, 3.0,
+            slots=[{"edge": "top", "pos_mm": 30.0, "depth_mm": 30.0}, {"edge": "top", "pos_mm": 70.0, "depth_mm": 30.0}],
+            wavy_edge={"edge": "bottom", "amplitude_mm": 6.0, "cycles": 1.5},
+        )
+        layer = laser_primitives.laminated_layer_panel_spec(
+            100.0, 70.0, 3.0, corner_r_mm=3.0, cavity_mm={"x_mm": 30.0, "y_mm": 20.0, "w_mm": 40.0, "h_mm": 30.0}
+        )
+        with tempfile.TemporaryDirectory(prefix="laser-beyond-box-") as temp_dir:
+            svg_path = Path(temp_dir) / "beyond-box.svg"
+            laser_primitives.export_panels_to_svg(
+                [
+                    {"name": "waffle_rib", "x_mm": 15, "y_mm": 20, "w_mm": 100, "h_mm": 70, "outline_mm": rib["outline_mm"]},
+                    {"name": "lam_base", "x_mm": 130, "y_mm": 15, "w_mm": 100, "h_mm": 70, "outline_mm": layer["outline_mm"], "holes": layer["holes"]},
+                    {"name": "snap_lid", "x_mm": 245, "y_mm": 15, "w_mm": 90, "h_mm": 60, "outline_mm": snap["outline_mm"]},
+                ],
+                [400, 200],
+                svg_path,
+            )
+            report = check_svg_only(svg_path, bed_mm=(400.0, 200.0), margin_mm=10.0)
+            self.assertEqual(report["status"], "PASS", report)
+            self.assertEqual(report["failure_count"], 0)
+            self.assertEqual(report["metrics"]["svg"]["geometry_audit"]["contain_violation_count"], 0)
+            self.assertEqual(report["metrics"]["svg"]["geometry_audit"]["open_slot_violation_count"], 0)
+            self.assertEqual(report["metrics"]["svg"]["geometry_audit"]["overlap_violation_count"], 0)
 
 
 if __name__ == "__main__":

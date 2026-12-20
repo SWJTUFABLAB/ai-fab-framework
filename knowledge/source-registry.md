@@ -25,6 +25,7 @@
 | SRC-EMBEDGYM | [EmbedGym (arXiv:2611.21845v1)](https://arxiv.org/html/2611.21845v1) | 学术基准论文 | FA-03、FA-05、AI-01、AI-04、AI-05 | 嵌入式仿真/HIL 评测与数据手册驱动生成开源进展 | P1 | 里程碑复核 | 2026-12-03 | watch |
 | SRC-FAB-STUDENT-SITES | [Fab Academy 学员站点（2024–2026 三届 597 人）](https://fabacademy.org/2025/people.html) | 学员一手实录 | FA-01～FA-18（重点 FA-05、FA-07、FA-08、FA-11、FA-14、FA-16） | 新增/更新 System Integration、Final Project、Input/Output Devices 页面与实验室小组实测表 | P0 | 里程碑复核 | 2026-12-05 | active |
 | SRC-FAB-NUEVAL | [Fab Academy 评估标准（Final Project / System Integration / General Essentials / Electronics Design）](https://fabacademy.org/2025/nueval/project_requirements.html) | 官方评估标准 | FA-14、FA-16、FA-18 | 15 问、BOM/视频/幻灯片要求与 packaging 定义变更 | P1 | 里程碑复核 | 2026-12-05 | active |
+| SRC-BOB | [Bndrwe/bob](https://github.com/bndrwe/bob) | 开源 3D 建模与路径追踪引擎（MIT，Rattle 单文件 1.02 MB，兼容 Sculta-Pipe） | FA-01、FA-02、AI-02、AI-04 | 发布原生 `darwin-arm64` / `win64` 二进制、版本升至 `v0.3+` 或新增 STEP/3MF 导出 | P2 | 里程碑复核 | 2026-12-19 | watch |
 
 ## 待登记的来源类别
 
@@ -50,3 +51,4 @@
 | 2026-12-04 | SRC-BUILD123D～SRC-EMBEDGYM | 完成首轮前沿技术调研，登记 8 组 P0/P1 一手工具与基准论文来源，并生成 `RES-0001`～`RES-0008` | 支撑 `Q-0002`、`Q-0003`、`Q-0004`、`Q-0006` 进入本地复现实验阶段 |
 | 2026-12-05 | SRC-FAB-STUDENT-SITES、SRC-FAB-NUEVAL | 新增两条例外来源：学员一手实录站点（2024–2026 三届）与官方评估标准；同步证伪「GitLab 源码捷径」 | 生成 `RES-0011`～`RES-0013` 与 `LSN-0009`～`LSN-0012`，回写 `FA-05`（新增网络连通图 DRC 与铣板间距门禁）；全部为 `evidence: E1` |
 | 2026-12-05 | SRC-FAB-STUDENT-SITES | 补完 2024 届定向交叉验证（`extractions-2024.jsonl` 9 条 / 7 URL；三届合计 79 条抽取、38 位独立学员） | 新建 `FA-11`（机械／机器设计）与 `FA-14`（系统集成）draft 卡（`maturity: M1` / `evidence: E1`）；把限位完整包络、嵌入式光学视窗、线缆出口净空与 EE 标准接线图、PCB 网络连通图（BFS/并查集零孤岛）回写为 `AGENTS.md` §2.1 第 7–9 条与第 6 项硬 DRC；4 张 LSN 与 2 张新技能卡均未升级 |
+| 2026-12-19 | SRC-BOB | 新增 `Bndrwe/bob`（`v0.1.5`，MIT，1.02 MB 单文件 Sculta 兼容建模 + CPU 路径追踪渲染器）为 `watch` 项 | 记入研究队列 `Q-0012`，待官方发布原生 `darwin-arm64`/`win64` 二进制且版本趋稳后，评估通过 `tools/adapters/` 接入作为 Stage 1 离线写实渲染适配器 |

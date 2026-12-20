@@ -60,8 +60,8 @@
 | 知识资产层 | 规模与目录 | 解决的核心工程问题 |
 |---|---|---|
 | **10 套垂类工程域包** | `knowledge/domains/` + `catalog/<domain>/` + 专用门禁 | 覆盖 **电源锂电、激光护罩、桌面 IoT、微型无人机、传动机构、声学音频、光学透光、户外防雨、CNC 铣削夹具、高功率散热**，将领域物理红线（如推重比、干湿围堰、透波窗厚、散热通道）编码为可执行规则 |
-| **32 张实证避坑经验卡 & 5 篇阶段复盘** | `knowledge/lessons/LSN-0001~0032`、`knowledge/reviews/REVIEW-0001~0005` | 全部源于真实项目与人机盲测对标（如 KiCad 9 `ZONE_FILLER` 防段错误、非凸环形放样防封盘、旋钮轴入盲孔深度、单主干灰模优先渲染与无生图降级 `LSN-0032`），并配套项目级 `log/pitfalls.yaml` 活体账本持续回流 |
-| **19 篇前沿调研卡 & Fab Academy 三届案例收割** | `research/RES-0001~0019`、`knowledge/harvest/`（2024–2026） | 跟踪并本地实测 AI+CAD/EDA 前沿管线（轮廓保真、Sculta Rust B-Rep、双引擎 PCB、多工具箱适配器架构 `RES-0019`），同时拆解 Fab Academy 2024–2026 人类学员真实作品，把“人类作者赢在哪”转化为硬门禁 |
+| **34 张实证避坑经验卡 & 5 篇阶段复盘** | `knowledge/lessons/LSN-0001~0034`、`knowledge/reviews/REVIEW-0001~0005` | 全部源于真实项目与人机盲测对标（如 KiCad 9 `ZONE_FILLER` 防段错误、非凸环形放样防封盘、有机外壳+参数化内胆混合管线 `LSN-0033`、激光 SVG 真几何硬门禁与非盒子原语 `LSN-0034`），并配套项目级 `log/pitfalls.yaml` 活体账本持续回流 |
+| **21 篇前沿调研卡 & Fab Academy 三届案例收割** | `research/RES-0001~0021`、`knowledge/harvest/`（2024–2026） | 跟踪并本地实测 AI+CAD/EDA 前沿管线（轮廓保真、Sculta Rust B-Rep、双引擎 PCB、有机外壳混合管线 `RES-0020`、激光切割结构谱系与 Fab Academy 收割 `RES-0021`），同时拆解 Fab Academy 2024–2026 人类学员真实作品，把“人类作者赢在哪”转化为硬门禁 |
 | **116 张实测 COTS 卡 & 68 款 3D 实模** | `catalog/seeed-cots/`、`catalog/models/seeed/`、`catalog/tolerances.yaml` | 标注 `E0–E3` 证据等级、真实孔距与实验室 3D 打印/激光公差基线；68 款归一化多材质 `.glb` 实模（含 16 款几何标定接口坐标）支撑真实网格碰撞/插拔门禁与 2D/3D 物理接线同源生成 |
 
 ---
@@ -195,8 +195,8 @@ AI 时代最稀缺的不是“更会聊天的模型”，而是**一线教师用
 ├── tools/                # 确定性工具链（fab_render / fab_gates / fab_cockpit v2.1 / fab_pcb 含 JLCPCB SMT BOM/CPL / fab_sch / fab_cad / fab_wiring / fab_models / adapters 专业工具箱适配层）
 ├── evals/                # Fab Academy 影子盲测题库与自动评分裁判脚本
 ├── projects/             # 端到端数字制造标杆项目（Project 01 机械含羞草全套日志与制造包）
-├── knowledge/            # 32 条实证经验卡（LSN-0001~0032）、5 篇阶段复盘（REVIEW-0001~0005）、10 套域包与 Fab Academy 2024–2026 收割
-├── research/             # 前沿 AI + EDA/CAD 调研证据卡（RES-0001~0019）
+├── knowledge/            # 34 条实证经验卡（LSN-0001~0034）、5 篇阶段复盘（REVIEW-0001~0005）、10 套域包与 Fab Academy 2024–2026 收割
+├── research/             # 前沿 AI + EDA/CAD 调研证据卡（RES-0001~0021）
 ├── skills/               # Fab Academy 2026 能力骨架与技能点卡片
 ├── context/              # 柴火实验室设备、材料与板厂工艺基线（Lab Profile）
 ├── docs/                 # 上手指南、教师演示节奏卡与系统架构文档（ARCH v0.3）

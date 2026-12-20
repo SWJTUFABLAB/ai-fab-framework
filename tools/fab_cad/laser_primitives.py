@@ -430,6 +430,512 @@ def living_hinge_pattern_spec(
 
 
 # --------------------------------------------------------------------------
+# Beyond-box maker primitives: waffle rib, laminated layer, cantilever snap
+# --------------------------------------------------------------------------
+
+def _rounded_rect_points(x0: float, y0: float, x1: float, y1: float, r: float, arc_steps: int = 6) -> list[list[float]]:
+    if r <= 1e-9:
+        return _dedupe([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+    r = min(r, (x1 - x0) * 0.5, (y1 - y0) * 0.5)
+    pts: list[tuple[float, float]] = []
+    corners = [
+        (x1 - r, y0 + r, -math.pi / 2.0, 0.0),
+        (x1 - r, y1 - r, 0.0, math.pi / 2.0),
+        (x0 + r, y1 - r, math.pi / 2.0, math.pi),
+        (x0 + r, y0 + r, math.pi, 1.5 * math.pi),
+    ]
+    for cx, cy, a0, a1 in corners:
+        for k in range(arc_steps + 1):
+            ang = a0 + (a1 - a0) * (k / arc_steps)
+            pts.append((cx + r * math.cos(ang), cy + r * math.sin(ang)))
+    return _dedupe(pts)
+
+
+def waffle_rib_panel_spec(
+    w_mm: float,
+    h_mm: float,
+    thickness_mm: float,
+    slots: Sequence[dict[str, Any]],
+    *,
+    kerf_mm: float = 0.15,
+    fit_clearance_mm: float = 0.0,
+    lead_in_chamfer_mm: float = 0.8,
+    min_ligament_mm: float | None = None,
+    wavy_edge: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Return a waffle / egg-crate rib panel with true open cross-lap notches in the outer polygon.
+
+    Each slot dict specifies ``edge`` ('top'|'bottom'|'left'|'right'), ``pos_mm``
+    (center coordinate along that edge), ``depth_mm`` (cut depth into panel), and
+    optional ``angle_deg`` (default 90.0; angled ribs widen the effective opening
+    to ``thickness_mm / sin(angle_deg)``). Drawn slot width is kerf-compensated:
+    ``slot_drawn = t_eff - kerf_mm + fit_clearance_mm`` so the finished cut width
+    equals ``t_eff + fit_clearance_mm``. Optional ``wavy_edge`` adds a sinusoidal
+    profile to an unslotted 'top' or 'bottom' edge.
+    """
+    width = _positive(w_mm, "w_mm")
+    height = _positive(h_mm, "h_mm")
+    thickness = _positive(thickness_mm, "thickness_mm")
+    kerf = _positive(kerf_mm, "kerf_mm", allow_zero=True)
+    chamfer = _positive(lead_in_chamfer_mm, "lead_in_chamfer_mm", allow_zero=True)
+    clearance = float(fit_clearance_mm)
+    if not math.isfinite(clearance):
+        raise ValueError(f"fit_clearance_mm must be finite; got {fit_clearance_mm!r}")
+    min_lig = _positive(min_ligament_mm, "min_ligament_mm") if min_ligament_mm is not None else max(1.5 * thickness, 5.0)
+    min_web = max(1.5 * thickness, 4.0)
+
+    if not isinstance(slots, Sequence) or isinstance(slots, (str, bytes, dict)):
+        raise ValueError("slots must be a sequence of slot objects")
+
+    edge_len = {"top": width, "bottom": width, "left": height, "right": height}
+    cross_len = {"top": height, "bottom": height, "left": width, "right": width}
+    by_edge: dict[str, list[dict[str, Any]]] = {edge: [] for edge in EDGE_ORDER}
+    resolved_slots: list[dict[str, Any]] = []
+
+    for idx, raw in enumerate(slots):
+        if not isinstance(raw, dict):
+            raise ValueError(f"slots[{idx}] must be a dict")
+        edge = str(raw.get("edge", "")).strip().lower()
+        if edge not in EDGE_ORDER:
+            raise ValueError(f"slots[{idx}].edge must be one of {EDGE_ORDER}; got {edge!r}")
+        pos = _positive(raw.get("pos_mm"), f"slots[{idx}].pos_mm")
+        depth = _positive(raw.get("depth_mm"), f"slots[{idx}].depth_mm")
+        angle = _positive(raw.get("angle_deg", 90.0), f"slots[{idx}].angle_deg")
+        if angle < 30.0 - 1e-9 or angle > 90.0 + 1e-9:
+            raise ValueError(f"slots[{idx}].angle_deg must be within [30, 90]; got {angle}")
+        t_eff = thickness / math.sin(math.radians(angle))
+        slot_w = t_eff - kerf + clearance
+        if slot_w <= 0.5:
+            raise ValueError(f"slots[{idx}] drawn slot width {slot_w:.3f} mm is too narrow")
+        ligament = cross_len[edge] - depth
+        if ligament < min_lig - 1e-9:
+            raise ValueError(
+                f"slots[{idx}] depth {depth:.2f} mm leaves only {ligament:.2f} mm ligament (< {min_lig:.2f} mm)"
+            )
+        half_mouth = slot_w * 0.5 + chamfer
+        if pos - half_mouth < min_web - 1e-9 or pos + half_mouth > edge_len[edge] - min_web + 1e-9:
+            raise ValueError(
+                f"slots[{idx}] at pos_mm={pos:.2f} on {edge} leaves < {min_web:.2f} mm corner shoulder"
+            )
+        if chamfer > depth * 0.5:
+            raise ValueError(f"slots[{idx}] lead_in_chamfer_mm {chamfer:.2f} exceeds half of depth {depth:.2f}")
+        entry = {
+            "index": idx,
+            "edge": edge,
+            "pos_mm": round(pos, 6),
+            "depth_mm": round(depth, 6),
+            "angle_deg": round(angle, 6),
+            "effective_thickness_mm": round(t_eff, 6),
+            "drawn_slot_w_mm": round(slot_w, 6),
+            "lead_in_chamfer_mm": round(chamfer, 6),
+            "remaining_ligament_mm": round(ligament, 6),
+        }
+        by_edge[edge].append(entry)
+        resolved_slots.append(entry)
+
+    # Check spacing between adjacent slots on the same edge
+    min_observed_ligament = min((s["remaining_ligament_mm"] for s in resolved_slots), default=min(width, height))
+    for edge, items in by_edge.items():
+        items.sort(key=lambda s: s["pos_mm"])
+        for a, b in zip(items, items[1:]):
+            gap = (b["pos_mm"] - b["drawn_slot_w_mm"] * 0.5 - chamfer) - (a["pos_mm"] + a["drawn_slot_w_mm"] * 0.5 + chamfer)
+            if gap < min_web - 1e-9:
+                raise ValueError(f"Adjacent slots on {edge} leave only {gap:.2f} mm web (< {min_web:.2f} mm)")
+            min_observed_ligament = min(min_observed_ligament, gap)
+
+    # Check opposing top/bottom and left/right slots do not pierce through each other
+    for a_edge, b_edge, span in (("top", "bottom", height), ("left", "right", width)):
+        for sa in by_edge[a_edge]:
+            for sb in by_edge[b_edge]:
+                if abs(sa["pos_mm"] - sb["pos_mm"]) < (sa["drawn_slot_w_mm"] + sb["drawn_slot_w_mm"]) * 0.5 + min_web:
+                    rem = span - sa["depth_mm"] - sb["depth_mm"]
+                    if rem < min_lig - 1e-9:
+                        raise ValueError(
+                            f"Opposing slots on {a_edge}/{b_edge} near {sa['pos_mm']:.1f} mm leave only {rem:.2f} mm ligament (< {min_lig:.2f} mm)"
+                        )
+                    min_observed_ligament = min(min_observed_ligament, rem)
+
+    wave_edge_name: str | None = None
+    wave_amp = 0.0
+    wave_cycles = 1.0
+    wave_phase = 0.0
+    wave_samples = 24
+    if wavy_edge is not None:
+        if not isinstance(wavy_edge, dict):
+            raise ValueError("wavy_edge must be a dict")
+        wave_edge_name = str(wavy_edge.get("edge", "bottom")).strip().lower()
+        if wave_edge_name not in ("top", "bottom"):
+            raise ValueError("wavy_edge.edge must be 'top' or 'bottom'")
+        if by_edge[wave_edge_name]:
+            raise ValueError(f"wavy_edge on '{wave_edge_name}' cannot be combined with slots on the same edge")
+        wave_amp = _positive(wavy_edge.get("amplitude_mm", 6.0), "wavy_edge.amplitude_mm")
+        if wave_amp >= height * 0.35:
+            raise ValueError(f"wavy_edge.amplitude_mm {wave_amp:.2f} is too large for panel height {height:.2f}")
+        wave_cycles = _positive(wavy_edge.get("cycles", 1.5), "wavy_edge.cycles")
+        wave_phase = float(wavy_edge.get("phase_rad", 0.0))
+        wave_samples = max(8, int(wavy_edge.get("samples", 24)))
+
+    def _walk_slotted_edge(
+        start: tuple[float, float],
+        direction: tuple[float, float],
+        inward: tuple[float, float],
+        length: float,
+        items: list[dict[str, Any]],
+        reverse_pos: bool,
+    ) -> list[tuple[float, float]]:
+        pts: list[tuple[float, float]] = [start]
+        ordered = sorted(items, key=lambda s: (length - s["pos_mm"]) if reverse_pos else s["pos_mm"])
+        for s in ordered:
+            dist = (length - s["pos_mm"]) if reverse_pos else s["pos_mm"]
+            hw = s["drawn_slot_w_mm"] * 0.5
+            d = s["depth_mm"]
+            c = s["lead_in_chamfer_mm"]
+            def pt(u: float, v: float) -> tuple[float, float]:
+                return (start[0] + direction[0] * u + inward[0] * v, start[1] + direction[1] * u + inward[1] * v)
+            if c > 1e-9:
+                pts.extend([pt(dist - hw - c, 0.0), pt(dist - hw, c), pt(dist - hw, d), pt(dist + hw, d), pt(dist + hw, c), pt(dist + hw + c, 0.0)])
+            else:
+                pts.extend([pt(dist - hw, 0.0), pt(dist - hw, d), pt(dist + hw, d), pt(dist + hw, 0.0)])
+        pts.append((start[0] + direction[0] * length, start[1] + direction[1] * length))
+        return pts
+
+    outline: list[tuple[float, float]] = []
+    # Top edge: (0, h) -> (w, h), inward (0, -1)
+    if wave_edge_name == "top":
+        for k in range(wave_samples + 1):
+            t = k / wave_samples
+            x = width * t
+            y = height + wave_amp * math.sin(2.0 * math.pi * wave_cycles * t + wave_phase)
+            outline.append((x, y))
+    else:
+        outline.extend(_walk_slotted_edge((0.0, height), (1.0, 0.0), (0.0, -1.0), width, by_edge["top"], reverse_pos=False))
+
+    # Right edge: (w, h) -> (w, 0), inward (-1, 0)
+    outline.extend(_walk_slotted_edge((width, height), (0.0, -1.0), (-1.0, 0.0), height, by_edge["right"], reverse_pos=True))
+
+    # Bottom edge: (w, 0) -> (0, 0), inward (0, 1)
+    if wave_edge_name == "bottom":
+        for k in range(wave_samples + 1):
+            t = k / wave_samples
+            x = width * (1.0 - t)
+            y = -wave_amp * (1.0 - math.cos(2.0 * math.pi * wave_cycles * (x / width) + wave_phase)) * 0.5
+            outline.append((x, y))
+    else:
+        outline.extend(_walk_slotted_edge((width, 0.0), (-1.0, 0.0), (0.0, 1.0), width, by_edge["bottom"], reverse_pos=True))
+
+    # Left edge: (0, 0) -> (0, h), inward (1, 0)
+    outline.extend(_walk_slotted_edge((0.0, 0.0), (0.0, 1.0), (1.0, 0.0), height, by_edge["left"], reverse_pos=False))
+
+    if outline:
+        outline.append(outline[0])
+    closed_outline = _dedupe(outline)
+    xs = [p[0] for p in closed_outline]
+    ys = [p[1] for p in closed_outline]
+    return {
+        "primitive": "waffle_rib",
+        "panel_mm": {"w": width, "h": height},
+        "bbox_mm": [round(min(xs), 6), round(min(ys), 6), round(max(xs), 6), round(max(ys), 6)],
+        "thickness_mm": thickness,
+        "kerf_mm": kerf,
+        "fit_clearance_mm": clearance,
+        "min_ligament_mm": round(min_observed_ligament, 6),
+        "slots": resolved_slots,
+        "wavy_edge": wave_edge_name,
+        "outline_mm": closed_outline,
+        "holes": [],
+        "topology_contract": {
+            "closed_outline": _is_closed(outline),
+            "outline_vertices": len(closed_outline),
+            "open_notches_merged": True,
+            "floating_slot_rects": 0,
+        },
+    }
+
+
+def laminated_layer_panel_spec(
+    w_mm: float,
+    h_mm: float,
+    thickness_mm: float,
+    *,
+    corner_r_mm: float = 0.0,
+    dowel_d_mm: float = 3.0,
+    dowel_positions_mm: Sequence[Sequence[float]] | None = None,
+    bolt_holes: Sequence[dict[str, Any]] | None = None,
+    cavity_mm: dict[str, float] | None = None,
+    kerf_mm: float = 0.15,
+    dowel_clearance_mm: float = 0.0,
+    min_wall_mm: float | None = None,
+) -> dict[str, Any]:
+    """Return a stacked/laminated layer panel with poka-yoke registration dowels and clearance checks.
+
+    Enforces >= ``min_wall_mm`` (default ``max(1.5*t, 3.0)`` mm) between every
+    hole and the outer boundary, between any two holes, and between every hole
+    and an optional inner rectangular ``cavity_mm`` (``{x_mm, y_mm, w_mm, h_mm, corner_r_mm?}``).
+    """
+    width = _positive(w_mm, "w_mm")
+    height = _positive(h_mm, "h_mm")
+    thickness = _positive(thickness_mm, "thickness_mm")
+    corner_r = _positive(corner_r_mm, "corner_r_mm", allow_zero=True)
+    dowel_d = _positive(dowel_d_mm, "dowel_d_mm")
+    kerf = _positive(kerf_mm, "kerf_mm", allow_zero=True)
+    clearance = float(dowel_clearance_mm)
+    if not math.isfinite(clearance):
+        raise ValueError(f"dowel_clearance_mm must be finite; got {dowel_clearance_mm!r}")
+    min_wall = _positive(min_wall_mm, "min_wall_mm") if min_wall_mm is not None else max(1.5 * thickness, 3.0)
+
+    dowel_drawn_d = dowel_d - kerf + clearance
+    if dowel_drawn_d <= 0.5:
+        raise ValueError(f"Drawn dowel hole diameter {dowel_drawn_d:.3f} mm is too small")
+    dowel_r = dowel_drawn_d * 0.5
+
+    if dowel_positions_mm is None:
+        inset = min_wall + dowel_r + 2.0
+        if 2.0 * inset + 6.0 >= min(width, height):
+            raise ValueError(f"Panel {width:.1f}x{height:.1f} mm is too small for default asymmetric registration dowels")
+        # Asymmetric by 6 mm on Y so 180-deg flip is physically impossible (poka-yoke)
+        dowels = [(inset, inset), (width - inset, height - inset - 6.0)]
+    else:
+        if len(dowel_positions_mm) < 2:
+            raise ValueError("laminated_layer_panel_spec requires at least 2 registration dowel holes")
+        dowels = [(float(p[0]), float(p[1])) for p in dowel_positions_mm]
+
+    # Check 180-deg rotational asymmetry (poka-yoke)
+    rotated = [(width - x, height - y) for x, y in dowels]
+    max_rot_diff = max(min(math.hypot(rx - dx, ry - dy) for dx, dy in dowels) for rx, ry in rotated)
+    poka_yoke_asymmetric = max_rot_diff > 1.0
+
+    all_circles: list[dict[str, Any]] = []
+    for idx, (cx, cy) in enumerate(dowels):
+        all_circles.append({"kind": "dowel", "label": f"dowel[{idx}]", "cx_mm": round(cx, 6), "cy_mm": round(cy, 6), "d_mm": round(dowel_drawn_d, 6), "r": dowel_r})
+    for idx, hole in enumerate(bolt_holes or []):
+        if not isinstance(hole, dict):
+            raise ValueError(f"bolt_holes[{idx}] must be a dict")
+        cx = _positive(hole.get("cx_mm", hole.get("x_mm")), f"bolt_holes[{idx}].cx_mm", allow_zero=True)
+        cy = _positive(hole.get("cy_mm", hole.get("y_mm")), f"bolt_holes[{idx}].cy_mm", allow_zero=True)
+        d = _positive(hole.get("d_mm", hole.get("diameter_mm")), f"bolt_holes[{idx}].d_mm")
+        all_circles.append({"kind": "bolt", "label": f"bolt[{idx}]", "cx_mm": round(cx, 6), "cy_mm": round(cy, 6), "d_mm": round(d, 6), "r": d * 0.5})
+
+    min_observed = float("inf")
+    for c in all_circles:
+        edge_clear = min(c["cx_mm"] - c["r"], width - c["cx_mm"] - c["r"], c["cy_mm"] - c["r"], height - c["cy_mm"] - c["r"])
+        if edge_clear < min_wall - 1e-9:
+            raise ValueError(f"{c['label']} leaves only {edge_clear:.2f} mm to panel edge (< {min_wall:.2f} mm)")
+        min_observed = min(min_observed, edge_clear)
+
+    for i in range(len(all_circles)):
+        for j in range(i + 1, len(all_circles)):
+            a, b = all_circles[i], all_circles[j]
+            gap = math.hypot(a["cx_mm"] - b["cx_mm"], a["cy_mm"] - b["cy_mm"]) - a["r"] - b["r"]
+            if gap < min_wall - 1e-9:
+                raise ValueError(f"{a['label']} and {b['label']} are only {gap:.2f} mm apart (< {min_wall:.2f} mm)")
+            min_observed = min(min_observed, gap)
+
+    holes_out: list[dict[str, Any]] = [{"cx_mm": c["cx_mm"], "cy_mm": c["cy_mm"], "d_mm": c["d_mm"]} for c in all_circles]
+    cavity_report: dict[str, Any] | None = None
+    if cavity_mm is not None:
+        if not isinstance(cavity_mm, dict):
+            raise ValueError("cavity_mm must be a dict")
+        cx0 = _positive(cavity_mm.get("x_mm"), "cavity_mm.x_mm", allow_zero=True)
+        cy0 = _positive(cavity_mm.get("y_mm"), "cavity_mm.y_mm", allow_zero=True)
+        cw = _positive(cavity_mm.get("w_mm"), "cavity_mm.w_mm")
+        ch = _positive(cavity_mm.get("h_mm"), "cavity_mm.h_mm")
+        cr = _positive(cavity_mm.get("corner_r_mm", 1.5), "cavity_mm.corner_r_mm", allow_zero=True)
+        cav_wall = min(cx0, cy0, width - (cx0 + cw), height - (cy0 + ch))
+        if cav_wall < min_wall - 1e-9:
+            raise ValueError(f"cavity_mm leaves only {cav_wall:.2f} mm outer wall (< {min_wall:.2f} mm)")
+        min_observed = min(min_observed, cav_wall)
+        for c in all_circles:
+            # Distance from circle center to cavity rectangle
+            dx = max(cx0 - c["cx_mm"], 0.0, c["cx_mm"] - (cx0 + cw))
+            dy = max(cy0 - c["cy_mm"], 0.0, c["cy_mm"] - (cy0 + ch))
+            if dx == 0.0 and dy == 0.0:
+                raise ValueError(f"{c['label']} falls inside cavity_mm")
+            dist_to_cav = math.hypot(dx, dy) - c["r"]
+            if dist_to_cav < min_wall - 1e-9:
+                raise ValueError(f"{c['label']} leaves only {dist_to_cav:.2f} mm to cavity_mm (< {min_wall:.2f} mm)")
+            min_observed = min(min_observed, dist_to_cav)
+        holes_out.append({"outline_mm": _rounded_rect_points(cx0, cy0, cx0 + cw, cy0 + ch, cr)})
+        cavity_report = {"x_mm": cx0, "y_mm": cy0, "w_mm": cw, "h_mm": ch, "corner_r_mm": cr}
+
+    outline = _rounded_rect_points(0.0, 0.0, width, height, corner_r)
+    return {
+        "primitive": "laminated_layer",
+        "panel_mm": {"w": width, "h": height},
+        "bbox_mm": [0.0, 0.0, round(width, 6), round(height, 6)],
+        "thickness_mm": thickness,
+        "kerf_mm": kerf,
+        "dowel_drawn_d_mm": round(dowel_drawn_d, 6),
+        "dowel_count": len(dowels),
+        "bolt_count": len(bolt_holes or []),
+        "cavity_mm": cavity_report,
+        "min_ligament_mm": round(min_observed, 6),
+        "poka_yoke_asymmetric": poka_yoke_asymmetric,
+        "outline_mm": outline,
+        "holes": holes_out,
+        "topology_contract": {
+            "closed_outline": True,
+            "hole_collisions": 0,
+            "poka_yoke_asymmetric": poka_yoke_asymmetric,
+        },
+    }
+
+
+def cantilever_snap_panel_spec(
+    w_mm: float,
+    h_mm: float,
+    thickness_mm: float,
+    *,
+    edge: str = "top",
+    snap_pos_mm: float | None = None,
+    arm_len_mm: float = 22.0,
+    root_w_mm: float = 4.5,
+    tip_w_mm: float = 3.0,
+    hook_overhang_mm: float = 1.8,
+    entrance_angle_deg: float = 30.0,
+    relief_slot_w_mm: float = 2.0,
+    root_radius_mm: float = 1.2,
+    kerf_mm: float = 0.15,
+    max_allowable_strain: float = 0.025,
+) -> dict[str, Any]:
+    """Return a panel with a true cantilever snap-fit latch integrated into the outer outline.
+
+    The latch consists of two stress-relieved slots (with circular root fillets
+    >= 1.0 mm) cut into the specified edge, framing a tapered cantilever arm with
+    an angled entry barb protruding outward. Validates slenderness (L >= 4*root_w)
+    and approximate root bending strain (``1.5 * root_w * deflection / L^2 <= max_allowable_strain``).
+    """
+    width = _positive(w_mm, "w_mm")
+    height = _positive(h_mm, "h_mm")
+    thickness = _positive(thickness_mm, "thickness_mm")
+    arm_len = _positive(arm_len_mm, "arm_len_mm")
+    root_w = _positive(root_w_mm, "root_w_mm")
+    tip_w = _positive(tip_w_mm, "tip_w_mm")
+    overhang = _positive(hook_overhang_mm, "hook_overhang_mm")
+    entry_deg = _positive(entrance_angle_deg, "entrance_angle_deg")
+    relief_w = _positive(relief_slot_w_mm, "relief_slot_w_mm")
+    root_r = _positive(root_radius_mm, "root_radius_mm")
+    kerf = _positive(kerf_mm, "kerf_mm", allow_zero=True)
+    max_strain = _positive(max_allowable_strain, "max_allowable_strain")
+
+    edge_norm = str(edge).strip().lower()
+    if edge_norm not in ("top", "bottom", "left", "right"):
+        raise ValueError(f"edge must be one of {EDGE_ORDER}; got {edge!r}")
+    if root_r < 1.0 - 1e-9:
+        raise ValueError(f"root_radius_mm {root_r:.2f} < 1.0 mm; sharp cantilever roots crack on first deflection")
+    if tip_w < 2.0 - 1e-9 or root_w < tip_w - 1e-9:
+        raise ValueError(f"Require root_w_mm ({root_w:.2f}) >= tip_w_mm ({tip_w:.2f}) >= 2.0 mm")
+    if arm_len < 4.0 * root_w - 1e-9:
+        raise ValueError(f"arm_len_mm {arm_len:.2f} < 4 * root_w_mm ({4.0 * root_w:.2f}); cantilever is too stiff and will snap")
+    if not (15.0 - 1e-9 <= entry_deg <= 45.0 + 1e-9):
+        raise ValueError(f"entrance_angle_deg must be in [15, 45]; got {entry_deg:.1f}")
+    if relief_w < 2.0 * root_r - 1e-9:
+        relief_w = 2.0 * root_r
+
+    # Tapered cantilever root strain estimate: eps ~ 1.5 * h_root * y / L^2
+    est_strain = 1.5 * root_w * overhang / (arm_len * arm_len)
+    if est_strain > max_strain + 1e-9:
+        raise ValueError(
+            f"Estimated cantilever root strain {est_strain:.4f} exceeds max_allowable_strain {max_strain:.4f}; "
+            "lengthen arm_len_mm or reduce hook_overhang_mm / root_w_mm"
+        )
+
+    edge_span = width if edge_norm in ("top", "bottom") else height
+    depth_span = height if edge_norm in ("top", "bottom") else width
+    pos = edge_span * 0.5 if snap_pos_mm is None else _positive(snap_pos_mm, "snap_pos_mm")
+    min_shoulder = max(2.0 * thickness, 5.0)
+    total_cut_w = root_w + 2.0 * relief_w
+    if pos - total_cut_w * 0.5 < min_shoulder - 1e-9 or pos + total_cut_w * 0.5 > edge_span - min_shoulder + 1e-9:
+        raise ValueError(f"Snap-fit latch at pos_mm={pos:.2f} leaves < {min_shoulder:.2f} mm shoulder on {edge_norm}")
+    # Recess root inside panel so arm protrudes cleanly; keep >= min_shoulder back wall
+    recess = arm_len * 0.65
+    protrude = arm_len - recess
+    if depth_span - recess < min_shoulder - 1e-9:
+        raise ValueError(f"Panel depth {depth_span:.2f} mm cannot hold recessed cantilever ({recess:.2f} mm + {min_shoulder:.2f} mm wall)")
+
+    # Build local 2D profile along the edge: u along edge (centered at pos), v outward (+v outside, -v inward)
+    ramp_len = overhang / math.tan(math.radians(entry_deg))
+    hook_back_v = protrude - min(ramp_len, protrude * 0.65)
+    r = relief_w * 0.5
+    arc_steps = 6
+
+    def _semicircle(cu: float, cv: float, rad: float, a0: float, a1: float) -> list[tuple[float, float]]:
+        return [(cu + rad * math.cos(a0 + (a1 - a0) * k / arc_steps), cv + rad * math.sin(a0 + (a1 - a0) * k / arc_steps)) for k in range(arc_steps + 1)]
+
+    # Left relief slot goes inward to -(recess - r), semicircular root, then up left side of tapered arm
+    left_outer_u = pos - root_w * 0.5 - relief_w
+    left_root_cu = pos - root_w * 0.5 - r
+    right_root_cu = pos + root_w * 0.5 + r
+    right_outer_u = pos + root_w * 0.5 + relief_w
+    root_cv = -(recess - r)
+
+    local_latch: list[tuple[float, float]] = [(left_outer_u, 0.0)]
+    local_latch.extend(_semicircle(left_root_cu, root_cv, r, math.pi, 2.0 * math.pi))
+    # Tapered arm left edge -> hook tip -> barb overhang on +u side -> right arm edge
+    local_latch.append((pos - tip_w * 0.5, protrude))
+    local_latch.append((pos + tip_w * 0.5, protrude))
+    local_latch.append((pos + tip_w * 0.5 + overhang, hook_back_v))
+    local_latch.append((pos + tip_w * 0.5, hook_back_v))
+    local_latch.extend(_semicircle(right_root_cu, root_cv, r, math.pi, 2.0 * math.pi))
+    local_latch.append((right_outer_u, 0.0))
+
+    # Map (u, v) into panel coordinates for the chosen edge (clockwise traversal)
+    def _map_edge(e_name: str, u: float, v: float) -> tuple[float, float]:
+        if e_name == "top":
+            return (u, height + v)
+        if e_name == "right":
+            return (width + v, height - u)
+        if e_name == "bottom":
+            return (width - u, -v)
+        return (-v, u)  # left
+
+    corners_cw = {
+        "top": ((0.0, height), (width, height)),
+        "right": ((width, height), (width, 0.0)),
+        "bottom": ((width, 0.0), (0.0, 0.0)),
+        "left": ((0.0, 0.0), (0.0, height)),
+    }
+    outline: list[tuple[float, float]] = []
+    for e_name in EDGE_ORDER:
+        c0, c1 = corners_cw[e_name]
+        outline.append(c0)
+        if e_name == edge_norm:
+            outline.extend(_map_edge(e_name, u, v) for u, v in local_latch)
+        outline.append(c1)
+    if outline:
+        outline.append(outline[0])
+    closed_outline = _dedupe(outline)
+    xs = [p[0] for p in closed_outline]
+    ys = [p[1] for p in closed_outline]
+    return {
+        "primitive": "cantilever_snap",
+        "panel_mm": {"w": width, "h": height},
+        "bbox_mm": [round(min(xs), 6), round(min(ys), 6), round(max(xs), 6), round(max(ys), 6)],
+        "thickness_mm": thickness,
+        "kerf_mm": kerf,
+        "edge": edge_norm,
+        "snap_metrics": {
+            "snap_pos_mm": round(pos, 6),
+            "arm_len_mm": round(arm_len, 6),
+            "root_w_mm": round(root_w, 6),
+            "tip_w_mm": round(tip_w, 6),
+            "hook_overhang_mm": round(overhang, 6),
+            "entrance_angle_deg": round(entry_deg, 6),
+            "root_radius_mm": round(root_r, 6),
+            "slenderness_ratio": round(arm_len / root_w, 4),
+            "estimated_root_strain": round(est_strain, 6),
+            "max_allowable_strain": round(max_strain, 6),
+        },
+        "outline_mm": closed_outline,
+        "holes": [],
+        "topology_contract": {
+            "closed_outline": _is_closed(outline),
+            "outline_vertices": len(closed_outline),
+            "integrated_cantilever_latch": True,
+        },
+    }
+
+
+# --------------------------------------------------------------------------
 # SVG export
 # --------------------------------------------------------------------------
 
@@ -622,5 +1128,8 @@ __all__ = [
     "finger_joint_panel_spec",
     "tslot_cutout_spec",
     "living_hinge_pattern_spec",
+    "waffle_rib_panel_spec",
+    "laminated_layer_panel_spec",
+    "cantilever_snap_panel_spec",
     "export_panels_to_svg",
 ]
