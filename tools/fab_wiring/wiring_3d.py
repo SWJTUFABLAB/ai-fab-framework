@@ -220,17 +220,32 @@ def _resolve_port_world(
     meta_ports = mod_layout.get("_meta_ports") or {}
 
     def _lookup_port(ports_obj: Any, pid: str) -> dict[str, Any] | None:
-        pid_low = pid.lower()
-        if isinstance(ports_obj, dict):
-            if pid in ports_obj and isinstance(ports_obj[pid], dict):
-                return ports_obj[pid]
-            for k, v in ports_obj.items():
-                if str(k).lower() == pid_low and isinstance(v, dict):
-                    return v
-        elif isinstance(ports_obj, list):
-            for pdef in ports_obj:
-                if isinstance(pdef, dict) and str(pdef.get("id", "")).lower() == pid_low:
-                    return pdef
+        pid_low = pid.lower().strip()
+        candidates = [pid_low]
+        if "_" in pid_low:
+            base = pid_low.split("_", 1)[0]
+            if base and base not in candidates:
+                candidates.append(base)
+
+        def _matches(k: str, v: dict[str, Any], target: str) -> bool:
+            if k.lower() == target:
+                return True
+            aliases = v.get("aliases")
+            if isinstance(aliases, list):
+                return any(str(a).lower() == target for a in aliases)
+            return False
+
+        for target in candidates:
+            if isinstance(ports_obj, dict):
+                if target in ports_obj and isinstance(ports_obj[target], dict):
+                    return ports_obj[target]
+                for k, v in ports_obj.items():
+                    if isinstance(v, dict) and _matches(str(k), v, target):
+                        return v
+            elif isinstance(ports_obj, list):
+                for pdef in ports_obj:
+                    if isinstance(pdef, dict) and _matches(str(pdef.get("id", "")), pdef, target):
+                        return pdef
         return None
 
     pdef = _lookup_port(explicit_ports, port_id) or _lookup_port(meta_ports, port_id)

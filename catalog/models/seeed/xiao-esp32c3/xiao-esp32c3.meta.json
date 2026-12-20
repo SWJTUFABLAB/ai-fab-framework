@@ -147,6 +147,118 @@
         6.5
       ],
       "corridor_mm": 18.0
+    },
+    {
+      "id": "D0",
+      "label": "D0 (A0 / GPIO2)",
+      "kind": "gpio",
+      "aliases": ["A0", "GPIO2"],
+      "pos_mm": [6.82, 8.0, 1.15],
+      "axis": "+y"
+    },
+    {
+      "id": "D1",
+      "label": "D1 (A1 / GPIO3)",
+      "kind": "gpio",
+      "aliases": ["A1", "GPIO3"],
+      "pos_mm": [4.28, 8.0, 1.15],
+      "axis": "+y"
+    },
+    {
+      "id": "D2",
+      "label": "D2 (A2 / GPIO4)",
+      "kind": "gpio",
+      "aliases": ["A2", "GPIO4"],
+      "pos_mm": [1.74, 8.0, 1.15],
+      "axis": "+y"
+    },
+    {
+      "id": "D3",
+      "label": "D3 (A3 / GPIO5)",
+      "kind": "gpio",
+      "aliases": ["A3", "GPIO5"],
+      "pos_mm": [-0.8, 8.0, 1.15],
+      "axis": "+y"
+    },
+    {
+      "id": "D4",
+      "label": "D4 (SDA / GPIO6)",
+      "kind": "i2c",
+      "aliases": ["SDA", "GPIO6"],
+      "pos_mm": [-3.34, 8.0, 1.15],
+      "axis": "+y"
+    },
+    {
+      "id": "D5",
+      "label": "D5 (SCL / GPIO7)",
+      "kind": "i2c",
+      "aliases": ["SCL", "GPIO7"],
+      "pos_mm": [-5.88, 8.0, 1.15],
+      "axis": "+y"
+    },
+    {
+      "id": "D6",
+      "label": "D6 (TX / GPIO21)",
+      "kind": "uart",
+      "aliases": ["TX", "GPIO21"],
+      "pos_mm": [-8.42, 8.0, 1.15],
+      "axis": "+y"
+    },
+    {
+      "id": "5V",
+      "label": "5V (VBUS)",
+      "kind": "5v",
+      "aliases": ["VBUS", "VIN", "VCC_5V", "5V0"],
+      "pos_mm": [6.82, -8.0, 1.15],
+      "axis": "-y"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "kind": "gnd",
+      "aliases": ["GROUND"],
+      "pos_mm": [4.28, -8.0, 1.15],
+      "axis": "-y"
+    },
+    {
+      "id": "3V3",
+      "label": "3V3 (3.3V OUT)",
+      "kind": "3v3",
+      "aliases": ["3.3V", "VCC_3V3", "3V3_OUT"],
+      "pos_mm": [1.74, -8.0, 1.15],
+      "axis": "-y"
+    },
+    {
+      "id": "D10",
+      "label": "D10 (MOSI / GPIO10)",
+      "kind": "spi",
+      "aliases": ["MOSI", "GPIO10"],
+      "pos_mm": [-0.8, -8.0, 1.15],
+      "axis": "-y"
+    },
+    {
+      "id": "D9",
+      "label": "D9 (MISO / GPIO9)",
+      "kind": "spi",
+      "aliases": ["MISO", "GPIO9"],
+      "pos_mm": [-3.34, -8.0, 1.15],
+      "axis": "-y"
+    },
+    {
+      "id": "D8",
+      "label": "D8 (SCK / GPIO8)",
+      "kind": "spi",
+      "aliases": ["SCK", "GPIO8"],
+      "pos_mm": [-5.88, -8.0, 1.15],
+      "axis": "-y"
+    },
+    {
+      "id": "D7",
+      "label": "D7 (RX / GPIO20)",
+      "kind": "uart",
+      "aliases": ["RX", "GPIO20"],
+      "pos_mm": [-8.42, -8.0, 1.15],
+      "axis": "-y"
     }
   ],
   "compliance": {

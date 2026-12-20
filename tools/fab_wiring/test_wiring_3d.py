@@ -171,6 +171,37 @@ class TestWiring3D(unittest.TestCase):
             self.assertIn("data-w3d-card=\"led\"", html_txt)
             self.assertIn("COTS-LED3", html_txt)
 
+    def test_xiao_esp32c3_calibrated_pin_inheritance_and_aliases(self) -> None:
+        manifest = {
+            "title": "XIAO ESP32-C3 Real Pinout Mapping Test",
+            "mcu": {"id": "xiao", "name": "Seeed XIAO ESP32-C3"},
+            "left_modules": [{"id": "btn", "name": "Button"}],
+            "right_modules": [{"id": "led", "name": "LED Strip"}],
+            "nets": [
+                {"from": "xiao.d0", "to": "led.din", "kind": "gpio"},
+                {"from": "xiao.d1", "to": "btn.sig", "kind": "gpio"},
+                {"from": "xiao.vbus", "to": "led.vcc", "kind": "5v"},
+                {"from": "xiao.gnd_btn", "to": "btn.gnd", "kind": "gnd"},
+                {"from": "xiao.gnd_led", "to": "led.gnd", "kind": "gnd"},
+            ],
+            "layout_3d": {
+                "modules": {
+                    "xiao": {"model": "xiao-esp32c3", "position_mm": [0, 0, 0]},
+                    "led": {"position_mm": [48, -6, 0]},
+                    "btn": {"position_mm": [-42, 10, 0]},
+                }
+            },
+        }
+        w3d = compile_wiring_3d(manifest)
+        by_net = {w["net"]: w["points_mm"][0] for w in w3d["wires"]}
+        # +Y row: D0 at (6.82, +8.0, 1.15), D1 at (4.28, +8.0, 1.15)
+        self.assertEqual(by_net["xiao.d0->led.din"], (6.82, 8.0, 1.15))
+        self.assertEqual(by_net["xiao.d1->btn.sig"], (4.28, 8.0, 1.15))
+        # -Y row: vbus -> 5V at (6.82, -8.0, 1.15); gnd_btn & gnd_led -> GND at (4.28, -8.0, 1.15)
+        self.assertEqual(by_net["xiao.vbus->led.vcc"], (6.82, -8.0, 1.15))
+        self.assertEqual(by_net["xiao.gnd_btn->btn.gnd"], (4.28, -8.0, 1.15))
+        self.assertEqual(by_net["xiao.gnd_led->led.gnd"], (4.28, -8.0, 1.15))
+
 
 if __name__ == "__main__":
     unittest.main()
