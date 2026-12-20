@@ -4,6 +4,29 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.14.0] - 2026-12-20
+
+### Added
+- **Pure-Stdlib True-Shape Multi-Orientation Laser Nesting (`tools/fab_cad/laser_primitives.py`, `tools/fab_gates/laser_gate.py`)**:
+  - Added `packer="trueshape"` and `rotate_panel_deg` using exact 2D polygon raster-bitmap occupancy + 0°/90°/180°/270° multi-orientation interlocking, eliminating rectangular-bbox waste on concave/waffle silhouettes.
+  - Upgraded `laser_gate.py` clearance checks to true polygon-to-polygon clearance so interlocked true-shape sheets validate accurately (`test_laser_gate.py` 62/62 PASS).
+- **Single-Source `pinmap.yaml` Cross-Artifact Consistency Gate (`tools/fab_gates/pinmap_gate.py` + `test_pinmap_gate.py`)**:
+  - Pure-stdlib YAML/JSON pinmap validator enforcing 5 hard gates across MCU calibrated `.meta.json` (`PINMAP-BOARD-01`), `wiring-manifest.json` (`PINMAP-WIRING-01`), firmware C++/Python pin definitions (`PINMAP-FW-01`), `cockpit-manifest.json` pin tables (`PINMAP-COCKPIT-01`), and MCU pin collision checks (`PINMAP-CONFLICT-01`).
+- **Pure-Stdlib Parametric COTS 3D `.glb` Builder & Port Calibration Audit (`tools/fab_wiring/cots_glb_builder.py`, `calibrate_ports.py`, `test_cots_models.py`)**:
+  - Added zero-dependency glTF 2.0 `.glb` + `.meta.json` parametric generator and published **8 high-frequency generic COTS 3D models** under `catalog/models/generic/` (`ws2812b-3led-strip`, `tact-switch-6x6`, `oled-ssd1306-096`, `servo-sg90`, `rotary-encoder-ec11`, `buzzer-active-12mm`, `usb-c-breakout-6pin`, `battery-holder-18650`).
+  - Added `calibrate_ports.py --audit-all` to verify `.glb` actual Z-Up vertex bounding boxes against `.meta.json` `bbox_zup_mm` and `ports[].pos_mm`, and calibrated 4 high-frequency Seeed XIAO shields/displays (`expansion-board-xiao`, `round-display-xiao`, `1-channel-relay-xiao`, `6x10-rgb-ws2812-matrix-xiao`), raising the 3D catalog to **76 `.glb` models (41 calibrated, 370 verified ports, 76/76 PASS)**.
+- **3D Wire Harness Auto-Avoidance & Electromechanical Wiring Gate (`tools/fab_wiring/wiring_3d.py`, `tools/fab_gates/wiring_gate.py` + `test_wiring_gate.py`)**:
+  - Upgraded `wiring_3d.py` with world-space module 3D AABB collision detection, iterative arch-height & lateral auto-avoidance rerouting, Menger bend-radius telemetry, and automatic port inheritance from `catalog/models/manifest.json` (`seeed/` + `generic/`).
+  - Added `wiring_gate.py` enforcing 4 hard gates (`WIRING-OVERLAP-01`, `WIRING-COLLISION-01`, `WIRING-BEND-01`, `WIRING-PORT-01`) and enabled full `tools/fab_wiring/` unittest discovery in `check_release.py` (485 unit tests total).
+- **Offline 3D Cockpit Regression Gate (`tools/fab_gates/cockpit_gate.py` + `test_cockpit_gate.py`)**:
+  - Audits compiled offline cockpit HTMLs for zero external CDN dependencies (`COCKPIT-CDN-01`), zero leaked absolute paths & valid companion links (`COCKPIT-LINKS-01`), valid WebGL `<canvas>` / zero SVG `NaN` / zero `{{TEMPLATE}}` placeholders (`COCKPIT-PAYLOAD-01`), and embedded `WIRING_3D` zero-collision QA (`COCKPIT-WIRING3D-01`), integrated into `scripts/check_release.py`.
+- **System Hard-Problems Roadmap (`docs/EVALUATION-2026-12-hard-problems.md`)**: recorded systematic engineering evaluation and Sprint 1–4 execution ledger.
+
+### Fixed
+- **Showcase Portability & Full 3D Model Upgrade (`showcase/pomodoro-knob/`, `showcase/laserwave-bear/`)**:
+  - Sanitized 6 leaked local macOS absolute paths in `showcase/pomodoro-knob/index.html` into portable relative paths (`cockpit_gate.py --audit-showcases` **11/11 PASS**).
+  - Upgraded `showcase/laserwave-bear/` to true-shape A4 nesting, 1:1 kerf/slot test comb, and 3/3 real `.glb` 3D wiring models (`xiao-esp32c3`, `ws2812b-3led-strip`, `tact-switch-6x6`).
+
 ## [0.13.1] - 2026-12-19
 
 ### Added

@@ -222,6 +222,8 @@ def main() -> int:
         _check_adapters(),
         _run_cmd([sys.executable, "scripts/validate_repo.py"], "validate_repo"),
         _run_cmd([sys.executable, "scripts/validate_catalog.py"], "validate_catalog"),
+        _run_cmd([sys.executable, "tools/fab_wiring/calibrate_ports.py", "--audit-all"], "calibrate_ports"),
+        _run_cmd([sys.executable, "tools/fab_gates/cockpit_gate.py", "--audit-showcases"], "cockpit_gate"),
     ]
     if not args.skip_tests:
         test_dirs = sorted({p.parent for p in (REPO_ROOT / "tools").rglob("test_*.py")})
