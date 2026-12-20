@@ -1,0 +1,40 @@
+{
+  "schema": "fab-genome/v1",
+  "project": "07-dual-axis-desktop-gimbal",
+  "material": "PLA",
+  "density_g_cm3": 1.24,
+  "total_volume_cm3": 147.576,
+  "estimated_mass_g": 182.99,
+  "parts": {
+    "base_plate": {
+      "stl": "exports/base_plate.stl",
+      "volume_cm3": 101.568,
+      "mass_g": 125.94
+    },
+    "pitch_cradle": {
+      "stl": "exports/pitch_cradle.stl",
+      "volume_cm3": 14.4,
+      "mass_g": 17.86
+    },
+    "pitch_pointer": {
+      "stl": "exports/pitch_pointer.stl",
+      "volume_cm3": 1.28,
+      "mass_g": 1.59
+    },
+    "turntable_yoke": {
+      "stl": "exports/turntable_yoke.stl",
+      "volume_cm3": 17.28,
+      "mass_g": 21.43
+    },
+    "yaw_gear_z32": {
+      "stl": "exports/yaw_gear_z32.stl",
+      "volume_cm3": 10.5,
+      "mass_g": 13.02
+    },
+    "yaw_pinion_z16": {
+      "stl": "exports/yaw_pinion_z16.stl",
+      "volume_cm3": 2.548,
+      "mass_g": 3.16
+    }
+  }
+}

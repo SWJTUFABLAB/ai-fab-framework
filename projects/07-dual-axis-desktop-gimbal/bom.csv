@@ -1,0 +1,8 @@
+item,qty,unit_price_cny,subtotal_cny,catalog_ref,notes
+Seeed XIAO ESP32C3,1,30.0,30.0,xiao-esp32c3.yaml,主控 MCU (D2/D3 PWM)
+MG90S 金属齿微舵机,2,12.0,24.0,servo-mg90s-metal-gear.yaml,偏航 + 俯仰双轴执行器
+608ZZ 深沟球轴承,1,2.0,2.0,bearing-608zz-deep-groove.yaml,偏航主轴承 (ID8×OD22×W7)
+MR105ZZ 微型轴承,1,1.5,1.5,bearing-mr105zz-miniature.yaml,俯仰对侧副轴轴承 (ID5×OD10×W4)
+Ø5 D 轴 + M3 顶丝联轴套件,1,5.0,5.0,hardware-shaft-d5-m3-coupler.yaml,免胶水快拆传扭
+470uF 电解电容 + 轻触按键×2 + 导线,1,2.5,2.5,,独立 5V/3A 电源轨储能与交互
+PLA 打印耗材 (~110 g),1,6.0,6.0,,Bambu A1 0.4 mm 喷嘴 FDM 打印

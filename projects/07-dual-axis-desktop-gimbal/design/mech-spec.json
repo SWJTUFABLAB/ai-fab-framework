@@ -1,0 +1,248 @@
+{
+  "project": "07-dual-axis-desktop-gimbal",
+  "evidence_level": "E2_calc",
+  "power_rail": {
+    "voltage_v": 5.0,
+    "supply_max_a": 3.0,
+    "common_ground": true,
+    "bulk_cap_uf": 470,
+    "concurrent_stall_count": 2
+  },
+  "actuators": [
+    {
+      "name": "yaw_mg90s",
+      "type": "servo",
+      "rated_torque_kgcm": 1.8,
+      "load_torque_kgcm": 0.03,
+      "stall_current_a": 0.75,
+      "powered_from_mcu_rail": false,
+      "stall_protection": "soft_limit",
+      "mount_wall_mm": 2.5,
+      "mount_screw_count": 2,
+      "shaft_coupling": "spline",
+      "phys_min_deg": 0.0,
+      "phys_max_deg": 180.0,
+      "work_min_deg": 10.0,
+      "work_max_deg": 170.0,
+      "cantilever_span_mm": 18.0,
+      "radial_load_n": 0.8,
+      "dual_support": false
+    },
+    {
+      "name": "pitch_mg90s",
+      "type": "servo",
+      "rated_torque_kgcm": 1.8,
+      "load_torque_kgcm": 0.32,
+      "stall_current_a": 0.75,
+      "powered_from_mcu_rail": false,
+      "stall_protection": [
+        "soft_limit"
+      ],
+      "mount_wall_mm": 2.5,
+      "mount_screw_count": 2,
+      "shaft_coupling": "spline",
+      "phys_min_deg": 0.0,
+      "phys_max_deg": 180.0,
+      "work_min_deg": 45.0,
+      "work_max_deg": 150.0,
+      "cantilever_span_mm": 44.0,
+      "radial_load_n": 1.2,
+      "dual_support": true
+    }
+  ],
+  "gear_pairs": [
+    {
+      "name": "yaw_1to2_spur",
+      "process": "FDM",
+      "mesh_type": "external",
+      "module_mm": 1.5,
+      "z1": 16,
+      "z2": 32,
+      "actual_center_dist_mm": 36.25,
+      "face_width_mm": 6.0,
+      "axial_retention": true,
+      "axial_play_mm": 0.3,
+      "pinion_material": "PLA",
+      "gear_material": "PLA"
+    }
+  ],
+  "bearings_and_shafts": [
+    {
+      "name": "yaw_608zz_press",
+      "fit_type": "bearing_press",
+      "nominal_d_mm": 22.0,
+      "hole_d_mm": 21.9,
+      "housing_wall_mm": 3.0
+    },
+    {
+      "name": "pitch_mr105zz_press",
+      "fit_type": "bearing_press",
+      "nominal_d_mm": 10.0,
+      "hole_d_mm": 9.92,
+      "housing_wall_mm": 3.0
+    },
+    {
+      "name": "pointer_d3_slide",
+      "fit_type": "fdm_shaft_slide",
+      "nominal_d_mm": 3.0,
+      "hole_d_mm": 3.2
+    }
+  ],
+  "linkages": [
+    {
+      "name": "pitch_dial_four_bar",
+      "type": "four_bar",
+      "ground_mm": 55.0,
+      "crank_mm": 20.0,
+      "coupler_mm": 50.0,
+      "rocker_mm": 40.0,
+      "crank_min_deg": -45.0,
+      "crank_max_deg": 60.0
+    }
+  ],
+  "sweeps_and_cables": {
+    "min_sweep_clearance_mm": 2.0,
+    "cable_passages": [
+      {
+        "name": "yaw_axis_harness",
+        "max_rotation_deg": 160.0,
+        "slip_ring": false,
+        "slack_mm": 25.0,
+        "min_bend_radius_mm": 10.0
+      }
+    ]
+  },
+  "kinematics": {
+    "schema": "fab-kinematics/v1",
+    "units": {
+      "length": "mm",
+      "angle": "deg"
+    },
+    "static_parts": [
+      "base_plate.stl"
+    ],
+    "ignore_pairs": [
+      [
+        "yaw_pinion_z16.stl",
+        "yaw_gear_z32.stl"
+      ]
+    ],
+    "sample_steps": 13,
+    "joints": [
+      {
+        "id": "yaw_servo",
+        "label": "偏航舵机 (1:2)",
+        "type": "revolute",
+        "parent": "base",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "pivot_mm": [
+          36.25,
+          0.0,
+          17.0
+        ],
+        "range": [
+          -80.0,
+          80.0
+        ],
+        "default": 0.0,
+        "parts": [
+          "yaw_pinion_z16.stl"
+        ]
+      },
+      {
+        "id": "yaw_output",
+        "label": "偏航转台",
+        "type": "revolute",
+        "parent": "base",
+        "axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "pivot_mm": [
+          0.0,
+          0.0,
+          17.0
+        ],
+        "range": [
+          -40.0,
+          40.0
+        ],
+        "default": 0.0,
+        "parts": [
+          "yaw_gear_z32.stl",
+          "turntable_yoke.stl"
+        ]
+      },
+      {
+        "id": "pitch_axis",
+        "label": "俯仰轴",
+        "type": "revolute",
+        "parent": "yaw_output",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "pivot_mm": [
+          0.0,
+          0.0,
+          62.0
+        ],
+        "range": [
+          -45.0,
+          60.0
+        ],
+        "default": 0.0,
+        "parts": [
+          "pitch_cradle.stl"
+        ]
+      },
+      {
+        "id": "pitch_pointer",
+        "label": "四杆指针",
+        "type": "four_bar",
+        "parent": "yaw_output",
+        "axis": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "pivot_mm": [
+          0.0,
+          0.0,
+          62.0
+        ],
+        "range": [
+          -30.0,
+          40.0
+        ],
+        "default": 0.0,
+        "linkage_ref": "pitch_dial_four_bar",
+        "parts": [
+          "pitch_pointer.stl"
+        ]
+      }
+    ],
+    "couplings": [
+      {
+        "driver_joint": "yaw_servo",
+        "driven_joint": "yaw_output",
+        "ratio": -0.5,
+        "offset": 0.0,
+        "kind": "gear_pair"
+      },
+      {
+        "driver_joint": "pitch_axis",
+        "driven_joint": "pitch_pointer",
+        "ratio": 0.65,
+        "offset": 0.0,
+        "kind": "linkage"
+      }
+    ]
+  }
+}

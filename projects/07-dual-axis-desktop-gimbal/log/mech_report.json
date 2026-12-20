@@ -1,0 +1,122 @@
+{
+  "status": "WARN",
+  "failure_count": 0,
+  "warning_count": 1,
+  "failures": [],
+  "warnings": [
+    "MECH-GEAR-01 [WARN] [E2_calc]: yaw_1to2_spur: z1 = 16 in 12..16 has mild undercut; prefer z >= 17."
+  ],
+  "metrics": {
+    "actuators": [
+      {
+        "name": "yaw_mg90s",
+        "type": "servo",
+        "torque_safety_factor": 60.0,
+        "stall_current_a": 0.75,
+        "stall_protection": [
+          "soft_limit"
+        ],
+        "shaft_coupling": "spline",
+        "work_margin_min_deg": 10.0,
+        "work_margin_max_deg": 10.0,
+        "cantilever_needs_dual_support": false,
+        "dual_support": false
+      },
+      {
+        "name": "pitch_mg90s",
+        "type": "servo",
+        "torque_safety_factor": 5.625,
+        "stall_current_a": 0.75,
+        "stall_protection": [
+          "soft_limit"
+        ],
+        "shaft_coupling": "spline",
+        "work_margin_min_deg": 45.0,
+        "work_margin_max_deg": 30.0,
+        "cantilever_needs_dual_support": true,
+        "dual_support": true
+      }
+    ],
+    "concurrent_stall_a": 1.5,
+    "stall_budget_a": 2.4,
+    "stall_utilization_pct": 62.5,
+    "high_current_actuator_count": 2,
+    "gear_pairs": [
+      {
+        "name": "yaw_1to2_spur",
+        "mesh_type": "external",
+        "a_nom_mm": 36.0,
+        "delta_a_mm": 0.25,
+        "face_width_min_mm": 4.5,
+        "axial_retention": true,
+        "ratio_magnitude": 2.0,
+        "pinion_material": "pla",
+        "gear_material": "pla"
+      }
+    ],
+    "bearings_and_shafts": [
+      {
+        "name": "yaw_608zz_press",
+        "fit_type": "bearing_press",
+        "press_allowance_mm": 0.1
+      },
+      {
+        "name": "pitch_mr105zz_press",
+        "fit_type": "bearing_press",
+        "press_allowance_mm": 0.08
+      },
+      {
+        "name": "pointer_d3_slide",
+        "fit_type": "fdm_shaft_slide",
+        "diametral_clearance_mm": 0.2
+      }
+    ],
+    "linkages": [
+      {
+        "name": "pitch_dial_four_bar",
+        "sample_count": 211,
+        "closure_ok": true,
+        "unreachable_crank_deg": [],
+        "unreachable_count": 0,
+        "min_transmission_angle_deg": 44.0486,
+        "max_transmission_angle_deg": 63.6566
+      }
+    ],
+    "sweeps_and_cables": {
+      "min_sweep_clearance_mm": 2.0,
+      "cable_passages": [
+        {
+          "name": "yaw_axis_harness",
+          "rotation_ok": true,
+          "slack_ok": true,
+          "bend_ok": true
+        }
+      ]
+    },
+    "kinematics_sweep_3d": {
+      "schema": "fab-kinematics/v1",
+      "stl_dir": "projects/07-dual-axis-desktop-gimbal/design/exports",
+      "poses_checked": 30,
+      "part_count": 6,
+      "collisions": []
+    },
+    "rules_evaluated": [
+      "MECH-TORQ-01",
+      "MECH-TORQ-02",
+      "MECH-TORQ-03",
+      "MECH-TORQ-04",
+      "MECH-TORQ-05",
+      "MECH-GEAR-01",
+      "MECH-GEAR-02",
+      "MECH-GEAR-03",
+      "MECH-GEAR-04",
+      "MECH-GEAR-05",
+      "MECH-SWEEP-01",
+      "MECH-SWEEP-02",
+      "MECH-SWEEP-03",
+      "MECH-SWEEP-04",
+      "MECH-SWEEP-05"
+    ],
+    "rules_not_evaluated": []
+  }
+}

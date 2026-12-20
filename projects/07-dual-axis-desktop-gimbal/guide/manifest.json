@@ -1,0 +1,95 @@
+{
+  "case_id": "07-dual-axis-desktop-gimbal",
+  "title": "07-dual-axis-desktop-gimbal｜双轴桌面联动云台",
+  "subtitle": "MG90S 1:2 渐开线齿轮偏航 + 双端轴承支撑俯仰 + 四杆机械刻度指针（fab-kinematics/v1 实时联动预演）",
+  "stage": 4,
+  "mech_spec": "../design/mech-spec.json",
+  "bom_csv": "../bom.csv",
+  "parts": [
+    {
+      "id": "base_plate",
+      "name": "底座 (92×92×12 mm)",
+      "stl": "../design/exports/base_plate.stl",
+      "color": "#475569",
+      "category": "printed",
+      "step": 1,
+      "process": "FDM PLA (0.20 mm)",
+      "qty": 1,
+      "explode_dir": [0, 0, -1],
+      "note": "内嵌 608ZZ 轴承座 (Ø21.90 mm 压配) + XIAO ESP32C3 位"
+    },
+    {
+      "id": "yaw_pinion_z16",
+      "name": "偏航主动小齿轮 (z1=16)",
+      "stl": "../design/exports/yaw_pinion_z16.stl",
+      "color": "#F59E0B",
+      "category": "printed",
+      "step": 2,
+      "process": "FDM PLA (0.16 mm)",
+      "qty": 1,
+      "explode_dir": [0.8, 0, 0.3],
+      "note": "m=1.5, z1=16, 齿宽 6.0 mm, 21T 花键直连偏航 MG90S"
+    },
+    {
+      "id": "yaw_gear_z32",
+      "name": "偏航从动大齿轮 (z2=32)",
+      "stl": "../design/exports/yaw_gear_z32.stl",
+      "color": "#0EA5E9",
+      "category": "printed",
+      "step": 2,
+      "process": "FDM PLA (0.16 mm)",
+      "qty": 1,
+      "explode_dir": [0, 0, 0.25],
+      "note": "m=1.5, z2=32, 中心距 36.25 mm (Δa=0.25 mm 侧隙), Ø5 D 轴 + M3 顶丝"
+    },
+    {
+      "id": "turntable_yoke",
+      "name": "偏航转台与 U 型俯仰叉架",
+      "stl": "../design/exports/turntable_yoke.stl",
+      "color": "#10B981",
+      "category": "printed",
+      "step": 3,
+      "process": "FDM PLA (0.20 mm)",
+      "qty": 1,
+      "explode_dir": [0, 0, 0.6],
+      "note": "跨度 44 mm 双端支撑：一侧抱俯仰 MG90S，对侧压配 MR105ZZ 副轴轴承"
+    },
+    {
+      "id": "pitch_cradle",
+      "name": "俯仰载荷支架 (≤80 g)",
+      "stl": "../design/exports/pitch_cradle.stl",
+      "color": "#E07A22",
+      "category": "printed",
+      "step": 4,
+      "process": "FDM PLA (0.20 mm)",
+      "qty": 1,
+      "explode_dir": [0, 0, 1.0],
+      "note": "工作俯仰角 -45°~+60°，与 U 型叉架保持 ≥2.0 mm 扫掠净距"
+    },
+    {
+      "id": "pitch_pointer",
+      "name": "四杆机械俯仰刻度指针",
+      "stl": "../design/exports/pitch_pointer.stl",
+      "color": "#EF4444",
+      "category": "printed",
+      "step": 5,
+      "process": "FDM PLA (0.16 mm)",
+      "qty": 1,
+      "explode_dir": [1.0, 0, 0.6],
+      "note": "四杆 55/20/50/40 mm (μ_min=44.0° ≥ 30°)，实时映射俯仰角度"
+    }
+  ],
+  "assembly_steps": [
+    {"step": 1, "title": "打印试片并压配轴承", "desc": "先打印 mech_tolerance_coupon.stl 实测 608ZZ / MR105ZZ 压配与 Ø5 D 轴松紧，再将轴承压入底座与 U 叉架。"},
+    {"step": 2, "title": "装配偏航 1:2 齿轮副", "desc": "安装偏航 MG90S（M2×2），装上 z1=16 小齿轮与 z2=32 大齿轮，确认 36.25 mm 中心距啮合顺滑无卡滞。"},
+    {"step": 3, "title": "安装 U 型叉架与俯仰双端支撑", "desc": "将转台 U 叉架固连至偏航大齿轮，一侧锁紧俯仰 MG90S，对侧 Ø5 副轴穿入 MR105ZZ。"},
+    {"step": 4, "title": "装配载荷支架与四杆指针", "desc": "挂装俯仰支架与四杆刻度指针，手推全行程确认无干涉且最小净距 ≥2.0 mm。"},
+    {"step": 5, "title": "独立 5V/3A 电源轨上电自检", "desc": "确认 2× MG90S 走独立 5V/3A 电源轨（共地 + 470 µF），切勿从 XIAO 5V 引脚直供，上电跑 HOME→SWEEP→TRACK。"}
+  ],
+  "checklist": [
+    {"item": "已打印 mech_tolerance_coupon.stl 并用卡尺回写 log/E3-COUPON-AND-CALIPER-LOG.md"},
+    {"item": "mech_gate.py --stl-dir 15/15 规则触发且 0 FAIL（3D 多姿态扫掠 0 碰撞）"},
+    {"item": "2× MG90S 由独立 5V/3A 电源轨供电，与 XIAO ESP32C3 共地且并联 470 µF 储能电容"},
+    {"item": "偏航过轴线束已预留 ≥25 mm 松弛圈且弯曲半径 ≥10 mm"}
+  ]
+}
