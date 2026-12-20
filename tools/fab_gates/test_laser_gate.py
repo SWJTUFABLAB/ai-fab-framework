@@ -1322,6 +1322,174 @@ class LaserPrimitiveTests(unittest.TestCase):
             self.assertIn("syncLaserHighlight", idx_txt)
             self.assertIn("initLaser2D3DBridge", idx_txt)
 
+    def test_calibration_kerf_strip10_and_vernier_de40_with_slot_recommendations(self) -> None:
+        from tools.fab_cad.laser_calibration import compute_kerf_from_measurements
+
+        # 10x10 mm strip (X) + 5x6 mm strip (Y) with rectangular blue-diode spot asymmetry
+        res_xy = compute_kerf_from_measurements(
+            method="strip10",
+            measured_x_mm=98.9,   # (100 - 98.9)/10 = 0.11 mm
+            measured_y_mm=29.2,   # (30 - 29.2)/5 = 0.16 mm (diff 0.05 >= 0.03 -> warning)
+            nominal_x_mm=100.0,
+            cuts_x=10,
+            nominal_y_mm=30.0,
+            cuts_y=5,
+            thickness_measured_mm=2.96,
+            material_family="plywood",
+        )
+        self.assertEqual(res_xy["axis_measured"], "xy")
+        self.assertAlmostEqual(res_xy["kerf_x_mm"], 0.11, places=4)
+        self.assertAlmostEqual(res_xy["kerf_y_mm"], 0.16, places=4)
+        self.assertAlmostEqual(res_xy["kerf_asymmetry_mm"], 0.05, places=4)
+        self.assertEqual(res_xy["cam_kerf_offset_if_svg_compensated_mm"], 0.0)
+        self.assertTrue(any("asymmetry" in w for w in res_xy["warnings"]), res_xy["warnings"])
+        self.assertAlmostEqual(res_xy["slot_recommendations"]["press_fit_slot_x_mm"], 2.74, places=3)
+
+        # LightBurn vernier D.E / 40 (full kerf = D.E / 20) on acrylic
+        res_v = compute_kerf_from_measurements(
+            method="vernier_de40",
+            vernier_de_x=2.4,  # kerf_offset=0.06, full kerf=0.12
+            thickness_measured_mm=3.02,
+            material_family="acrylic",
+        )
+        self.assertAlmostEqual(res_v["kerf_x_mm"], 0.12, places=4)
+        self.assertAlmostEqual(res_v["cam_kerf_offset_if_uncompensated_mm"], 0.06, places=4)
+        self.assertTrue(res_v["slot_recommendations"]["acrylic_interference_forbidden"])
+        self.assertTrue(any("LASER-JOINT-03" in w for w in res_v["warnings"]), res_v["warnings"])
+
+    def test_make_profile_builder_guards_units_and_e3_gating(self) -> None:
+        from tools.fab_cad.laser_calibration import (
+            build_make_profile_record,
+            format_make_profile_yaml,
+            render_cam_process_card_markdown,
+        )
+
+        # Unit normalization + E3 gating with 3 caliper samples
+        rec = build_make_profile_record(
+            profile_id="MP-CHAIHUO-TEST-001",
+            machine_model="Chaihuo SMDX 80-100W CO2",
+            laser_source="co2_10600nm",
+            cam_software="SmartCarve 4.3 / RDWorks",
+            material_name="basswood_plywood",
+            material_family="plywood",
+            thickness_nominal_mm=3.0,
+            thickness_measured_mm=2.96,
+            kerf_x_mm=0.11,
+            kerf_y_mm=0.11,
+            power_max_pct=80.0,
+            power_min_pct=50.0,
+            speed_mm_min=1800.0,       # -> 30.0 mm/s
+            line_density_dpi=254.0,    # -> 100.0 LPCM
+            caliper_samples_mm=[2.95, 2.97, 2.96],
+            physically_measured=True,
+        )
+        self.assertEqual(rec["evidence_level"], "E3_physical_verified")
+        self.assertAlmostEqual(rec["cut_parameters"]["speed_mm_s"], 30.0, places=3)
+        self.assertAlmostEqual(rec["cut_parameters"]["engrave_line_density_lpcm"], 100.0, places=2)
+        self.assertAlmostEqual(rec["fit_recommendations_mm"]["press_fit_slot_mm"], 2.74, places=3)
+
+        yaml_text = format_make_profile_yaml(rec)
+        self.assertIn('id: "MP-CHAIHUO-TEST-001"', yaml_text)
+        self.assertIn('evidence_level: "E3_physical_verified"', yaml_text)
+        self.assertIn("speed_mm_s: 30.0", yaml_text)
+
+        card_md = render_cam_process_card_markdown(rec)
+        self.assertIn("Ruida SmartCarve / RDWorks", card_md)
+        self.assertIn("LightBurn", card_md)
+        self.assertIn("xTool Studio / XCS", card_md)
+        self.assertIn("Kerf = `0.0 mm`", card_md)
+
+        # Fewer than 3 caliper samples stays E2_cad_verified
+        rec_e2 = build_make_profile_record(
+            profile_id="MP-CHAIHUO-E2",
+            machine_model="Chaihuo SMDX",
+            laser_source="co2_10600nm",
+            cam_software="SmartCarve",
+            material_name="basswood_plywood",
+            material_family="plywood",
+            thickness_nominal_mm=3.0,
+            thickness_measured_mm=2.96,
+            kerf_x_mm=0.11,
+            power_max_pct=80.0,
+            power_min_pct=50.0,
+            speed_mm_s=30.0,
+            caliper_samples_mm=[2.96],
+            physically_measured=True,
+        )
+        self.assertEqual(rec_e2["evidence_level"], "E2_cad_verified")
+
+        # Blue diode rejects clear acrylic & rejects missing kerf_y_mm
+        with self.assertRaises(ValueError):
+            build_make_profile_record(
+                profile_id="MP-BAD-DIODE",
+                machine_model="xTool S1 40W",
+                laser_source="blue_diode_450nm",
+                cam_software="xTool Studio",
+                material_name="cast_acrylic",
+                material_family="acrylic",
+                color_opacity="clear",
+                thickness_nominal_mm=3.0,
+                thickness_measured_mm=3.0,
+                kerf_x_mm=0.12,
+                kerf_y_mm=0.15,
+                power_max_pct=100.0,
+                speed_mm_s=10.0,
+            )
+        with self.assertRaises(ValueError):
+            build_make_profile_record(
+                profile_id="MP-MISSING-Y",
+                machine_model="xTool S1 40W",
+                laser_source="blue_diode_450nm",
+                cam_software="xTool Studio",
+                material_name="basswood_plywood",
+                material_family="plywood",
+                thickness_nominal_mm=3.0,
+                thickness_measured_mm=3.0,
+                kerf_x_mm=0.12,
+                power_max_pct=100.0,
+                speed_mm_s=10.0,
+            )
+
+    def test_exp0106_calibration_card_svg_passes_laser_gate_and_cli_record(self) -> None:
+        repo_root = HERE.parent.parent
+        card_svg = repo_root / "experiments" / "EXP-0106-chaihuo-laser-calibration-card" / "exports" / "chaihuo-laser-calibration-card-3mm.svg"
+        card_script = repo_root / "experiments" / "EXP-0106-chaihuo-laser-calibration-card" / "generate_calibration_card.py"
+        self.assertTrue(card_svg.is_file(), f"Missing {card_svg}")
+
+        rep = check_svg_only(card_svg)
+        self.assertEqual(rep["status"], "PASS", rep)
+        self.assertEqual(rep["failure_count"], 0, rep)
+        self.assertEqual(rep["warning_count"], 0, rep)
+        self.assertEqual(rep["metrics"]["svg"]["open_cut_count"], 0)
+        self.assertGreater(rep["metrics"]["svg"]["hinge_open_slit_count"], 0)
+
+        svg_txt = card_svg.read_text(encoding="utf-8")
+        self.assertIn('data-hinge-zone="true" data-kerf-offset="0"', svg_txt)
+        self.assertIn("SPRINGFIT", svg_txt)
+        self.assertIn("FOOLPROOF", svg_txt)
+        self.assertIn("1B. Y-KERF", svg_txt)
+
+        # CLI --record-measurement emits E3 YAML + multi-CAM card cleanly
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(card_script),
+                "--record-measurement",
+                "--measured-x", "98.9",
+                "--measured-y", "29.45",
+                "--thickness-samples", "2.95,2.97,2.96",
+                "--power-max", "80",
+                "--power-min", "50",
+                "--speed-mm-s", "30",
+            ],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn('evidence_level: "E3_physical_verified"', proc.stdout)
+        self.assertIn("xTool Studio / XCS", proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
