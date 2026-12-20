@@ -11,6 +11,14 @@ Provided primitives:
   four_bar_kinematics_spec         analytic four-bar sweep + transmission angle
   servo_mount_pocket_spec          MG90S / MG996R / ES08A mount pocket
   bearing_housing_spec             608ZZ / MR105ZZ press-fit housing
+  rack_and_pinion_spec             20-deg trapezoidal rack + backlash & travel margin
+  planetary_gearset_spec           sun/planet/ring ratios + 3 assembly conditions
+  disk_cam_spec                    harmonic / cycloidal disk cam + pressure angle
+  gt2_pulley_spec                  2GT (2 mm pitch) timing pulley profile & flanges
+  verify_watertight_edges          half-edge manifoldness & open-edge check
+  extrude_star_outline_to_stl      closed star-shaped 2D outline -> watertight STL
+  rack_to_watertight_stl           rack_and_pinion_spec -> watertight STL
+  generate_mech_test_coupon_stl    1:1 30-min FDM tolerance coupon STL
 
 Units: mm, deg, kg*cm. Servo/bearing envelopes are nominal datasheet values
 (E1_wiki_only); caliper-verify a physical sample before final printing.
@@ -559,4 +567,740 @@ def bearing_housing_spec(
             "press_in_band": 0.05 - EPS <= press <= 0.25 + EPS,
         },
         "warnings": warnings,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 6. Rack and pinion
+# ---------------------------------------------------------------------------
+
+
+def rack_and_pinion_spec(
+    module_mm: float,
+    pinion_teeth: int = 16,
+    rack_teeth: int = 18,
+    pressure_angle_deg: float = 20.0,
+    face_width_mm: float = 8.0,
+    backing_height_mm: float = 6.0,
+    backlash_mm: float = 0.20,
+    end_margin_teeth: int = 2,
+) -> dict[str, Any]:
+    """20-deg standard trapezoidal linear rack + mating pinion spec.
+
+    Pitch p = pi * m, addendum ha = m, dedendum hf = 1.25 * m.
+    Center distance increase delta_a = backlash / (2 * tan(alpha)).
+    Returns a closed CCW 2D side profile (x along travel, y upward from base)
+    plus travel range and FDM warnings.
+    """
+    m = _require_positive("module_mm", module_mm)
+    zp = int(pinion_teeth)
+    zr = int(rack_teeth)
+    if zp != pinion_teeth or zp < 4:
+        raise ValueError("pinion_teeth must be an integer >= 4")
+    if zr != rack_teeth or zr < 4:
+        raise ValueError("rack_teeth must be an integer >= 4")
+    alpha = _require_positive("pressure_angle_deg", pressure_angle_deg)
+    if not 10.0 <= alpha <= 35.0:
+        raise ValueError("pressure_angle_deg must be within [10, 35]")
+    fw = _require_positive("face_width_mm", face_width_mm)
+    backing = _require_positive("backing_height_mm", backing_height_mm)
+    margin = int(end_margin_teeth)
+    if margin != end_margin_teeth or margin < 0:
+        raise ValueError("end_margin_teeth must be an integer >= 0")
+    try:
+        jt = float(backlash_mm)
+    except (TypeError, ValueError):
+        raise ValueError("backlash_mm must be a finite number")
+    if not math.isfinite(jt) or jt < 0.0:
+        raise ValueError("backlash_mm must be >= 0")
+
+    alpha_rad = math.radians(alpha)
+    tan_a = math.tan(alpha_rad)
+    pitch = math.pi * m
+    ha = m
+    hf = 1.25 * m
+    delta_a = jt / (2.0 * tan_a) if tan_a > EPS else 0.0
+    total_height = backing + hf + ha
+    length = zr * pitch
+
+    y_root = backing
+    y_pitch = backing + hf
+    y_tip = backing + hf + ha
+    dx_pitch_half = (pitch / 4.0) - (jt / 4.0)
+    dx_tip_half = dx_pitch_half - ha * tan_a
+    dx_root_half = dx_pitch_half + hf * tan_a
+    if dx_tip_half <= 0.05:
+        raise ValueError("rack tooth tip becomes pointed; reduce pressure_angle_deg or backlash_mm")
+
+    profile: list[list[float]] = [[0.0, 0.0], [round(length, 5), 0.0], [round(length, 5), round(y_root, 5)]]
+    for k in range(zr - 1, -1, -1):
+        xc = (k + 0.5) * pitch
+        x_rr = min(length, xc + dx_root_half)
+        x_tr = xc + dx_tip_half
+        x_tl = xc - dx_tip_half
+        x_rl = max(0.0, xc - dx_root_half)
+        for px, py in ((x_rr, y_root), (x_tr, y_tip), (x_tl, y_tip), (x_rl, y_root)):
+            pt = [round(px, 5), round(py, 5)]
+            if profile[-1] != pt:
+                profile.append(pt)
+    if profile[-1] != [0.0, round(y_root, 5)]:
+        profile.append([0.0, round(y_root, 5)])
+    profile.append([0.0, 0.0])
+
+    usable_teeth = max(0, zr - 2 * margin)
+    usable_travel = usable_teeth * pitch
+    pinion_pitch_d = m * zp
+    nominal_center_h = y_pitch + pinion_pitch_d / 2.0
+    actual_center_h = nominal_center_h + delta_a
+
+    warnings: list[str] = []
+    if m < 1.0:
+        warnings.append("MECH-GEAR-01: module < 1.0 mm is below the 0.4 mm-nozzle FDM red line")
+    if zp < 12:
+        warnings.append("MECH-GEAR-01: pinion z < 12 severely undercuts")
+    elif zp < 17:
+        warnings.append("MECH-GEAR-01: pinion 12 <= z < 17 has mild undercut; prefer z >= 17")
+    if fw < max(4.0, 3.0 * m):
+        warnings.append("MECH-GEAR-03: face width below max(4.0, 3.0 * module)")
+    if backing < max(3.0, 2.0 * m):
+        warnings.append("rack backing height below max(3.0, 2.0 * module) may warp or flex")
+    if margin < 2:
+        warnings.append("end_margin_teeth < 2 risks running the pinion off the rack end")
+
+    return {
+        "kind": "rack_and_pinion",
+        "evidence_level": "E2_calc",
+        "module_mm": m,
+        "pinion_teeth": zp,
+        "rack_teeth": zr,
+        "pressure_angle_deg": alpha,
+        "face_width_mm": fw,
+        "backing_height_mm": backing,
+        "backlash_mm": round(jt, 5),
+        "pitch_mm": round(pitch, 5),
+        "addendum_mm": round(ha, 5),
+        "dedendum_mm": round(hf, 5),
+        "rack_length_mm": round(length, 5),
+        "rack_total_height_mm": round(total_height, 5),
+        "pinion_pitch_d_mm": round(pinion_pitch_d, 5),
+        "center_distance_offset_mm": round(delta_a, 5),
+        "pinion_center_y_nominal_mm": round(nominal_center_h, 5),
+        "pinion_center_y_actual_mm": round(actual_center_h, 5),
+        "end_margin_teeth": margin,
+        "usable_travel_mm": round(usable_travel, 5),
+        "profile_2d": profile,
+        "profile_point_count": len(profile),
+        "profile_closed": True,
+        "warnings": warnings,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 7. Planetary gearset
+# ---------------------------------------------------------------------------
+
+
+def planetary_gearset_spec(
+    module_mm: float,
+    z_sun: int,
+    z_planet: int,
+    num_planets: int = 3,
+    backlash_clearance_mm: float = 0.20,
+    face_width_mm: float = 8.0,
+) -> dict[str, Any]:
+    """Planetary gearset sizing + 3 classic assembly conditions (SDP/SI, KHK).
+
+    Checks:
+      1. Concentricity: z_ring = z_sun + 2 * z_planet
+      2. Equal spacing: (z_sun + z_ring) % num_planets == 0
+      3. Adjacency clearance: 2 * a_sp * sin(pi / N_p) - d_a_planet >= 0.8 mm
+    Fixed-ring transmission ratio (sun input, carrier output): 1 + z_ring / z_sun.
+    """
+    m = _require_positive("module_mm", module_mm)
+    zs = int(z_sun)
+    zp = int(z_planet)
+    np_ = int(num_planets)
+    if zs != z_sun or zs < 6:
+        raise ValueError("z_sun must be an integer >= 6")
+    if zp != z_planet or zp < 6:
+        raise ValueError("z_planet must be an integer >= 6")
+    if np_ != num_planets or np_ < 2:
+        raise ValueError("num_planets must be an integer >= 2")
+    fw = _require_positive("face_width_mm", face_width_mm)
+    try:
+        clearance = float(backlash_clearance_mm)
+    except (TypeError, ValueError):
+        raise ValueError("backlash_clearance_mm must be a finite number")
+    if not math.isfinite(clearance) or clearance < 0.0:
+        raise ValueError("backlash_clearance_mm must be >= 0")
+
+    zr = zs + 2 * zp
+    concentric_ok = zr == zs + 2 * zp
+    equal_spacing_ok = ((zs + zr) % np_) == 0
+
+    a_sp_nom = m * (zs + zp) / 2.0
+    a_sp_actual = a_sp_nom + clearance
+    d_a_planet = m * (zp + 2.0)
+    planet_chord = 2.0 * a_sp_actual * math.sin(math.pi / np_)
+    adjacency_clearance = planet_chord - d_a_planet
+    adjacency_ok = adjacency_clearance >= 0.8 - EPS
+
+    ratio_ring_fixed = 1.0 + zr / zs
+    ratio_carrier_fixed = -zr / zs
+    ratio_sun_fixed = 1.0 + zs / zr
+
+    planet_angles_deg = [round(360.0 * i / np_, 4) for i in range(np_)]
+    planet_centers_mm = [
+        [round(a_sp_actual * math.cos(math.radians(a)), 4), round(a_sp_actual * math.sin(math.radians(a)), 4)]
+        for a in planet_angles_deg
+    ]
+
+    warnings: list[str] = []
+    if m < 1.0:
+        warnings.append("MECH-GEAR-01: module < 1.0 mm is below the 0.4 mm-nozzle FDM red line")
+    if not equal_spacing_ok:
+        warnings.append(
+            f"assembly condition 2 FAIL: (z_sun + z_ring) = {zs + zr} is not divisible by num_planets = {np_}"
+        )
+    if not adjacency_ok:
+        warnings.append(
+            f"assembly condition 3 FAIL: planet tip clearance {adjacency_clearance:.2f} mm < 0.80 mm"
+        )
+    if zs < 12 or zp < 12:
+        warnings.append("MECH-GEAR-01: sun or planet z < 12 severely undercuts")
+    if fw < max(4.0, 3.0 * m):
+        warnings.append("MECH-GEAR-03: face width below max(4.0, 3.0 * module)")
+
+    return {
+        "kind": "planetary_gearset",
+        "evidence_level": "E2_calc",
+        "module_mm": m,
+        "z_sun": zs,
+        "z_planet": zp,
+        "z_ring": zr,
+        "num_planets": np_,
+        "face_width_mm": fw,
+        "backlash_clearance_mm": round(clearance, 5),
+        "pitch_d_sun_mm": round(m * zs, 5),
+        "pitch_d_planet_mm": round(m * zp, 5),
+        "pitch_d_ring_mm": round(m * zr, 5),
+        "carrier_radius_nominal_mm": round(a_sp_nom, 5),
+        "carrier_radius_actual_mm": round(a_sp_actual, 5),
+        "planet_tip_d_mm": round(d_a_planet, 5),
+        "planet_adjacency_clearance_mm": round(adjacency_clearance, 5),
+        "assembly_conditions": {
+            "concentric_ok": concentric_ok,
+            "equal_spacing_ok": equal_spacing_ok,
+            "adjacency_ok": adjacency_ok,
+            "all_ok": concentric_ok and equal_spacing_ok and adjacency_ok,
+        },
+        "ratios": {
+            "ring_fixed_sun_in_carrier_out": round(ratio_ring_fixed, 5),
+            "carrier_fixed_sun_in_ring_out": round(ratio_carrier_fixed, 5),
+            "sun_fixed_ring_in_carrier_out": round(ratio_sun_fixed, 5),
+        },
+        "planet_angles_deg": planet_angles_deg,
+        "planet_centers_mm": planet_centers_mm,
+        "warnings": warnings,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 8. Disk cam
+# ---------------------------------------------------------------------------
+
+
+def disk_cam_spec(
+    base_radius_mm: float = 16.0,
+    lift_mm: float = 8.0,
+    rise_deg: float = 120.0,
+    dwell_high_deg: float = 60.0,
+    return_deg: float = 120.0,
+    profile: str = "cycloidal",
+    thickness_mm: float = 6.0,
+    bore_d_mm: float = 5.0,
+    steps: int = 120,
+) -> dict[str, Any]:
+    """Closed CCW 2D disk cam outline (translating roller/flat follower).
+
+    Supported profiles: 'harmonic' (simple harmonic) and 'cycloidal' (zero
+    acceleration at endpoints). Checks max pressure angle <= 30 deg
+    (jam risk > 35 deg).
+    """
+    rb = _require_positive("base_radius_mm", base_radius_mm)
+    h = _require_positive("lift_mm", lift_mm)
+    beta_rise = _require_positive("rise_deg", rise_deg)
+    beta_dwell_hi = float(dwell_high_deg)
+    beta_ret = _require_positive("return_deg", return_deg)
+    if not math.isfinite(beta_dwell_hi) or beta_dwell_hi < 0.0:
+        raise ValueError("dwell_high_deg must be >= 0")
+    beta_dwell_lo = 360.0 - (beta_rise + beta_dwell_hi + beta_ret)
+    if beta_dwell_lo < -EPS:
+        raise ValueError("rise_deg + dwell_high_deg + return_deg must be <= 360")
+    beta_dwell_lo = max(0.0, beta_dwell_lo)
+    prof = str(profile).lower()
+    if prof not in ("harmonic", "cycloidal"):
+        raise ValueError("profile must be 'harmonic' or 'cycloidal'")
+    thick = _require_positive("thickness_mm", thickness_mm)
+    bore = _require_positive("bore_d_mm", bore_d_mm)
+    if bore >= 2.0 * rb - 2.0:
+        raise ValueError("bore_d_mm leaves less than 1.0 mm wall around base_radius_mm")
+    n = int(steps)
+    if n != steps or n < 36:
+        raise ValueError("steps must be an integer >= 36")
+
+    def _motion(u: float) -> tuple[float, float]:
+        if prof == "harmonic":
+            s = 0.5 * (1.0 - math.cos(math.pi * u))
+            ds = 0.5 * math.pi * math.sin(math.pi * u)
+            return s, ds
+        s = u - math.sin(2.0 * math.pi * u) / (2.0 * math.pi)
+        ds = 1.0 - math.cos(2.0 * math.pi * u)
+        return s, ds
+
+    t1 = beta_rise
+    t2 = t1 + beta_dwell_hi
+    t3 = t2 + beta_ret
+    outline: list[list[float]] = []
+    max_pa = 0.0
+    max_r = rb
+
+    for i in range(n):
+        ang_deg = 360.0 * i / n
+        if ang_deg < t1:
+            u = ang_deg / beta_rise
+            s_norm, ds_du = _motion(u)
+            s = h * s_norm
+            ds_dtheta = h * ds_du / math.radians(beta_rise)
+        elif ang_deg < t2:
+            s = h
+            ds_dtheta = 0.0
+        elif ang_deg < t3:
+            u = (ang_deg - t2) / beta_ret
+            s_norm, ds_du = _motion(u)
+            s = h * (1.0 - s_norm)
+            ds_dtheta = -h * ds_du / math.radians(beta_ret)
+        else:
+            s = 0.0
+            ds_dtheta = 0.0
+        r = rb + s
+        max_r = max(max_r, r)
+        pa_deg = math.degrees(math.atan2(abs(ds_dtheta), r))
+        if pa_deg > max_pa:
+            max_pa = pa_deg
+        rad = math.radians(ang_deg)
+        outline.append([round(r * math.cos(rad), 5), round(r * math.sin(rad), 5)])
+    outline.append(list(outline[0]))
+
+    warnings: list[str] = []
+    if max_pa > 35.0:
+        warnings.append(f"max pressure angle {max_pa:.1f} deg > 35 deg (follower jam risk)")
+    elif max_pa > 30.0:
+        warnings.append(f"max pressure angle {max_pa:.1f} deg > 30 deg (increase base_radius_mm or rise_deg)")
+
+    return {
+        "kind": "disk_cam",
+        "evidence_level": "E2_calc",
+        "profile": prof,
+        "base_radius_mm": rb,
+        "lift_mm": h,
+        "max_radius_mm": round(max_r, 5),
+        "rise_deg": beta_rise,
+        "dwell_high_deg": beta_dwell_hi,
+        "return_deg": beta_ret,
+        "dwell_low_deg": round(beta_dwell_lo, 4),
+        "thickness_mm": thick,
+        "bore_d_mm": bore,
+        "max_pressure_angle_deg": round(max_pa, 4),
+        "pressure_angle_ok": max_pa <= 30.0 + EPS,
+        "outline_closed": True,
+        "outline_ccw": True,
+        "outline": outline,
+        "outline_point_count": len(outline),
+        "warnings": warnings,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 9. GT2 (2GT) timing pulley
+# ---------------------------------------------------------------------------
+
+
+def gt2_pulley_spec(
+    teeth: int = 20,
+    belt_width_mm: float = 6.0,
+    bore_d_mm: float = 5.0,
+    flange_thickness_mm: float = 1.6,
+    flange_radial_margin_mm: float = 2.0,
+    segments_per_tooth: int = 4,
+) -> dict[str, Any]:
+    """2GT (GT2, 2.0 mm pitch) timing pulley dimensions and toothed 2D outline.
+
+    Standard GT2 constants:
+      pitch P = 2.0 mm, pitch-line offset U = 0.254 mm, tooth depth = 0.75 mm.
+      D_p = P * Z / pi, D_o = D_p - 2 * U, groove width = belt_width + 0.8 mm.
+    """
+    z = int(teeth)
+    if z != teeth or z < 10:
+        raise ValueError("teeth must be an integer >= 10")
+    bw = _require_positive("belt_width_mm", belt_width_mm)
+    bore = _require_positive("bore_d_mm", bore_d_mm)
+    flange_t = _require_positive("flange_thickness_mm", flange_thickness_mm)
+    flange_m = _require_positive("flange_radial_margin_mm", flange_radial_margin_mm)
+    spt = int(segments_per_tooth)
+    if spt != segments_per_tooth or spt < 2:
+        raise ValueError("segments_per_tooth must be an integer >= 2")
+
+    pitch = 2.0
+    u_offset = 0.254
+    tooth_depth = 0.75
+    d_pitch = pitch * z / math.pi
+    d_outer = d_pitch - 2.0 * u_offset
+    d_root = d_outer - 2.0 * tooth_depth
+    d_flange = d_outer + 2.0 * flange_m
+    groove_w = bw + 0.8
+    total_w = groove_w + 2.0 * flange_t
+    if bore >= d_root - 1.6:
+        raise ValueError("bore_d_mm leaves less than 0.8 mm wall under pulley root circle")
+
+    r_out = d_outer / 2.0
+    n_pts = z * spt
+    outline: list[list[float]] = []
+    for i in range(n_pts):
+        ang = 2.0 * math.pi * i / n_pts
+        phase = (i % spt) / float(spt)
+        groove = 0.5 * (1.0 - math.cos(2.0 * math.pi * phase))
+        r = r_out - tooth_depth * groove
+        outline.append([round(r * math.cos(ang), 5), round(r * math.sin(ang), 5)])
+    outline.append(list(outline[0]))
+
+    warnings: list[str] = []
+    if z < 20:
+        warnings.append("FDM GT2 pulley with z < 20 loses rounded tooth resolution; prefer z >= 20 or metal COTS")
+
+    return {
+        "kind": "gt2_pulley",
+        "evidence_level": "E2_calc",
+        "pitch_mm": pitch,
+        "teeth": z,
+        "belt_width_mm": bw,
+        "groove_width_mm": round(groove_w, 4),
+        "flange_thickness_mm": flange_t,
+        "total_width_mm": round(total_w, 4),
+        "pitch_line_offset_u_mm": u_offset,
+        "tooth_depth_mm": tooth_depth,
+        "pitch_d_mm": round(d_pitch, 4),
+        "outer_d_mm": round(d_outer, 4),
+        "root_d_mm": round(d_root, 4),
+        "flange_d_mm": round(d_flange, 4),
+        "bore_d_mm": bore,
+        "outline_closed": True,
+        "outline_ccw": True,
+        "outline": outline,
+        "outline_point_count": len(outline),
+        "warnings": warnings,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 10. Watertight STL helpers & 30-min FDM tolerance coupon
+# ---------------------------------------------------------------------------
+
+
+def verify_watertight_edges(
+    tris: list[tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]],
+) -> dict[str, Any]:
+    """Check half-edge manifoldness & open edges on a triangle soup (pure stdlib)."""
+    from collections import defaultdict
+
+    def q(pt: tuple[float, float, float]) -> tuple[int, int, int]:
+        return (round(pt[0] * 10000), round(pt[1] * 10000), round(pt[2] * 10000))
+
+    undirected: dict[tuple[tuple[int, int, int], tuple[int, int, int]], int] = defaultdict(int)
+    directed: dict[tuple[tuple[int, int, int], tuple[int, int, int]], int] = defaultdict(int)
+    for v0, v1, v2 in tris:
+        a, b, c = q(v0), q(v1), q(v2)
+        if a == b or b == c or c == a:
+            continue
+        for u, v in ((a, b), (b, c), (c, a)):
+            directed[(u, v)] += 1
+            key = (u, v) if u < v else (v, u)
+            undirected[key] += 1
+
+    open_edges = sum(1 for c in undirected.values() if c == 1)
+    non_manifold_edges = sum(1 for c in undirected.values() if c > 2)
+    winding_mismatches = sum(1 for c in directed.values() if c > 1)
+    return {
+        "triangles": len(tris),
+        "open_edges": open_edges,
+        "non_manifold_edges": non_manifold_edges,
+        "winding_mismatches": winding_mismatches,
+        "watertight": open_edges == 0 and non_manifold_edges == 0 and winding_mismatches == 0,
+    }
+
+
+def _dedupe_closed_outline(outline_2d: list[list[float]]) -> list[tuple[float, float]]:
+    pts: list[tuple[float, float]] = []
+    for p in outline_2d:
+        pt = (float(p[0]), float(p[1]))
+        if not pts or math.hypot(pt[0] - pts[-1][0], pt[1] - pts[-1][1]) > 1e-6:
+            pts.append(pt)
+    if len(pts) > 2 and math.hypot(pts[0][0] - pts[-1][0], pts[0][1] - pts[-1][1]) <= 1e-6:
+        pts.pop()
+    if len(pts) < 3:
+        raise ValueError("outline_2d must contain at least 3 distinct points")
+    return pts
+
+
+def _scale_ring(pts: list[tuple[float, float]], inset_mm: float) -> list[tuple[float, float]]:
+    if inset_mm <= 1e-9:
+        return list(pts)
+    out: list[tuple[float, float]] = []
+    for x, y in pts:
+        r = math.hypot(x, y)
+        if r <= inset_mm + 0.05:
+            raise ValueError("bottom_chamfer_mm exceeds local outline radius")
+        s = (r - inset_mm) / r
+        out.append((x * s, y * s))
+    return out
+
+
+def extrude_star_outline_to_stl(
+    outline_2d: list[list[float]],
+    height_mm: float,
+    bore_d_mm: float = 0.0,
+    bottom_chamfer_mm: float = 0.4,
+    out_path: str | Any | None = None,
+) -> dict[str, Any]:
+    """Extrude a closed CCW star-shaped 2D outline (gear, cam, pulley) to watertight STL.
+
+    Applies MECH-GEAR-06 bottom elephant's-foot chamfer (default 0.4 mm x 45 deg).
+    """
+    from pathlib import Path
+    from fab_cad.primitives import write_binary_stl
+
+    h = _require_positive("height_mm", height_mm)
+    ch = float(bottom_chamfer_mm)
+    if ch < 0.0 or ch >= h * 0.45:
+        raise ValueError("bottom_chamfer_mm must be within [0, 0.45 * height_mm)")
+    outer_pts = _dedupe_closed_outline(outline_2d)
+    n = len(outer_pts)
+    bore_r = float(bore_d_mm) / 2.0
+
+    z_levels: list[tuple[float, list[tuple[float, float]], list[tuple[float, float]] | None]] = []
+    if bore_r > 0.0:
+        inner_top: list[tuple[float, float]] = []
+        for x, y in outer_pts:
+            ang = math.atan2(y, x)
+            inner_top.append((bore_r * math.cos(ang), bore_r * math.sin(ang)))
+        if ch > 1e-6:
+            outer_bot = _scale_ring(outer_pts, ch)
+            inner_bot = [(x * (bore_r + ch) / bore_r, y * (bore_r + ch) / bore_r) for x, y in inner_top]
+            z_levels.append((0.0, outer_bot, inner_bot))
+            z_levels.append((ch, outer_pts, inner_top))
+        else:
+            z_levels.append((0.0, outer_pts, inner_top))
+        z_levels.append((h, outer_pts, inner_top))
+    else:
+        if ch > 1e-6:
+            z_levels.append((0.0, _scale_ring(outer_pts, ch), None))
+            z_levels.append((ch, outer_pts, None))
+        else:
+            z_levels.append((0.0, outer_pts, None))
+        z_levels.append((h, outer_pts, None))
+
+    tris = []
+    for k in range(len(z_levels) - 1):
+        z0, ob0, ib0 = z_levels[k]
+        z1, ob1, ib1 = z_levels[k + 1]
+        for i in range(n):
+            j = (i + 1) % n
+            p00 = (ob0[i][0], ob0[i][1], z0)
+            p10 = (ob0[j][0], ob0[j][1], z0)
+            p11 = (ob1[j][0], ob1[j][1], z1)
+            p01 = (ob1[i][0], ob1[i][1], z1)
+            tris.append((p00, p10, p11))
+            tris.append((p00, p11, p01))
+            if ib0 is not None and ib1 is not None:
+                q00 = (ib0[i][0], ib0[i][1], z0)
+                q10 = (ib0[j][0], ib0[j][1], z0)
+                q11 = (ib1[j][0], ib1[j][1], z1)
+                q01 = (ib1[i][0], ib1[i][1], z1)
+                tris.append((q10, q00, q01))
+                tris.append((q10, q01, q11))
+
+    zb, ob_b, ib_b = z_levels[0]
+    zt, ob_t, ib_t = z_levels[-1]
+    if ib_b is not None and ib_t is not None:
+        for i in range(n):
+            j = (i + 1) % n
+            tris.append(((ob_b[j][0], ob_b[j][1], zb), (ob_b[i][0], ob_b[i][1], zb), (ib_b[i][0], ib_b[i][1], zb)))
+            tris.append(((ob_b[j][0], ob_b[j][1], zb), (ib_b[i][0], ib_b[i][1], zb), (ib_b[j][0], ib_b[j][1], zb)))
+            tris.append(((ob_t[i][0], ob_t[i][1], zt), (ob_t[j][0], ob_t[j][1], zt), (ib_t[j][0], ib_t[j][1], zt)))
+            tris.append(((ob_t[i][0], ob_t[i][1], zt), (ib_t[j][0], ib_t[j][1], zt), (ib_t[i][0], ib_t[i][1], zt)))
+    else:
+        cb = (0.0, 0.0, zb)
+        ct = (0.0, 0.0, zt)
+        for i in range(n):
+            j = (i + 1) % n
+            tris.append((cb, (ob_b[j][0], ob_b[j][1], zb), (ob_b[i][0], ob_b[i][1], zb)))
+            tris.append((ct, (ob_t[i][0], ob_t[i][1], zt), (ob_t[j][0], ob_t[j][1], zt)))
+
+    check = verify_watertight_edges(tris)
+    result: dict[str, Any] = {
+        "kind": "extruded_star_mesh",
+        "height_mm": h,
+        "bore_d_mm": float(bore_d_mm),
+        "bottom_chamfer_mm": ch,
+        "watertight_check": check,
+    }
+    if out_path is not None:
+        p = write_binary_stl(Path(out_path), tris, header="fab_cad.mech_primitives star STL")
+        result["stl_path"] = str(p)
+    result["tris"] = tris
+    return result
+
+
+def rack_to_watertight_stl(
+    rack_spec: dict[str, Any],
+    out_path: str | Any | None = None,
+) -> dict[str, Any]:
+    """Convert a rack_and_pinion_spec dict into a watertight binary STL (pure stdlib).
+
+    Uses X-monotone vertical slice extrusion along the rack length to avoid
+    T-junctions and third-party ear-clipping dependencies.
+    """
+    from pathlib import Path
+    from fab_cad.primitives import make_box, write_binary_stl
+
+    m = float(rack_spec["module_mm"])
+    zr = int(rack_spec["rack_teeth"])
+    fw = float(rack_spec["face_width_mm"])
+    backing = float(rack_spec["backing_height_mm"])
+    length = float(rack_spec["rack_length_mm"])
+
+    prof = _dedupe_closed_outline(rack_spec["profile_2d"])
+    upper_pts = [(x, y) for (x, y) in prof if y > 1e-6]
+    upper_pts.sort(key=lambda p: (p[0], -p[1]))
+    stations: list[tuple[float, float]] = []
+    for x, z_top in upper_pts:
+        if not stations or abs(x - stations[-1][0]) > 1e-6:
+            stations.append((x, z_top))
+        else:
+            stations[-1] = (stations[-1][0], max(stations[-1][1], z_top))
+
+    if len(stations) < 2:
+        tris = make_box(length / 2.0, fw / 2.0, 0.0, length, fw, backing)
+    else:
+        y0, y1 = -fw / 2.0, fw / 2.0
+        tris = []
+        for i in range(len(stations) - 1):
+            x0, zt0 = stations[i]
+            x1, zt1 = stations[i + 1]
+            # Front (-Y)
+            tris.append(((x0, y0, 0.0), (x1, y0, 0.0), (x1, y0, zt1)))
+            tris.append(((x0, y0, 0.0), (x1, y0, zt1), (x0, y0, zt0)))
+            # Back (+Y)
+            tris.append(((x1, y1, 0.0), (x0, y1, 0.0), (x0, y1, zt0)))
+            tris.append(((x1, y1, 0.0), (x0, y1, zt0), (x1, y1, zt1)))
+            # Top slope
+            tris.append(((x0, y0, zt0), (x1, y0, zt1), (x1, y1, zt1)))
+            tris.append(((x0, y0, zt0), (x1, y1, zt1), (x0, y1, zt0)))
+            # Bottom (-Z)
+            tris.append(((x0, y1, 0.0), (x1, y1, 0.0), (x1, y0, 0.0)))
+            tris.append(((x0, y1, 0.0), (x1, y0, 0.0), (x0, y0, 0.0)))
+        xl, ztl = stations[0]
+        tris.append(((xl, y1, 0.0), (xl, y0, 0.0), (xl, y0, ztl)))
+        tris.append(((xl, y1, 0.0), (xl, y0, ztl), (xl, y1, ztl)))
+        xr, ztr = stations[-1]
+        tris.append(((xr, y0, 0.0), (xr, y1, 0.0), (xr, y1, ztr)))
+        tris.append(((xr, y0, 0.0), (xr, y1, ztr), (xr, y0, ztr)))
+
+    check = verify_watertight_edges(tris)
+    result: dict[str, Any] = {
+        "kind": "rack_mesh",
+        "module_mm": m,
+        "rack_teeth": zr,
+        "length_mm": length,
+        "face_width_mm": fw,
+        "watertight_check": check,
+    }
+    if out_path is not None:
+        p = write_binary_stl(Path(out_path), tris, header="fab_cad.mech_primitives rack STL")
+        result["stl_path"] = str(p)
+    result["tris"] = tris
+    return result
+
+
+def generate_mech_test_coupon_spec() -> dict[str, Any]:
+    """1:1 ~30-min FDM tolerance coupon covering shaft bores, 608ZZ/MR105ZZ seats, and m=1.5 gear pair."""
+    return {
+        "kind": "mech_tolerance_coupon",
+        "evidence_level": "E2_calc",
+        "target_print_time_min": 30,
+        "plate_mm": [96.0, 44.0, 5.0],
+        "features": {
+            "d5_shaft_bores_mm": [5.1, 5.2, 5.3, 5.4],
+            "m3_clearance_bores_mm": [3.2, 3.3, 3.4],
+            "bearing_608zz_seat_d_mm": 21.85,
+            "bearing_mr105zz_seat_d_mm": 9.85,
+            "gear_pair_module_mm": 1.5,
+            "gear_pair_z": [14, 14],
+            "gear_pair_backlash_mm": 0.20,
+            "bottom_chamfer_mm": 0.40,
+        },
+        "caliper_record_fields": [
+            "actual_608zz_fit",
+            "actual_mr105zz_fit",
+            "best_d5_bore_mm",
+            "gear_mesh_feel",
+            "filament_material",
+            "printer_nozzle_mm",
+        ],
+    }
+
+
+def generate_mech_test_coupon_stl(out_dir: str | Any) -> dict[str, Any]:
+    """Generate watertight 1:1 FDM tolerance coupon STLs into `out_dir`."""
+    from pathlib import Path
+    from fab_cad.primitives import make_square_flange_with_round_hole, translate, write_binary_stl
+
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    spec = generate_mech_test_coupon_spec()
+    tris = []
+    for idx, d in enumerate(spec["features"]["d5_shaft_bores_mm"]):
+        cx = 8.0 + idx * 18.0
+        tris.extend(make_square_flange_with_round_hole(cx, 11.0, 0.0, 16.0, 22.0, 5.0, d / 2.0, segments=36))
+    tris.extend(make_square_flange_with_round_hole(87.0, 15.0, 0.0, 30.0, 30.0, 7.0, 21.85 / 2.0, segments=48))
+    tris.extend(make_square_flange_with_round_hole(9.0, 35.0, 0.0, 18.0, 18.0, 4.5, 9.85 / 2.0, segments=40))
+
+    plate_path = out / "mech_tolerance_coupon_plate.stl"
+    write_binary_stl(plate_path, tris, header="mech tolerance coupon plate")
+    plate_check = verify_watertight_edges(tris)
+
+    gear = involute_spur_gear_spec(module_mm=1.5, teeth=14, face_width_mm=6.0, backlash_mm=0.20, bore_d_mm=5.2)
+    gear_res = extrude_star_outline_to_stl(
+        gear["outline"],
+        height_mm=6.0,
+        bore_d_mm=5.2,
+        bottom_chamfer_mm=0.40,
+        out_path=out / "mech_tolerance_coupon_gear_m1p5_z14.stl",
+    )
+    pair_tris = gear_res["tris"] + translate(gear_res["tris"], dx=1.5 * 14 + 0.25, dy=0.0, dz=0.0)
+    pair_path = out / "mech_tolerance_coupon_gear_pair.stl"
+    write_binary_stl(pair_path, pair_tris, header="mech tolerance coupon gear pair")
+
+    return {
+        "spec": spec,
+        "files": {
+            "coupon_plate_stl": str(plate_path),
+            "gear_single_stl": gear_res["stl_path"],
+            "gear_pair_stl": str(pair_path),
+        },
+        "watertight_checks": {
+            "coupon_plate": plate_check,
+            "gear_single": gear_res["watertight_check"],
+            "gear_pair": verify_watertight_edges(pair_tris),
+        },
     }

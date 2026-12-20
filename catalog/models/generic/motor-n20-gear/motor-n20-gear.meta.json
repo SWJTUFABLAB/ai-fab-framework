@@ -1,0 +1,74 @@
+{
+  "id": "motor-n20-gear",
+  "vendor": "generic",
+  "category": "actuator",
+  "sku": "",
+  "display_name": "N20 Micro Metal Gear Motor (12x10x25 mm)",
+  "source_step": "parametric_stdlib_builder",
+  "generator": "tools/fab_wiring/cots_glb_builder.py",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "bbox_zup_mm": [
+    37.5,
+    12.0,
+    10.0
+  ],
+  "bbox_gltf_xyz_mm": [
+    37.5,
+    10.0,
+    12.0
+  ],
+  "bounds_zup_min_mm": [
+    -15.0,
+    -6.0,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    22.5,
+    6.0,
+    10.0
+  ],
+  "glb_tris": 72,
+  "glb_size_kb": 8.34,
+  "materials": 4,
+  "ports": [
+    {
+      "id": "M_POS",
+      "aliases": [
+        "PLUS",
+        "A",
+        "OUT1"
+      ],
+      "pos_mm": [
+        -14.8,
+        2.5,
+        5.0
+      ],
+      "axis": "-x",
+      "kind": "power"
+    },
+    {
+      "id": "M_NEG",
+      "aliases": [
+        "MINUS",
+        "B",
+        "OUT2"
+      ],
+      "pos_mm": [
+        -14.8,
+        -2.5,
+        5.0
+      ],
+      "axis": "-x",
+      "kind": "gnd"
+    }
+  ],
+  "compliance": {
+    "status": "PASS",
+    "warnings": [],
+    "errors": [],
+    "calibration_source": "parametric_geometry_exact"
+  }
+}

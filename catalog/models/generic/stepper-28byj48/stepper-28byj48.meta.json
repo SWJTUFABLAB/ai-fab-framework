@@ -1,0 +1,120 @@
+{
+  "id": "stepper-28byj48",
+  "vendor": "generic",
+  "category": "actuator",
+  "sku": "",
+  "display_name": "28BYJ-48 5V Geared Stepper Motor (Ø28x19 mm)",
+  "source_step": "parametric_stdlib_builder",
+  "generator": "tools/fab_wiring/cots_glb_builder.py",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "bbox_zup_mm": [
+    42.0,
+    31.9,
+    29.0
+  ],
+  "bbox_gltf_xyz_mm": [
+    42.0,
+    29.0,
+    31.9
+  ],
+  "bounds_zup_min_mm": [
+    -21.0,
+    -17.9,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    21.0,
+    14.0,
+    29.0
+  ],
+  "glb_tris": 332,
+  "glb_size_kb": 28.19,
+  "materials": 4,
+  "ports": [
+    {
+      "id": "IN1",
+      "aliases": [
+        "BLUE",
+        "A"
+      ],
+      "pos_mm": [
+        -5.08,
+        -17.5,
+        5.0
+      ],
+      "axis": "-y",
+      "pin_axis": "+x",
+      "kind": "gpio"
+    },
+    {
+      "id": "IN2",
+      "aliases": [
+        "PINK",
+        "B"
+      ],
+      "pos_mm": [
+        -2.54,
+        -17.5,
+        5.0
+      ],
+      "axis": "-y",
+      "pin_axis": "+x",
+      "kind": "gpio"
+    },
+    {
+      "id": "IN3",
+      "aliases": [
+        "YELLOW",
+        "C"
+      ],
+      "pos_mm": [
+        0.0,
+        -17.5,
+        5.0
+      ],
+      "axis": "-y",
+      "pin_axis": "+x",
+      "kind": "gpio"
+    },
+    {
+      "id": "IN4",
+      "aliases": [
+        "ORANGE",
+        "D"
+      ],
+      "pos_mm": [
+        2.54,
+        -17.5,
+        5.0
+      ],
+      "axis": "-y",
+      "pin_axis": "+x",
+      "kind": "gpio"
+    },
+    {
+      "id": "VCC",
+      "aliases": [
+        "RED",
+        "5V",
+        "COM"
+      ],
+      "pos_mm": [
+        5.08,
+        -17.5,
+        5.0
+      ],
+      "axis": "-y",
+      "pin_axis": "+x",
+      "kind": "power"
+    }
+  ],
+  "compliance": {
+    "status": "PASS",
+    "warnings": [],
+    "errors": [],
+    "calibration_source": "parametric_geometry_exact"
+  }
+}

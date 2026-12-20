@@ -1,0 +1,70 @@
+{
+  "id": "bearing-608zz",
+  "vendor": "generic",
+  "category": "mechanical",
+  "sku": "",
+  "display_name": "608ZZ Deep-Groove Ball Bearing (ID8xOD22xW7 mm)",
+  "source_step": "parametric_stdlib_builder",
+  "generator": "tools/fab_wiring/cots_glb_builder.py",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "bbox_zup_mm": [
+    22.0,
+    22.0,
+    7.0
+  ],
+  "bbox_gltf_xyz_mm": [
+    22.0,
+    7.0,
+    22.0
+  ],
+  "bounds_zup_min_mm": [
+    -11.0,
+    -11.0,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    11.0,
+    11.0,
+    7.0
+  ],
+  "glb_tris": 360,
+  "glb_size_kb": 29.05,
+  "materials": 2,
+  "ports": [
+    {
+      "id": "SHAFT_BOT",
+      "aliases": [
+        "AXIS_BOT"
+      ],
+      "pos_mm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": "-z",
+      "kind": "mechanical"
+    },
+    {
+      "id": "SHAFT_TOP",
+      "aliases": [
+        "AXIS_TOP"
+      ],
+      "pos_mm": [
+        0.0,
+        0.0,
+        7.0
+      ],
+      "axis": "+z",
+      "kind": "mechanical"
+    }
+  ],
+  "compliance": {
+    "status": "PASS",
+    "warnings": [],
+    "errors": [],
+    "calibration_source": "parametric_geometry_exact"
+  }
+}

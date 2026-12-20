@@ -1,0 +1,91 @@
+{
+  "id": "servo-mg90s",
+  "vendor": "generic",
+  "category": "actuator",
+  "sku": "",
+  "display_name": "MG90S Metal Gear Micro Servo (22.8x12.2x28.5 mm)",
+  "source_step": "parametric_stdlib_builder",
+  "generator": "tools/fab_wiring/cots_glb_builder.py",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "bbox_zup_mm": [
+    32.4,
+    12.2,
+    28.85
+  ],
+  "bbox_gltf_xyz_mm": [
+    32.4,
+    28.85,
+    12.2
+  ],
+  "bounds_zup_min_mm": [
+    -16.2,
+    -6.1,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    16.2,
+    6.1,
+    28.85
+  ],
+  "glb_tris": 312,
+  "glb_size_kb": 27.28,
+  "materials": 5,
+  "ports": [
+    {
+      "id": "GND",
+      "aliases": [
+        "BROWN",
+        "GROUND"
+      ],
+      "pos_mm": [
+        -12.6,
+        -1.5,
+        4.3
+      ],
+      "axis": "-x",
+      "pin_axis": "+y",
+      "kind": "gnd"
+    },
+    {
+      "id": "VCC",
+      "aliases": [
+        "5V",
+        "RED",
+        "VBUS"
+      ],
+      "pos_mm": [
+        -12.6,
+        0.0,
+        4.3
+      ],
+      "axis": "-x",
+      "pin_axis": "+y",
+      "kind": "power"
+    },
+    {
+      "id": "SIG",
+      "aliases": [
+        "PWM",
+        "ORANGE",
+        "YELLOW"
+      ],
+      "pos_mm": [
+        -12.6,
+        1.5,
+        4.3
+      ],
+      "axis": "-x",
+      "pin_axis": "+y",
+      "kind": "pwm"
+    }
+  ],
+  "compliance": {
+    "status": "PASS",
+    "warnings": [],
+    "errors": [],
+    "calibration_source": "parametric_geometry_exact"
+  }
+}

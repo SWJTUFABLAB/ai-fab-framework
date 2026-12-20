@@ -590,11 +590,166 @@ def build_battery_holder_18650() -> tuple[GlbSceneBuilder, dict[str, Any]]:
     return sc, meta
 
 
+def build_servo_mg90s() -> tuple[GlbSceneBuilder, dict[str, Any]]:
+    """MG90S Metal Gear Micro Servo (22.8 x 12.2 x 28.5 mm body, 32.4 mm ear span)."""
+    sc = GlbSceneBuilder("servo-mg90s")
+    m_case = sc.material("MG90S_Case_Dark", "#1E293B", metallic=0.08, roughness=0.45)
+    m_brass = sc.material("MG90S_Gear_Brass", "#D97706", metallic=0.88, roughness=0.28)
+    m_horn = sc.material("Servo_Horn_White", "#F8FAFC", metallic=0.02, roughness=0.45)
+    m_metal = sc.material("Screw_Silver", "#CBD5E1", metallic=0.88, roughness=0.25)
+    m_boot = sc.material("Wire_Relief_Dark", "#0F172A", metallic=0.05, roughness=0.7)
+
+    sc.add_box(m_case, 0.0, 0.0, 0.0, 22.8, 12.2, 22.8)
+    sc.add_box(m_case, 0.0, 0.0, 16.0, 32.4, 12.2, 2.5)
+    sc.add_cylinder_z(m_case, 5.4, 0.0, 22.8, 5.9, 3.3, segments=22)
+    sc.add_cylinder_z(m_case, -0.5, 0.0, 22.8, 2.8, 3.3, segments=16)
+    sc.add_cylinder_z(m_brass, 5.4, 0.0, 26.1, 2.4, 2.4, segments=16)
+    sc.add_box(m_horn, 0.0, 0.0, 26.8, 16.5, 4.8, 1.7)
+    sc.add_cylinder_z(m_metal, 5.4, 0.0, 28.5, 1.3, 0.35, segments=12)
+    sc.add_box(m_boot, -11.9, 0.0, 3.2, 1.4, 4.6, 2.2)
+
+    meta = {
+        "id": "servo-mg90s",
+        "vendor": "generic",
+        "category": "actuator",
+        "sku": "",
+        "display_name": "MG90S Metal Gear Micro Servo (22.8x12.2x28.5 mm)",
+        "ports": [
+            {"id": "GND", "aliases": ["BROWN", "GROUND"], "pos_mm": [-12.6, -1.5, 4.3], "axis": "-x", "pin_axis": "+y", "kind": "gnd"},
+            {"id": "VCC", "aliases": ["5V", "RED", "VBUS"], "pos_mm": [-12.6, 0.0, 4.3], "axis": "-x", "pin_axis": "+y", "kind": "power"},
+            {"id": "SIG", "aliases": ["PWM", "ORANGE", "YELLOW"], "pos_mm": [-12.6, 1.5, 4.3], "axis": "-x", "pin_axis": "+y", "kind": "pwm"},
+        ],
+    }
+    return sc, meta
+
+
+def build_servo_mg996r() -> tuple[GlbSceneBuilder, dict[str, Any]]:
+    """MG996R Standard High-Torque Servo (40.7 x 19.7 x 42.9 mm body, 54.5 mm ear span)."""
+    sc = GlbSceneBuilder("servo-mg996r")
+    m_case = sc.material("MG996R_Case_Black", "#18181B", metallic=0.08, roughness=0.45)
+    m_brass = sc.material("MG996R_Spline_Brass", "#D97706", metallic=0.9, roughness=0.25)
+    m_horn = sc.material("MG996R_Horn_Silver", "#CBD5E1", metallic=0.85, roughness=0.3)
+    m_boot = sc.material("MG996R_Boot_Dark", "#0F172A", metallic=0.05, roughness=0.7)
+
+    sc.add_box(m_case, 0.0, 0.0, 0.0, 40.7, 19.7, 37.5)
+    sc.add_box(m_case, 0.0, 0.0, 26.8, 54.5, 19.7, 2.8)
+    sc.add_cylinder_z(m_case, 10.35, 0.0, 37.5, 8.8, 3.0, segments=24)
+    sc.add_cylinder_z(m_brass, 10.35, 0.0, 40.5, 3.0, 2.4, segments=18)
+    sc.add_cylinder_z(m_horn, 10.35, 0.0, 41.2, 10.0, 1.7, segments=24)
+    sc.add_box(m_boot, -21.1, 0.0, 5.2, 1.6, 5.6, 2.6)
+
+    meta = {
+        "id": "servo-mg996r",
+        "vendor": "generic",
+        "category": "actuator",
+        "sku": "",
+        "display_name": "MG996R Standard Servo (40.7x19.7x42.9 mm)",
+        "ports": [
+            {"id": "GND", "aliases": ["BROWN", "GROUND"], "pos_mm": [-21.9, -1.8, 6.5], "axis": "-x", "pin_axis": "+y", "kind": "gnd"},
+            {"id": "VCC", "aliases": ["5V", "6V", "RED", "VBUS"], "pos_mm": [-21.9, 0.0, 6.5], "axis": "-x", "pin_axis": "+y", "kind": "power"},
+            {"id": "SIG", "aliases": ["PWM", "ORANGE", "YELLOW"], "pos_mm": [-21.9, 1.8, 6.5], "axis": "-x", "pin_axis": "+y", "kind": "pwm"},
+        ],
+    }
+    return sc, meta
+
+
+def build_stepper_28byj48() -> tuple[GlbSceneBuilder, dict[str, Any]]:
+    """28BYJ-48 5V Geared Stepper Motor (Ø28.0 x 19.0 mm can, eccentric Ø5 shaft)."""
+    sc = GlbSceneBuilder("stepper-28byj48")
+    m_steel = sc.material("Stepper_Can_Silver", "#CBD5E1", metallic=0.88, roughness=0.28)
+    m_blue = sc.material("Stepper_Cap_Blue", "#1D4ED8", metallic=0.05, roughness=0.5)
+    m_brass = sc.material("Stepper_Shaft_Brass", "#D97706", metallic=0.9, roughness=0.25)
+    m_pin = sc.material("Stepper_Pin_Gold", "#EAB308", metallic=0.9, roughness=0.22)
+
+    sc.add_cylinder_z(m_steel, 0.0, 0.0, 0.0, 14.0, 19.0, segments=28)
+    sc.add_box(m_steel, 0.0, 0.0, 17.8, 42.0, 7.0, 1.2)
+    sc.add_cylinder_z(m_steel, 0.0, 8.0, 19.0, 4.5, 1.5, segments=18)
+    sc.add_cylinder_z(m_brass, 0.0, 8.0, 20.5, 2.5, 8.5, segments=16)
+    sc.add_box(m_blue, 0.0, -14.8, 1.5, 14.6, 5.4, 15.0)
+    for hx in (-5.08, -2.54, 0.0, 2.54, 5.08):
+        sc.add_box(m_pin, hx, -17.6, 4.0, 0.7, 0.6, 2.0)
+
+    meta = {
+        "id": "stepper-28byj48",
+        "vendor": "generic",
+        "category": "actuator",
+        "sku": "",
+        "display_name": "28BYJ-48 5V Geared Stepper Motor (Ø28x19 mm)",
+        "ports": [
+            {"id": "IN1", "aliases": ["BLUE", "A"], "pos_mm": [-5.08, -17.5, 5.0], "axis": "-y", "pin_axis": "+x", "kind": "gpio"},
+            {"id": "IN2", "aliases": ["PINK", "B"], "pos_mm": [-2.54, -17.5, 5.0], "axis": "-y", "pin_axis": "+x", "kind": "gpio"},
+            {"id": "IN3", "aliases": ["YELLOW", "C"], "pos_mm": [0.0, -17.5, 5.0], "axis": "-y", "pin_axis": "+x", "kind": "gpio"},
+            {"id": "IN4", "aliases": ["ORANGE", "D"], "pos_mm": [2.54, -17.5, 5.0], "axis": "-y", "pin_axis": "+x", "kind": "gpio"},
+            {"id": "VCC", "aliases": ["RED", "5V", "COM"], "pos_mm": [5.08, -17.5, 5.0], "axis": "-y", "pin_axis": "+x", "kind": "power"},
+        ],
+    }
+    return sc, meta
+
+
+def build_motor_n20_gear() -> tuple[GlbSceneBuilder, dict[str, Any]]:
+    """N20 Micro Metal Gear Motor (12.0 x 10.0 x 25.0 mm body + Ø3.0 D-shaft)."""
+    sc = GlbSceneBuilder("motor-n20-gear")
+    m_can = sc.material("N20_Can_Silver", "#CBD5E1", metallic=0.88, roughness=0.28)
+    m_brass = sc.material("N20_Gearbox_Brass", "#D97706", metallic=0.9, roughness=0.24)
+    m_cap = sc.material("N20_Endcap_Black", "#1E293B", metallic=0.05, roughness=0.65)
+    m_tab = sc.material("N20_Tab_Copper", "#B45309", metallic=0.9, roughness=0.28)
+
+    sc.add_box(m_can, -5.0, 0.0, 0.0, 15.0, 12.0, 10.0)
+    sc.add_box(m_brass, 7.5, 0.0, 0.0, 10.0, 12.0, 10.0)
+    sc.add_box(m_cap, -13.0, 0.0, 0.5, 1.0, 10.0, 9.0)
+    sc.add_box(m_can, 17.5, 0.0, 3.5, 10.0, 3.0, 3.0)
+    sc.add_box(m_tab, -14.2, -2.5, 4.2, 1.6, 1.2, 1.6)
+    sc.add_box(m_tab, -14.2, 2.5, 4.2, 1.6, 1.2, 1.6)
+
+    meta = {
+        "id": "motor-n20-gear",
+        "vendor": "generic",
+        "category": "actuator",
+        "sku": "",
+        "display_name": "N20 Micro Metal Gear Motor (12x10x25 mm)",
+        "ports": [
+            {"id": "M_POS", "aliases": ["PLUS", "A", "OUT1"], "pos_mm": [-14.8, 2.5, 5.0], "axis": "-x", "kind": "power"},
+            {"id": "M_NEG", "aliases": ["MINUS", "B", "OUT2"], "pos_mm": [-14.8, -2.5, 5.0], "axis": "-x", "kind": "gnd"},
+        ],
+    }
+    return sc, meta
+
+
+def build_bearing_608zz() -> tuple[GlbSceneBuilder, dict[str, Any]]:
+    """608ZZ Deep-Groove Ball Bearing (ID8 x OD22 x W7 mm)."""
+    sc = GlbSceneBuilder("bearing-608zz")
+    m_steel = sc.material("Bearing_Steel_Chrome", "#CBD5E1", metallic=0.92, roughness=0.2)
+    m_shield = sc.material("Bearing_Shield_Dark", "#475569", metallic=0.65, roughness=0.35)
+
+    sc.add_cylinder_z(m_steel, 0.0, 0.0, 0.0, 11.0, 7.0, segments=28)
+    sc.add_cylinder_z(m_shield, 0.0, 0.0, 0.5, 9.2, 6.0, segments=24)
+    sc.add_cylinder_z(m_steel, 0.0, 0.0, 0.0, 6.0, 7.0, segments=20)
+    sc.add_cylinder_z(m_shield, 0.0, 0.0, 0.1, 4.0, 6.8, segments=18)
+
+    meta = {
+        "id": "bearing-608zz",
+        "vendor": "generic",
+        "category": "mechanical",
+        "sku": "",
+        "display_name": "608ZZ Deep-Groove Ball Bearing (ID8xOD22xW7 mm)",
+        "ports": [
+            {"id": "SHAFT_BOT", "aliases": ["AXIS_BOT"], "pos_mm": [0.0, 0.0, 0.0], "axis": "-z", "kind": "mechanical"},
+            {"id": "SHAFT_TOP", "aliases": ["AXIS_TOP"], "pos_mm": [0.0, 0.0, 7.0], "axis": "+z", "kind": "mechanical"},
+        ],
+    }
+    return sc, meta
+
+
 BUILDERS = {
     "ws2812b-3led-strip": build_ws2812b_3led_strip,
     "tact-switch-6x6": build_tact_switch_6x6,
     "oled-ssd1306-096": build_oled_ssd1306_096,
     "servo-sg90": build_servo_sg90,
+    "servo-mg90s": build_servo_mg90s,
+    "servo-mg996r": build_servo_mg996r,
+    "stepper-28byj48": build_stepper_28byj48,
+    "motor-n20-gear": build_motor_n20_gear,
+    "bearing-608zz": build_bearing_608zz,
     "rotary-encoder-ec11": build_rotary_encoder_ec11,
     "buzzer-active-12mm": build_buzzer_active_12mm,
     "usb-c-breakout-6pin": build_usb_c_breakout_6pin,

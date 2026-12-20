@@ -3,11 +3,11 @@
   "generated_by": "tools/fab_models/batch_convert.py",
   "coordinate_system": "glb: glTF 2.0 Y-Up bottom-center mm; ai-df Z-Up via (x, -z, y)",
   "summary": {
-    "total": 76,
-    "pass": 66,
+    "total": 81,
+    "pass": 71,
     "warn": 10,
     "fail": 0,
-    "total_glb_mb": 13.9
+    "total_glb_mb": 14.02
   },
   "models": [
     {
@@ -350,6 +350,27 @@
       "compliance_status": "PASS"
     },
     {
+      "id": "bearing-608zz",
+      "vendor": "generic",
+      "category": "mechanical",
+      "sku": "",
+      "glb": "generic/bearing-608zz/bearing-608zz.glb",
+      "meta": "generic/bearing-608zz/bearing-608zz.meta.json",
+      "bbox_zup_mm": [
+        22.0,
+        22.0,
+        7.0
+      ],
+      "glb_size_kb": 29.05,
+      "glb_tris": 360,
+      "materials": 2,
+      "ports": [
+        "SHAFT_BOT",
+        "SHAFT_TOP"
+      ],
+      "compliance_status": "PASS"
+    },
+    {
       "id": "bus-servo-driver-board-xiao",
       "vendor": "seeed",
       "category": "shield",
@@ -684,6 +705,27 @@
       "compliance_status": "PASS"
     },
     {
+      "id": "motor-n20-gear",
+      "vendor": "generic",
+      "category": "actuator",
+      "sku": "",
+      "glb": "generic/motor-n20-gear/motor-n20-gear.glb",
+      "meta": "generic/motor-n20-gear/motor-n20-gear.meta.json",
+      "bbox_zup_mm": [
+        37.5,
+        12.0,
+        10.0
+      ],
+      "glb_size_kb": 8.34,
+      "glb_tris": 72,
+      "materials": 4,
+      "ports": [
+        "M_POS",
+        "M_NEG"
+      ],
+      "compliance_status": "PASS"
+    },
+    {
       "id": "oled-ssd1306-096",
       "vendor": "generic",
       "category": "display",
@@ -829,6 +871,50 @@
       "compliance_status": "PASS"
     },
     {
+      "id": "servo-mg90s",
+      "vendor": "generic",
+      "category": "actuator",
+      "sku": "",
+      "glb": "generic/servo-mg90s/servo-mg90s.glb",
+      "meta": "generic/servo-mg90s/servo-mg90s.meta.json",
+      "bbox_zup_mm": [
+        32.4,
+        12.2,
+        28.85
+      ],
+      "glb_size_kb": 27.28,
+      "glb_tris": 312,
+      "materials": 5,
+      "ports": [
+        "GND",
+        "VCC",
+        "SIG"
+      ],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "servo-mg996r",
+      "vendor": "generic",
+      "category": "actuator",
+      "sku": "",
+      "glb": "generic/servo-mg996r/servo-mg996r.glb",
+      "meta": "generic/servo-mg996r/servo-mg996r.meta.json",
+      "bbox_zup_mm": [
+        54.5,
+        20.0,
+        42.9
+      ],
+      "glb_size_kb": 25.75,
+      "glb_tris": 300,
+      "materials": 4,
+      "ports": [
+        "GND",
+        "VCC",
+        "SIG"
+      ],
+      "compliance_status": "PASS"
+    },
+    {
       "id": "servo-sg90",
       "vendor": "generic",
       "category": "actuator",
@@ -847,6 +933,30 @@
         "GND",
         "VCC",
         "SIG"
+      ],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "stepper-28byj48",
+      "vendor": "generic",
+      "category": "actuator",
+      "sku": "",
+      "glb": "generic/stepper-28byj48/stepper-28byj48.glb",
+      "meta": "generic/stepper-28byj48/stepper-28byj48.meta.json",
+      "bbox_zup_mm": [
+        42.0,
+        31.9,
+        29.0
+      ],
+      "glb_size_kb": 28.19,
+      "glb_tris": 332,
+      "materials": 4,
+      "ports": [
+        "IN1",
+        "IN2",
+        "IN3",
+        "IN4",
+        "VCC"
       ],
       "compliance_status": "PASS"
     },

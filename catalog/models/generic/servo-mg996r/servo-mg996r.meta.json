@@ -1,0 +1,92 @@
+{
+  "id": "servo-mg996r",
+  "vendor": "generic",
+  "category": "actuator",
+  "sku": "",
+  "display_name": "MG996R Standard Servo (40.7x19.7x42.9 mm)",
+  "source_step": "parametric_stdlib_builder",
+  "generator": "tools/fab_wiring/cots_glb_builder.py",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "bbox_zup_mm": [
+    54.5,
+    20.0,
+    42.9
+  ],
+  "bbox_gltf_xyz_mm": [
+    54.5,
+    42.9,
+    20.0
+  ],
+  "bounds_zup_min_mm": [
+    -27.25,
+    -10.0,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    27.25,
+    10.0,
+    42.9
+  ],
+  "glb_tris": 300,
+  "glb_size_kb": 25.75,
+  "materials": 4,
+  "ports": [
+    {
+      "id": "GND",
+      "aliases": [
+        "BROWN",
+        "GROUND"
+      ],
+      "pos_mm": [
+        -21.9,
+        -1.8,
+        6.5
+      ],
+      "axis": "-x",
+      "pin_axis": "+y",
+      "kind": "gnd"
+    },
+    {
+      "id": "VCC",
+      "aliases": [
+        "5V",
+        "6V",
+        "RED",
+        "VBUS"
+      ],
+      "pos_mm": [
+        -21.9,
+        0.0,
+        6.5
+      ],
+      "axis": "-x",
+      "pin_axis": "+y",
+      "kind": "power"
+    },
+    {
+      "id": "SIG",
+      "aliases": [
+        "PWM",
+        "ORANGE",
+        "YELLOW"
+      ],
+      "pos_mm": [
+        -21.9,
+        1.8,
+        6.5
+      ],
+      "axis": "-x",
+      "pin_axis": "+y",
+      "kind": "pwm"
+    }
+  ],
+  "compliance": {
+    "status": "PASS",
+    "warnings": [],
+    "errors": [],
+    "calibration_source": "parametric_geometry_exact"
+  }
+}
