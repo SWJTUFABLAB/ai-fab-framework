@@ -1784,6 +1784,7 @@ def compute_sheet_nesting_plan(
     spacing_mm: float = 2.5,
     allow_rotate: bool = True,
     group_by_subassembly: bool = True,
+    packer: str = "shelf",
 ) -> list[dict[str, Any]]:
     """Compute multi-bed sheet counts, utilization %, and shelf-packed placement plans.
 
@@ -1813,10 +1814,11 @@ def compute_sheet_nesting_plan(
             w = _positive(panel.get("w_mm", panel.get("width_mm", 10.0)), f"{name}.w_mm")
             h = _positive(panel.get("h_mm", panel.get("height_mm", 10.0)), f"{name}.h_mm")
             area = w * h
+        grain_locked = bool(panel.get("grain_locked", False)) or bool(panel.get("hinge_slits"))
         qty = max(1, int(panel.get("qty", 1)))
         for q in range(qty):
             label = name if qty == 1 else f"{name}#{q + 1}"
-            items.append({"name": label, "w": w, "h": h, "area": area, "subassembly": subassembly})
+            items.append({"name": label, "w": w, "h": h, "area": area, "subassembly": subassembly, "grain_locked": grain_locked})
 
     use_subassembly_grouping = bool(group_by_subassembly and any(it["subassembly"] for it in items))
 
@@ -1829,6 +1831,8 @@ def compute_sheet_nesting_plan(
             "h_mm": round(it["h"], 2),
             "rotated": it["rotated"],
         }
+        if it.get("grain_locked"):
+            pl["grain_locked"] = True
         if it["subassembly"]:
             pl["subassembly"] = it["subassembly"]
         return pl
@@ -1848,18 +1852,40 @@ def compute_sheet_nesting_plan(
         oversized: list[str] = []
         packable: list[dict[str, Any]] = []
         for it in items:
+            can_rotate = allow_rotate and not it["grain_locked"]
             fits_normal = it["w"] <= usable_w + 1e-6 and it["h"] <= usable_h + 1e-6
-            fits_rot = allow_rotate and it["h"] <= usable_w + 1e-6 and it["w"] <= usable_h + 1e-6
+            fits_rot = can_rotate and it["h"] <= usable_w + 1e-6 and it["w"] <= usable_h + 1e-6
             if not fits_normal and not fits_rot:
                 oversized.append(it["name"])
                 continue
-            if fits_rot and (not fits_normal or (it["h"] > it["w"] and it["h"] <= usable_w)):
-                packable.append({"name": it["name"], "w": it["h"], "h": it["w"], "area": it["area"], "rotated": True, "subassembly": it["subassembly"]})
+            if packer == "maxrects":
+                packable.append({
+                    "name": it["name"],
+                    "w": it["w"],
+                    "h": it["h"],
+                    "area": it["area"],
+                    "rotated": False,
+                    "can_rotate": can_rotate,
+                    "subassembly": it["subassembly"],
+                    "grain_locked": it["grain_locked"],
+                })
+            elif fits_rot and (not fits_normal or (it["h"] > it["w"] and it["h"] <= usable_w)):
+                packable.append({"name": it["name"], "w": it["h"], "h": it["w"], "area": it["area"], "rotated": True, "subassembly": it["subassembly"], "grain_locked": it["grain_locked"]})
             else:
-                packable.append({"name": it["name"], "w": it["w"], "h": it["h"], "area": it["area"], "rotated": False, "subassembly": it["subassembly"]})
+                packable.append({"name": it["name"], "w": it["w"], "h": it["h"], "area": it["area"], "rotated": False, "subassembly": it["subassembly"], "grain_locked": it["grain_locked"]})
 
         sheets: list[dict[str, Any]] = []
-        if use_subassembly_grouping:
+        if packer == "maxrects":
+            sheets = _pack_maxrects_bssf(
+                packable,
+                usable_w=usable_w,
+                usable_h=usable_h,
+                margin=margin,
+                spacing=spacing,
+                make_placement=_make_placement,
+                record_subassembly=_record_subassembly,
+            )
+        elif use_subassembly_grouping:
             grouped: list[tuple[str, list[dict[str, Any]]]] = []
             group_index: dict[str, int] = {}
             for it in packable:
@@ -2002,6 +2028,379 @@ def compute_sheet_nesting_plan(
             ],
         })
     return plans
+
+
+def _pack_maxrects_bssf(
+    items: Sequence[dict[str, Any]],
+    *,
+    usable_w: float,
+    usable_h: float,
+    margin: float,
+    spacing: float,
+    make_placement: Any,
+    record_subassembly: Any,
+) -> list[dict[str, Any]]:
+    """Pure-stdlib MaxRects Best-Short-Side-Fit 2D bin packer with per-panel rotation."""
+    pad_w = usable_w + spacing
+    pad_h = usable_h + spacing
+
+    def _split_and_prune(
+        free_rects: list[tuple[float, float, float, float]],
+        ux: float,
+        uy: float,
+        uw: float,
+        uh: float,
+    ) -> list[tuple[float, float, float, float]]:
+        next_free: list[tuple[float, float, float, float]] = []
+        eps = 1e-6
+        for fx, fy, fw, fh in free_rects:
+            if ux >= fx + fw - eps or ux + uw <= fx + eps or uy >= fy + fh - eps or uy + uh <= fy + eps:
+                next_free.append((fx, fy, fw, fh))
+                continue
+            if ux > fx + eps:
+                next_free.append((fx, fy, ux - fx, fh))
+            if ux + uw < fx + fw - eps:
+                next_free.append((ux + uw, fy, (fx + fw) - (ux + uw), fh))
+            if uy > fy + eps:
+                next_free.append((fx, fy, fw, uy - fy))
+            if uy + uh < fy + fh - eps:
+                next_free.append((fx, uy + uh, fw, (fy + fh) - (uy + uh)))
+        pruned: list[tuple[float, float, float, float]] = []
+        for i, a in enumerate(next_free):
+            ax0, ay0, aw, ah = a
+            ax1, ay1 = ax0 + aw, ay0 + ah
+            contained = False
+            for j, b in enumerate(next_free):
+                if i == j:
+                    continue
+                bx0, by0, bw, bh = b
+                if bx0 <= ax0 + eps and by0 <= ay0 + eps and bx0 + bw >= ax1 - eps and by0 + bh >= ay1 - eps:
+                    if not (
+                        abs(bx0 - ax0) <= eps and abs(by0 - ay0) <= eps
+                        and abs(bw - aw) <= eps and abs(bh - ah) <= eps
+                        and j > i
+                    ):
+                        contained = True
+                        break
+            if not contained:
+                pruned.append(a)
+        return pruned
+
+    def _run_order(
+        ordered: list[dict[str, Any]],
+        *,
+        heuristic: str = "bssf",
+        prefer_portrait_seed: bool = False,
+    ) -> list[dict[str, Any]]:
+        sheets: list[dict[str, Any]] = []
+        for it in ordered:
+            orientations = [(it["w"], it["h"], False)]
+            if it.get("can_rotate") and abs(it["w"] - it["h"]) > 1e-6:
+                orientations.append((it["h"], it["w"], True))
+
+            best_choice: tuple[tuple[int, float, float, float, float], int, float, float, float, float, bool] | None = None
+            for s_idx, sh in enumerate(sheets):
+                for fx, fy, fw, fh in sh["free_rects"]:
+                    for ow, oh, is_rot in orientations:
+                        pw, ph = ow + spacing, oh + spacing
+                        if pw <= fw + 1e-6 and ph <= fh + 1e-6:
+                            rem_x = fw - pw
+                            rem_y = fh - ph
+                            if heuristic == "bl":
+                                score = (s_idx, fy + oh, fx, min(rem_x, rem_y), max(rem_x, rem_y))
+                            elif heuristic == "baf":
+                                score = (s_idx, fw * fh - pw * ph, min(rem_x, rem_y), fy, fx)
+                            else:
+                                score = (s_idx, min(rem_x, rem_y), max(rem_x, rem_y), fy, fx)
+                            if best_choice is None or score < best_choice[0]:
+                                best_choice = (score, s_idx, fx, fy, ow, oh, is_rot)
+
+            if best_choice is None:
+                valid_o = [
+                    o for o in orientations
+                    if o[0] + spacing <= pad_w + 1e-6 and o[1] + spacing <= pad_h + 1e-6
+                ]
+                if not valid_o:
+                    valid_o = orientations
+                chosen_o = (
+                    min(valid_o, key=lambda o: o[0])
+                    if prefer_portrait_seed
+                    else min(valid_o, key=lambda o: o[1])
+                )
+                ow, oh, is_rot = chosen_o
+                new_free = _split_and_prune([(0.0, 0.0, pad_w, pad_h)], 0.0, 0.0, ow + spacing, oh + spacing)
+                placed_item = dict(it, w=ow, h=oh, rotated=is_rot)
+                sheets.append({
+                    "free_rects": new_free,
+                    "parts_area_mm2": it["area"],
+                    "subassemblies": [it["subassembly"]] if it["subassembly"] else [],
+                    "placements": [make_placement(placed_item, margin, margin)],
+                })
+            else:
+                _, s_idx, fx, fy, ow, oh, is_rot = best_choice
+                sh = sheets[s_idx]
+                sh["free_rects"] = _split_and_prune(sh["free_rects"], fx, fy, ow + spacing, oh + spacing)
+                placed_item = dict(it, w=ow, h=oh, rotated=is_rot)
+                sh["placements"].append(make_placement(placed_item, margin + fx, margin + fy))
+                sh["parts_area_mm2"] += it["area"]
+                record_subassembly(sh, it["subassembly"])
+        return sheets
+
+    orderings = [
+        sorted(items, key=lambda r: (r["w"] * r["h"], max(r["w"], r["h"])), reverse=True),
+        sorted(items, key=lambda r: (max(r["w"], r["h"]), min(r["w"], r["h"])), reverse=True),
+    ]
+    candidates = [
+        _run_order(ord_items, heuristic=h_name, prefer_portrait_seed=p_seed)
+        for ord_items in orderings
+        for h_name in ("bssf", "bl", "baf")
+        for p_seed in (False, True)
+    ]
+    return min(candidates, key=lambda shs: (len(shs), max((len(s["placements"]) for s in shs), default=0)))
+
+
+def _transform_panel_2d(
+    panel: dict[str, Any],
+    map_pt: Any,
+    new_w: float,
+    new_h: float,
+    *,
+    rotated: bool,
+) -> dict[str, Any]:
+    out = dict(panel)
+    out["w_mm"] = round(new_w, 6)
+    out["h_mm"] = round(new_h, 6)
+    if "width_mm" in out:
+        out["width_mm"] = out["w_mm"]
+    if "height_mm" in out:
+        out["height_mm"] = out["h_mm"]
+    if rotated:
+        out["rotated"] = True
+
+    outline = panel.get("outline_mm")
+    if outline:
+        out["outline_mm"] = [list(map_pt(float(p[0]), float(p[1]))) for p in outline]
+
+    holes_in = panel.get("holes")
+    if holes_in:
+        holes_out: list[dict[str, Any]] = []
+        w_orig = float(panel.get("w_mm", panel.get("width_mm", new_h if rotated else new_w)))
+        h_orig = float(panel.get("h_mm", panel.get("height_mm", new_w if rotated else new_h)))
+        for hole in holes_in:
+            if not isinstance(hole, dict):
+                continue
+            h_copy = dict(hole)
+            if hole.get("outline_mm"):
+                h_copy["outline_mm"] = [list(map_pt(float(p[0]), float(p[1]))) for p in hole["outline_mm"]]
+            elif hole.get("points_mm"):
+                h_copy["points_mm"] = [list(map_pt(float(p[0]), float(p[1]))) for p in hole["points_mm"]]
+            else:
+                cx = float(hole.get("cx_mm", hole.get("x_mm", w_orig * 0.5)))
+                cy = float(hole.get("cy_mm", hole.get("y_mm", h_orig * 0.5)))
+                ncx, ncy = map_pt(cx, cy)
+                h_copy["cx_mm"] = ncx
+                h_copy["cy_mm"] = ncy
+                h_copy.pop("x_mm", None)
+                h_copy.pop("y_mm", None)
+            holes_out.append(h_copy)
+        out["holes"] = holes_out
+
+    slits_in = panel.get("hinge_slits")
+    if slits_in:
+        slits_out: list[dict[str, Any]] = []
+        for slit in slits_in:
+            if not isinstance(slit, dict):
+                continue
+            if "x1_mm" in slit and "y1_mm" in slit and "x2_mm" in slit and "y2_mm" in slit:
+                sx1, sy1 = float(slit["x1_mm"]), float(slit["y1_mm"])
+                sx2, sy2 = float(slit["x2_mm"]), float(slit["y2_mm"])
+            elif "x_mm" in slit and "y_start_mm" in slit and "y_end_mm" in slit:
+                ox = float(slit.get("offset_x_mm", 0.0))
+                oy = float(slit.get("offset_y_mm", 0.0))
+                sx1 = float(slit["x_mm"]) + ox
+                sy1 = float(slit["y_start_mm"]) + oy
+                sx2 = sx1
+                sy2 = float(slit["y_end_mm"]) + oy
+            else:
+                slits_out.append(dict(slit))
+                continue
+            nx1, ny1 = map_pt(sx1, sy1)
+            nx2, ny2 = map_pt(sx2, sy2)
+            slits_out.append({"x1_mm": nx1, "y1_mm": ny1, "x2_mm": nx2, "y2_mm": ny2})
+        out["hinge_slits"] = slits_out
+
+    eng_in = panel.get("engraving")
+    if eng_in:
+        eng_out: list[dict[str, Any]] = []
+        for item in eng_in:
+            if not isinstance(item, dict):
+                continue
+            e_copy = dict(item)
+            if item.get("points_mm"):
+                e_copy["points_mm"] = [list(map_pt(float(p[0]), float(p[1]))) for p in item["points_mm"]]
+            if "x_mm" in item or "y_mm" in item or "x" in item or "y" in item:
+                tx = float(item.get("x_mm", item.get("x", 0.0)))
+                ty = float(item.get("y_mm", item.get("y", 0.0)))
+                ntx, nty = map_pt(tx, ty)
+                e_copy["x_mm"] = ntx
+                e_copy["y_mm"] = nty
+                e_copy.pop("x", None)
+                e_copy.pop("y", None)
+            eng_out.append(e_copy)
+        out["engraving"] = eng_out
+
+    return out
+
+
+def _panel_local_bbox(panel: dict[str, Any]) -> tuple[float, float, float, float]:
+    outline = panel.get("outline_mm")
+    if outline and len(outline) >= 3:
+        xs = [float(p[0]) for p in outline]
+        ys = [float(p[1]) for p in outline]
+        return (min(xs), min(ys), max(xs), max(ys))
+    w = _positive(panel.get("w_mm", panel.get("width_mm", 10.0)), "panel.w_mm")
+    h = _positive(panel.get("h_mm", panel.get("height_mm", 10.0)), "panel.h_mm")
+    return (0.0, 0.0, w, h)
+
+
+def rotate_panel_90_cw(panel: dict[str, Any]) -> dict[str, Any]:
+    """Rigidly rotate a 2D laser panel dict by 90 degrees into [0..h, 0..w].
+
+    Applies the proper rigid rotation ``(x, y) -> (y - y0, x1 - x)`` (det = +1,
+    preserving handedness for poka-yoke dowels and asymmetric finger joints)
+    across ``outline_mm``, ``holes``, ``hinge_slits``, and ``engraving``.
+    """
+    if not isinstance(panel, dict):
+        raise ValueError("panel must be a dict")
+    x0, y0, x1, y1 = _panel_local_bbox(panel)
+    new_w = y1 - y0
+    new_h = x1 - x0
+    return _transform_panel_2d(
+        panel,
+        lambda px, py: (round(py - y0, 6), round(x1 - px, 6)),
+        new_w,
+        new_h,
+        rotated=True,
+    )
+
+
+def export_nested_sheets_to_svg(
+    panels: Sequence[dict[str, Any]],
+    out_dir: str | Path,
+    prefix: str,
+    *,
+    bed_mm: Sequence[float] = (300.0, 200.0),
+    margin_mm: float = 10.0,
+    spacing_mm: float = 3.0,
+    allow_rotate: bool = True,
+    group_by_subassembly: bool = True,
+    optimize_material: bool = True,
+    auto_label: bool = True,
+) -> dict[str, Any]:
+    """Nest panels with grain-safe 90-deg rotation and export 1:1 mm multi-sheet SVGs.
+
+    When ``optimize_material=True`` and ``group_by_subassembly=True``, evaluates
+    both Roadkill subassembly-grouped nesting and compact cross-group packing:
+    keeps subassembly co-location whenever sheet counts tie, and automatically
+    switches to compact packing when it saves at least one full sheet. Panels
+    with ``grain_locked=True`` or ``hinge_slits`` are never rotated.
+    """
+    if not isinstance(panels, Sequence) or isinstance(panels, (str, bytes, dict)) or not panels:
+        raise ValueError("panels must be a non-empty sequence of panel objects")
+    if isinstance(bed_mm, (str, bytes)) or not isinstance(bed_mm, Sequence) or len(bed_mm) != 2:
+        raise ValueError("bed_mm must be a [width, height] pair")
+
+    primary_plan = compute_sheet_nesting_plan(
+        panels,
+        beds=(bed_mm,),
+        margin_mm=margin_mm,
+        spacing_mm=spacing_mm,
+        allow_rotate=allow_rotate,
+        group_by_subassembly=group_by_subassembly,
+    )[0]
+
+    chosen_plan = primary_plan
+    switched_to_compact = False
+    sheets_saved = 0
+    if optimize_material:
+        compact_plan = compute_sheet_nesting_plan(
+            panels,
+            beds=(bed_mm,),
+            margin_mm=margin_mm,
+            spacing_mm=spacing_mm,
+            allow_rotate=allow_rotate,
+            group_by_subassembly=False,
+            packer="maxrects",
+        )[0]
+        if compact_plan["fits_all"] and (
+            not primary_plan["fits_all"] or compact_plan["sheet_count"] < primary_plan["sheet_count"]
+        ):
+            sheets_saved = max(0, primary_plan["sheet_count"] - compact_plan["sheet_count"])
+            chosen_plan = compact_plan
+            switched_to_compact = True
+
+    if not chosen_plan["fits_all"]:
+        raise ValueError(f"Panels exceed bed {list(bed_mm)}: {chosen_plan['oversized_panels']}")
+
+    panel_lookup: dict[str, dict[str, Any]] = {}
+    grain_locked_panels: list[str] = []
+    for idx, panel in enumerate(panels):
+        if not isinstance(panel, dict):
+            continue
+        name = str(panel.get("name", panel.get("id", f"panel-{idx + 1}"))).strip() or f"panel-{idx + 1}"
+        is_locked = bool(panel.get("grain_locked", False)) or bool(panel.get("hinge_slits"))
+        qty = max(1, int(panel.get("qty", 1)))
+        for q in range(qty):
+            label = name if qty == 1 else f"{name}#{q + 1}"
+            panel_lookup[label] = panel
+            if is_locked:
+                grain_locked_panels.append(label)
+
+    out_path = Path(out_dir)
+    out_path.mkdir(parents=True, exist_ok=True)
+    svg_paths: list[str] = []
+    sheet_reports: list[dict[str, Any]] = []
+    rotated_panels: list[str] = []
+
+    for sh in chosen_plan["sheets"]:
+        sheet_panels: list[dict[str, Any]] = []
+        for pl in sh["placements"]:
+            base = panel_lookup[pl["name"]]
+            rec = dict(base)
+            rec["name"] = pl["name"]
+            if pl.get("rotated"):
+                rec = rotate_panel_90_cw(rec)
+                rotated_panels.append(pl["name"])
+            else:
+                x0, y0, x1, y1 = _panel_local_bbox(rec)
+                if abs(x0) > 1e-6 or abs(y0) > 1e-6:
+                    rec = _transform_panel_2d(
+                        rec,
+                        lambda px, py, _x0=x0, _y0=y0: (round(px - _x0, 6), round(py - _y0, 6)),
+                        x1 - x0,
+                        y1 - y0,
+                        rotated=False,
+                    )
+            rec["x_mm"] = pl["x_mm"]
+            rec["y_mm"] = pl["y_mm"]
+            sheet_panels.append(rec)
+        svg_file = out_path / f"{prefix}-sheet{sh['sheet_index']}.svg"
+        rep = export_panels_to_svg(sheet_panels, bed_mm, svg_file, auto_label=auto_label)
+        svg_paths.append(str(svg_file))
+        sheet_reports.append(rep)
+
+    return {
+        "plan": chosen_plan,
+        "svg_paths": svg_paths,
+        "sheet_reports": sheet_reports,
+        "sheet_count": chosen_plan["sheet_count"],
+        "utilization_pct": chosen_plan["utilization_pct"],
+        "grouping_mode": chosen_plan["grouping_mode"],
+        "rotated_panels": rotated_panels,
+        "grain_locked_panels": grain_locked_panels,
+        "optimization_switched_to_compact": switched_to_compact,
+        "sheets_saved": sheets_saved,
+    }
 
 
 # --------------------------------------------------------------------------
@@ -2430,4 +2829,6 @@ __all__ = [
     "extrude_panel_to_stl",
     "export_panels_to_stl_ssot",
     "compute_sheet_nesting_plan",
+    "rotate_panel_90_cw",
+    "export_nested_sheets_to_svg",
 ]

@@ -42,7 +42,7 @@
    - 依据 [RES-0023](../../research/RES-0023-render-to-3d-to-laser-slicer-landscape.md) 与 [LSN-0036](../../knowledge/lessons/LSN-0036-laser-render-to-3d-slicer-and-three-track-routing.md)，并在 `03-laserwave-nightlight`（坐姿圆胖熊 v2.0）实测验证通过后沉淀为主仓原生纯 Python 标准库模块（零第三方依赖、零 AGPL 代码）：
      - **外接 Tripo / Meshy / Hunyuan3D 网格切片（`slice_mesh_to_waffle` + CLI）**：原生读取 Binary STL、ASCII STL 与 Wavefront OBJ（含四边/多边形扇面三角化），自动完成 `Y-up → Z-up` 翻转（`--swap-yz`）、等比缩放、平底裁切（`--trim-bottom-mm`）与精确三角形-平面求交切片。
      - **纯参数化 3D SDF 切片（`slice_sdf_to_waffle`）**：内置纯 Python Marching Squares 等值面提取、底面贴合与拉普拉斯平滑。
-     - **同源制造闭环（`build_waffle_from_contours` + `audit_waffle_3d_mating`）**：自动生成严格双法向正交十字插槽（内置 `0.007 mm` 防共线错位与倒角护栏）、可选 3 层叠层底座与 Kerf 补偿榫卯锁定、A4（`300×200 mm`）/ `600×400 mm` 多板位分组排版 SVG、2D→3D SSOT 水密 STL（`0` 开放边）、四道硬门禁（`audit_waffle_3d_mating` + `audit_waffle_assembly` + `laser_gate` + `stl_gate`）与可选离线 3D 驾驶舱（`--cockpit`）。
+     - **同源制造闭环（`build_waffle_from_contours` + `audit_waffle_3d_mating`）**：自动生成严格双法向正交十字插槽（内置 `0.007 mm` 防共线错位与倒角护栏）、可选 3 层叠层底座与 Kerf 补偿榫卯锁定、调用 `export_nested_sheets_to_svg()` 自动完成省料排板、2D→3D SSOT 水密 STL（`0` 开放边）、四道硬门禁（`audit_waffle_3d_mating` + `audit_waffle_assembly` + `laser_gate` + `stl_gate`）与可选离线 3D 驾驶舱（`--cockpit`）。
    - 常用命令（外接 Tripo/Meshy 网格一键出图）：
      ```bash
      python3 tools/fab_cad/waffle_slicer.py \
@@ -50,3 +50,8 @@
        --target-height-mm 85 --trim-bottom-mm 3 \
        --nx 5 --ny 4 --thickness-mm 3.0 --kerf-mm 0.15 --cockpit
      ```
+
+7. **`laser_primitives.py`（激光切割 2D→3D 同源原语 + 木纹安全自动旋转省料排板）**
+   - `rotate_panel_90_cw(panel)`：纯刚体 90° 顺时针旋转（`det = +1` 严格保持左右手系，同步旋转 `outline_mm`、圆形/多边形 `holes`、`hinge_slits` 与 `engraving`）。
+   - `compute_sheet_nesting_plan(..., allow_rotate=True, packer="shelf"|"maxrects")`：内置木纹/活页锁保护（凡声明 `grain_locked=True` 或含 `hinge_slits` 的活页件自动禁止 90° 旋转，防止顺纹弯折断裂），支持 `shelf`（Roadkill 子装配件分组）与纯标准库多启发式 **MaxRects-BSSF/BL/BAF** 紧凑排料。
+   - `export_nested_sheets_to_svg(panels, out_dir, prefix, ...)`：一键排板并导出分色 SVG——自动对比“子装配分组排板”与“MaxRects 紧凑排板”，张数相同时保留同模块零件同板（便于工作坊防混件），能至少省下 1 张整板时自动切换 MaxRects 并真实执行几何旋转后导出（实测坐姿圆胖熊从 3×A4 降至 **2×A4**，省料 **33.3%**，净面积利用率 `22.87% → 34.3%`）。

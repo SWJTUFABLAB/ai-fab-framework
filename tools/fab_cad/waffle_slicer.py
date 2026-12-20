@@ -37,8 +37,8 @@ if str(REPO_ROOT) not in sys.path:
 from tools.fab_cad.laser_primitives import (  # noqa: E402
     audit_waffle_assembly,
     compute_sheet_nesting_plan,
+    export_nested_sheets_to_svg,
     export_panels_to_stl_ssot,
-    export_panels_to_svg,
     extrude_panel_to_stl,
     laminated_layer_panel_spec,
 )
@@ -884,31 +884,40 @@ def build_waffle_from_contours(
         part_colors[pname] = "#d8ab79"
         rib_x_map[pname] = xc
 
-    # 4. Multi-sheet SVG nesting + laser_gate
-    plans = compute_sheet_nesting_plan(
-        raw_panels, beds=tuple(bed_sizes_mm), margin_mm=10.0, spacing_mm=3.0,
-        allow_rotate=False, group_by_subassembly=True,
-    )
-    primary_plan = plans[0]
+    # 4. Multi-sheet SVG nesting (grain-safe 90-deg auto-rotation + material optimization) + laser_gate
     primary_bed = bed_sizes_mm[0]
-    if not primary_plan["fits_all"]:
-        raise ValueError(f"Panels exceed primary bed {primary_bed}: {primary_plan['oversized_panels']}")
+    nested = export_nested_sheets_to_svg(
+        raw_panels,
+        out_path,
+        project_name,
+        bed_mm=primary_bed,
+        margin_mm=10.0,
+        spacing_mm=3.0,
+        allow_rotate=True,
+        group_by_subassembly=True,
+        optimize_material=True,
+        auto_label=True,
+    )
+    primary_plan = nested["plan"]
+    extra_plans = (
+        compute_sheet_nesting_plan(
+            raw_panels,
+            beds=tuple(bed_sizes_mm[1:]),
+            margin_mm=10.0,
+            spacing_mm=3.0,
+            allow_rotate=True,
+            group_by_subassembly=(primary_plan["grouping_mode"] == "subassembly"),
+        )
+        if len(bed_sizes_mm) > 1
+        else []
+    )
+    plans = [primary_plan, *extra_plans]
 
-    panel_by_name = {p["name"]: p for p in raw_panels}
-    svg_paths: list[Path] = []
-    laser_reports: list[dict[str, Any]] = []
-    for sh in primary_plan["sheets"]:
-        sheet_panels: list[dict[str, Any]] = []
-        for pl in sh["placements"]:
-            rec = dict(panel_by_name[pl["name"]])
-            rec["x_mm"] = pl["x_mm"]
-            rec["y_mm"] = pl["y_mm"]
-            sheet_panels.append(rec)
-        svg_p = out_path / f"{project_name}-sheet{sh['sheet_index']}.svg"
-        export_panels_to_svg(sheet_panels, primary_bed, svg_p, auto_label=True)
-        rep = check_svg_only(svg_p, bed_mm=primary_bed, margin_mm=10.0, thickness_mm=thickness_mm)
-        svg_paths.append(svg_p)
-        laser_reports.append(rep)
+    svg_paths: list[Path] = [Path(p) for p in nested["svg_paths"]]
+    laser_reports: list[dict[str, Any]] = [
+        check_svg_only(svg_p, bed_mm=primary_bed, margin_mm=10.0, thickness_mm=thickness_mm)
+        for svg_p in svg_paths
+    ]
 
     # 5. 2D -> 3D SSOT Watertight STL export
     ssot_panels: list[dict[str, Any]] = []

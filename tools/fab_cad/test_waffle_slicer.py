@@ -263,6 +263,102 @@ class TestWaffleSlicer(unittest.TestCase):
             self.assertEqual(data["stl_open_edges"], 0)
             self.assertEqual(data["laser_gate_total_failures"], 0)
 
+    def test_rotate_panel_90_cw_preserves_geometry_and_handedness(self) -> None:
+        from tools.fab_cad.laser_primitives import rotate_panel_90_cw
+
+        panel = {
+            "name": "tall_rib",
+            "w_mm": 40.0,
+            "h_mm": 80.0,
+            "outline_mm": [[0.0, 0.0], [40.0, 0.0], [40.0, 80.0], [10.0, 80.0], [0.0, 60.0]],
+            "holes": [
+                {"cx_mm": 10.0, "cy_mm": 20.0, "d_mm": 4.0},
+                {"outline_mm": [[15.0, 30.0], [25.0, 30.0], [25.0, 50.0], [15.0, 50.0]]},
+            ],
+            "hinge_slits": [{"x_mm": 20.0, "y_start_mm": 5.0, "y_end_mm": 75.0}],
+            "engraving": [
+                {"text": "R1", "x_mm": 12.0, "y_mm": 65.0, "size_mm": 4.0},
+                {"points_mm": [[5.0, 10.0], [15.0, 10.0], [15.0, 15.0]]},
+            ],
+        }
+        rot = rotate_panel_90_cw(panel)
+        self.assertAlmostEqual(rot["w_mm"], 80.0, places=4)
+        self.assertAlmostEqual(rot["h_mm"], 40.0, places=4)
+        self.assertTrue(rot["rotated"])
+        # (x, y) -> (y, 40 - x): circle (10, 20) -> (20, 30)
+        self.assertAlmostEqual(rot["holes"][0]["cx_mm"], 20.0, places=4)
+        self.assertAlmostEqual(rot["holes"][0]["cy_mm"], 30.0, places=4)
+        # text (12, 65) -> (65, 28)
+        self.assertAlmostEqual(rot["engraving"][0]["x_mm"], 65.0, places=4)
+        self.assertAlmostEqual(rot["engraving"][0]["y_mm"], 28.0, places=4)
+        # slit (20, 5)-(20, 75) -> (5, 20)-(75, 20)
+        self.assertAlmostEqual(rot["hinge_slits"][0]["x1_mm"], 5.0, places=4)
+        self.assertAlmostEqual(rot["hinge_slits"][0]["y1_mm"], 20.0, places=4)
+        self.assertAlmostEqual(rot["hinge_slits"][0]["x2_mm"], 75.0, places=4)
+        self.assertAlmostEqual(rot["hinge_slits"][0]["y2_mm"], 20.0, places=4)
+        # Original panel untouched
+        self.assertEqual(panel["w_mm"], 40.0)
+        self.assertNotIn("rotated", panel)
+
+    def test_grain_locked_and_hinge_slits_prevent_rotation(self) -> None:
+        from tools.fab_cad.laser_primitives import compute_sheet_nesting_plan
+
+        panels = [
+            {"name": "free_tall", "w_mm": 40.0, "h_mm": 90.0},
+            {"name": "locked_tall", "w_mm": 40.0, "h_mm": 90.0, "grain_locked": True},
+            {
+                "name": "hinge_tall",
+                "w_mm": 40.0,
+                "h_mm": 90.0,
+                "hinge_slits": [{"x_mm": 20.0, "y_start_mm": 2.0, "y_end_mm": 88.0}],
+            },
+        ]
+        plan = compute_sheet_nesting_plan(panels, beds=((300.0, 200.0),), allow_rotate=True)[0]
+        by_name = {pl["name"]: pl for sh in plan["sheets"] for pl in sh["placements"]}
+        self.assertTrue(by_name["free_tall"]["rotated"])
+        self.assertFalse(by_name["locked_tall"]["rotated"])
+        self.assertFalse(by_name["hinge_tall"]["rotated"])
+
+    def test_export_nested_sheets_to_svg_reduces_sheets_and_passes_laser_gate(self) -> None:
+        from tools.fab_cad.laser_primitives import compute_sheet_nesting_plan, export_nested_sheets_to_svg
+        from tools.fab_gates.laser_gate import check_svg_only
+
+        panels = [
+            {"name": f"plinth_{k}", "subassembly": "plinth", "w_mm": 104.0, "h_mm": 74.0}
+            for k in range(3)
+        ] + [
+            {"name": f"rib_a_{k}", "subassembly": "ribs_a", "w_mm": 64.0, "h_mm": 82.0}
+            for k in range(7)
+        ] + [
+            {"name": f"rib_b_{k}", "subassembly": "ribs_b", "w_mm": 54.0, "h_mm": 80.0}
+            for k in range(4)
+        ]
+        baseline = compute_sheet_nesting_plan(
+            panels, beds=((300.0, 200.0),), margin_mm=10.0, spacing_mm=3.0,
+            allow_rotate=False, group_by_subassembly=True,
+        )[0]
+        self.assertEqual(baseline["sheet_count"], 3)
+
+        with tempfile.TemporaryDirectory() as td:
+            res = export_nested_sheets_to_svg(
+                panels,
+                td,
+                "nested-test",
+                bed_mm=(300.0, 200.0),
+                margin_mm=10.0,
+                spacing_mm=3.0,
+                allow_rotate=True,
+                group_by_subassembly=True,
+                optimize_material=True,
+                auto_label=True,
+            )
+            self.assertEqual(res["sheet_count"], 2)
+            self.assertEqual(len(res["svg_paths"]), 2)
+            self.assertGreater(len(res["rotated_panels"]), 0)
+            for svg_p in res["svg_paths"]:
+                rep = check_svg_only(svg_p, bed_mm=(300.0, 200.0), margin_mm=10.0, thickness_mm=3.0)
+                self.assertEqual(rep["failure_count"], 0, rep)
+
 
 if __name__ == "__main__":
     unittest.main()
