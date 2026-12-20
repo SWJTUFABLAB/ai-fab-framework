@@ -23,9 +23,12 @@ class TestAdapterRegistry(unittest.TestCase):
         adapters = discover_adapters()
         ids = {a["id"] for a in adapters}
         self.assertTrue(
-            {"easyeda_cli", "slicer_cli", "sculta_cli", "ngspice_cli", "vpype_cli"}.issubset(ids),
+            {"easyeda_cli", "slicer_cli", "sculta_cli", "ngspice_cli", "vpype_cli", "image_to_3d", "laser_slicer"}.issubset(ids),
             f"Unexpected adapter IDs: {ids}",
         )
+        by_id = {a["id"]: a for a in adapters}
+        self.assertEqual(by_id["laser_slicer"]["license"], "AGPL-3.0")
+        self.assertEqual(by_id["laser_slicer"]["isolation"], "subprocess")
         for a in adapters:
             self.assertEqual(
                 a["_validation_errors"],

@@ -1490,6 +1490,134 @@ class LaserPrimitiveTests(unittest.TestCase):
         self.assertIn('evidence_level: "E3_physical_verified"', proc.stdout)
         self.assertIn("xTool Studio / XCS", proc.stdout)
 
+    def test_cofifab_oblique_slot_formula_and_waffle_rib_integration(self) -> None:
+        import math as _m
+
+        # At 90 deg, CofiFab exact == projected == t
+        ortho = laser_primitives.cofifab_oblique_slot_width_mm(3.0, 90.0, kerf_mm=0.15)
+        self.assertAlmostEqual(ortho["effective_slot_w_mm"], 3.0, places=5)
+        self.assertAlmostEqual(ortho["drawn_slot_w_mm"], 2.85, places=5)
+        self.assertTrue(ortho["angle_within_safe_window"])
+
+        # At 60 deg, exact s = t * (|cos(60)| + 1) / sin(60) = 3 * 1.5 / (sqrt(3)/2) = 5.196152 mm > t/sin(60) = 3.464102 mm
+        oblique = laser_primitives.cofifab_oblique_slot_width_mm(3.0, 60.0, kerf_mm=0.15)
+        expected_exact = 3.0 * (abs(_m.cos(_m.radians(60.0))) + 1.0) / _m.sin(_m.radians(60.0))
+        self.assertAlmostEqual(oblique["cofifab_exact_w_mm"], expected_exact, places=5)
+        self.assertGreater(oblique["cofifab_exact_w_mm"], oblique["projected_w_mm"])
+        self.assertAlmostEqual(oblique["drawn_slot_w_mm"], expected_exact - 0.15, places=5)
+        self.assertTrue(oblique["angle_within_safe_window"])
+
+        # Symmetry at 120 deg and unsafe angle warning at 25 deg
+        oblique_120 = laser_primitives.cofifab_oblique_slot_width_mm(3.0, 120.0)
+        self.assertAlmostEqual(oblique_120["cofifab_exact_w_mm"], expected_exact, places=5)
+        steep = laser_primitives.cofifab_oblique_slot_width_mm(3.0, 25.0)
+        self.assertFalse(steep["angle_within_safe_window"])
+
+        # waffle_rib_panel_spec defaults to CofiFab exact and supports projected override
+        rib_cf = laser_primitives.waffle_rib_panel_spec(
+            120.0, 80.0, 3.0, slots=[{"edge": "top", "pos_mm": 60.0, "depth_mm": 35.0, "angle_deg": 60.0}], kerf_mm=0.15
+        )
+        rib_pr = laser_primitives.waffle_rib_panel_spec(
+            120.0, 80.0, 3.0, slots=[{"edge": "top", "pos_mm": 60.0, "depth_mm": 35.0, "angle_deg": 60.0}], kerf_mm=0.15,
+            oblique_slot_model="projected",
+        )
+        self.assertEqual(rib_cf["slots"][0]["oblique_slot_model"], "cofifab")
+        self.assertAlmostEqual(rib_cf["slots"][0]["drawn_slot_w_mm"], expected_exact - 0.15, places=5)
+        self.assertGreater(rib_cf["slots"][0]["drawn_slot_w_mm"], rib_pr["slots"][0]["drawn_slot_w_mm"])
+
+    def test_catmull_rom_spline_smooth_closed_and_open_watertight_stl(self) -> None:
+        from tools.fab_gates.stl_gate import check_stl_watertight
+
+        # 8-point coarse organic silhouette -> 64 smooth vertices
+        coarse = [
+            [0.0, 0.0], [30.0, -4.0], [60.0, 0.0], [68.0, 30.0],
+            [56.0, 62.0], [30.0, 70.0], [4.0, 62.0], [-8.0, 30.0],
+        ]
+        smooth = laser_primitives.sample_catmull_rom_spline(coarse, samples_per_segment=8, closed=True)
+        self.assertEqual(len(smooth), 64)
+        # Every original control point is interpolated
+        for pt in coarse:
+            self.assertTrue(any(abs(s[0] - pt[0]) < 1e-4 and abs(s[1] - pt[1]) < 1e-4 for s in smooth))
+
+        # Extrude smooth organic silhouette into watertight binary STL
+        with tempfile.TemporaryDirectory(prefix="laser-spline-stl-") as temp_dir:
+            stl_path = Path(temp_dir) / "organic_rib.stl"
+            meta = laser_primitives.extrude_panel_to_stl(
+                {"name": "organic_rib", "w_mm": 80.0, "h_mm": 80.0, "outline_mm": smooth},
+                thickness_mm=3.0,
+                out_stl_path=stl_path,
+            )
+            self.assertGreater(meta["triangle_count"], 100)
+            rep = check_stl_watertight([stl_path])
+            self.assertEqual(rep["status"], "PASS", rep)
+            self.assertEqual(rep["open_edges"], 0, rep)
+
+        # Open spline preserves exact start and end points
+        open_curve = laser_primitives.sample_catmull_rom_spline([[0, 0], [20, 15], [40, 5], [60, 20]], samples_per_segment=5, closed=False)
+        self.assertEqual(open_curve[0], [0.0, 0.0])
+        self.assertEqual(open_curve[-1], [60.0, 20.0])
+        with self.assertRaises(ValueError):
+            laser_primitives.sample_catmull_rom_spline([[0, 0], [10, 0]], closed=True)
+
+    def test_audit_waffle_assembly_connectivity_cycles_ligament_and_tipping(self) -> None:
+        # 1. Clean 2-axis X/Y waffle grid (forms a 4-cycle across only 2 plane normals -> PASS)
+        good_slices = [
+            {"id": "x1", "axis": "x", "thickness_mm": 3.0, "slot_positions_mm": [20.0, 60.0], "bbox_3d_mm": [20, 0, 0, 23, 80, 70]},
+            {"id": "x2", "axis": "x", "thickness_mm": 3.0, "slot_positions_mm": [20.0, 60.0], "bbox_3d_mm": [60, 0, 0, 63, 80, 70]},
+            {"id": "y1", "axis": "y", "thickness_mm": 3.0, "slot_positions_mm": [20.0, 60.0], "bbox_3d_mm": [0, 20, 0, 80, 23, 70]},
+            {"id": "y2", "axis": "y", "thickness_mm": 3.0, "slot_positions_mm": [20.0, 60.0], "bbox_3d_mm": [0, 60, 0, 80, 63, 70]},
+        ]
+        good_joints = [
+            {"a": "x1", "b": "y1"}, {"a": "x1", "b": "y2"},
+            {"a": "x2", "b": "y1"}, {"a": "x2", "b": "y2"},
+        ]
+        rep_ok = laser_primitives.audit_waffle_assembly(good_slices, good_joints)
+        self.assertEqual(rep_ok["status"], "PASS", rep_ok)
+        self.assertEqual(rep_ok["connected_components"], 1)
+        self.assertFalse(rep_ok["has_non_parallel_cycle"])
+        self.assertTrue(rep_ok["tipping_stable"])
+        self.assertGreater(rep_ok["com_margin_mm"], 10.0)
+
+        # 2. Disconnected floating slice -> FAIL WAFFLE-CONN-01
+        float_slices = good_slices + [{"id": "ear_float", "axis": "x", "bbox_3d_mm": [40, 40, 65, 43, 55, 85]}]
+        rep_disc = laser_primitives.audit_waffle_assembly(float_slices, good_joints)
+        self.assertEqual(rep_disc["status"], "FAIL")
+        self.assertEqual(rep_disc["connected_components"], 2)
+        self.assertEqual(rep_disc["disconnected_slices"], ["ear_float"])
+
+        # 3. 3-plane non-parallel cycle (X, Y, 45 deg diagonal) -> FAIL WAFFLE-CYCLE-01
+        tri_slices = [
+            {"id": "sx", "normal": [1, 0, 0], "bbox_3d_mm": [0, 0, 0, 3, 60, 60]},
+            {"id": "sy", "normal": [0, 1, 0], "bbox_3d_mm": [0, 0, 0, 60, 3, 60]},
+            {"id": "sd", "normal": [1, 1, 0], "bbox_3d_mm": [0, 0, 0, 60, 60, 60]},
+        ]
+        tri_joints = [{"a": "sx", "b": "sy"}, {"a": "sy", "b": "sd"}, {"a": "sd", "b": "sx"}]
+        rep_cyc = laser_primitives.audit_waffle_assembly(tri_slices, tri_joints)
+        self.assertEqual(rep_cyc["status"], "FAIL")
+        self.assertTrue(rep_cyc["has_non_parallel_cycle"])
+        self.assertTrue(any("WAFFLE-CYCLE-01" in f for f in rep_cyc["failures"]))
+
+        # 4. Thin inter-slot web (< 1.5t -> FAIL, 1.5t..3t -> WARN)
+        thin_slices = [
+            {"id": "r1", "axis": "x", "thickness_mm": 3.0, "slot_positions_mm": [20.0, 26.0]},  # web = 3.0 < 4.5 -> FAIL
+            {"id": "r2", "axis": "y", "thickness_mm": 3.0, "slot_positions_mm": [20.0, 30.0]},  # web = 7.0 < 9.0 -> WARN
+        ]
+        rep_lig = laser_primitives.audit_waffle_assembly(thin_slices, [{"a": "r1", "b": "r2"}])
+        self.assertEqual(rep_lig["status"], "FAIL")
+        self.assertTrue(any("WAFFLE-LIG-01" in f for f in rep_lig["failures"]))
+        self.assertTrue(any("WAFFLE-LIG-01" in w for w in rep_lig["warnings"]))
+
+        # 5. Tipping CoM outside base support hull -> FAIL WAFFLE-TIP-01
+        tip_slices = [
+            {"id": "base", "axis": "z", "mass_g": 10.0, "com_mm": [10.0, 10.0, 1.5], "footprint_xy_mm": [[0, 0], [20, 0], [20, 20], [0, 20]]},
+            {"id": "overhang", "axis": "x", "mass_g": 80.0, "com_mm": [60.0, 10.0, 50.0]},
+        ]
+        rep_tip = laser_primitives.audit_waffle_assembly(tip_slices, [{"a": "base", "b": "overhang"}])
+        self.assertEqual(rep_tip["status"], "FAIL")
+        self.assertFalse(rep_tip["tipping_stable"])
+        self.assertLess(rep_tip["com_margin_mm"], 0.0)
+        self.assertTrue(any("WAFFLE-TIP-01" in f for f in rep_tip["failures"]))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -523,16 +523,18 @@ def waffle_rib_panel_spec(
     lead_in_chamfer_mm: float = 0.8,
     min_ligament_mm: float | None = None,
     wavy_edge: dict[str, Any] | None = None,
+    oblique_slot_model: str = "cofifab",
 ) -> dict[str, Any]:
     """Return a waffle / egg-crate rib panel with true open cross-lap notches in the outer polygon.
 
     Each slot dict specifies ``edge`` ('top'|'bottom'|'left'|'right'), ``pos_mm``
     (center coordinate along that edge), ``depth_mm`` (cut depth into panel), and
-    optional ``angle_deg`` (default 90.0; angled ribs widen the effective opening
-    to ``thickness_mm / sin(angle_deg)``). Drawn slot width is kerf-compensated:
-    ``slot_drawn = t_eff - kerf_mm + fit_clearance_mm`` so the finished cut width
-    equals ``t_eff + fit_clearance_mm``. Optional ``wavy_edge`` adds a sinusoidal
-    profile to an unslotted 'top' or 'bottom' edge.
+    optional ``angle_deg`` (default 90.0; angled ribs default to the exact
+    CofiFab SIGGRAPH 2016 formula ``t * (|cos(a)| + 1) / sin(a)``, or
+    ``t / sin(a)`` when ``oblique_slot_model='projected'``). Drawn slot width is
+    kerf-compensated: ``slot_drawn = t_eff - kerf_mm + fit_clearance_mm`` so the
+    finished cut width equals ``t_eff + fit_clearance_mm``. Optional ``wavy_edge``
+    adds a sinusoidal profile to an unslotted 'top' or 'bottom' edge.
     """
     width = _positive(w_mm, "w_mm")
     height = _positive(h_mm, "h_mm")
@@ -542,6 +544,9 @@ def waffle_rib_panel_spec(
     clearance = float(fit_clearance_mm)
     if not math.isfinite(clearance):
         raise ValueError(f"fit_clearance_mm must be finite; got {fit_clearance_mm!r}")
+    model_norm = str(oblique_slot_model).strip().lower()
+    if model_norm not in ("cofifab", "projected"):
+        raise ValueError(f"oblique_slot_model must be 'cofifab' or 'projected'; got {oblique_slot_model!r}")
     min_lig = _positive(min_ligament_mm, "min_ligament_mm") if min_ligament_mm is not None else max(1.5 * thickness, 5.0)
     min_web = max(1.5 * thickness, 4.0)
 
@@ -562,10 +567,13 @@ def waffle_rib_panel_spec(
         pos = _positive(raw.get("pos_mm"), f"slots[{idx}].pos_mm")
         depth = _positive(raw.get("depth_mm"), f"slots[{idx}].depth_mm")
         angle = _positive(raw.get("angle_deg", 90.0), f"slots[{idx}].angle_deg")
-        if angle < 30.0 - 1e-9 or angle > 90.0 + 1e-9:
-            raise ValueError(f"slots[{idx}].angle_deg must be within [30, 90]; got {angle}")
-        t_eff = thickness / math.sin(math.radians(angle))
-        slot_w = t_eff - kerf + clearance
+        if angle < 30.0 - 1e-9 or angle > 150.0 + 1e-9:
+            raise ValueError(f"slots[{idx}].angle_deg must be within [30, 150]; got {angle}")
+        slot_calc = cofifab_oblique_slot_width_mm(
+            thickness, angle, kerf_mm=kerf, fit_clearance_mm=clearance, model=model_norm
+        )
+        t_eff = slot_calc["effective_slot_w_mm"]
+        slot_w = slot_calc["drawn_slot_w_mm"]
         if slot_w <= 0.5:
             raise ValueError(f"slots[{idx}] drawn slot width {slot_w:.3f} mm is too narrow")
         ligament = cross_len[edge] - depth
@@ -586,6 +594,7 @@ def waffle_rib_panel_spec(
             "pos_mm": round(pos, 6),
             "depth_mm": round(depth, 6),
             "angle_deg": round(angle, 6),
+            "oblique_slot_model": model_norm,
             "effective_thickness_mm": round(t_eff, 6),
             "drawn_slot_w_mm": round(slot_w, 6),
             "lead_in_chamfer_mm": round(chamfer, 6),
@@ -1995,6 +2004,417 @@ def compute_sheet_nesting_plan(
     return plans
 
 
+# --------------------------------------------------------------------------
+# Organic spline contours, CofiFab oblique slots, and Waffle structural audit
+# (RES-0023 / LSN-0036: pure Python stdlib)
+# --------------------------------------------------------------------------
+
+def cofifab_oblique_slot_width_mm(
+    thickness_mm: float,
+    angle_deg: float = 90.0,
+    *,
+    kerf_mm: float = 0.0,
+    fit_clearance_mm: float = 0.0,
+    model: str = "cofifab",
+) -> dict[str, Any]:
+    """Compute exact oblique cross-lap slot width per CofiFab (SIGGRAPH 2016).
+
+    For two planar sheets of thickness ``t`` intersecting at dihedral angle
+    ``alpha``, the simplified projection ``t / sin(alpha)`` undercuts the outer
+    corner sweep of the angled board. CofiFab's exact clearance formula is:
+
+        s = t * (|cos(alpha)| + 1) / sin(alpha)
+
+    At ``alpha = 90 deg`` both models collapse identically to ``t``. Dihedral
+    angles outside ``[35, 145] deg`` are flagged as outside the structural
+    safety window (excessive slot widening weakens the remaining ligament).
+    """
+    t = _positive(thickness_mm, "thickness_mm")
+    angle = _positive(angle_deg, "angle_deg")
+    if angle <= 0.0 or angle >= 180.0:
+        raise ValueError(f"angle_deg must be strictly within (0, 180); got {angle}")
+    kerf = _positive(kerf_mm, "kerf_mm", allow_zero=True)
+    clearance = float(fit_clearance_mm)
+    if not math.isfinite(clearance):
+        raise ValueError(f"fit_clearance_mm must be finite; got {fit_clearance_mm!r}")
+    model_norm = str(model).strip().lower()
+    if model_norm not in ("cofifab", "projected"):
+        raise ValueError(f"model must be 'cofifab' or 'projected'; got {model!r}")
+    rad = math.radians(angle)
+    sin_a = math.sin(rad)
+    cos_a = abs(math.cos(rad))
+    projected_w = t / sin_a
+    exact_w = t * (cos_a + 1.0) / sin_a
+    eff_w = exact_w if model_norm == "cofifab" else projected_w
+    drawn_w = eff_w - kerf + clearance
+    return {
+        "thickness_mm": round(t, 6),
+        "angle_deg": round(angle, 6),
+        "model": model_norm,
+        "effective_slot_w_mm": round(eff_w, 6),
+        "cofifab_exact_w_mm": round(exact_w, 6),
+        "projected_w_mm": round(projected_w, 6),
+        "drawn_slot_w_mm": round(drawn_w, 6),
+        "kerf_mm": round(kerf, 6),
+        "fit_clearance_mm": round(clearance, 6),
+        "angle_within_safe_window": 35.0 - 1e-9 <= angle <= 145.0 + 1e-9,
+    }
+
+
+def sample_catmull_rom_spline(
+    control_points: Sequence[Sequence[float]],
+    *,
+    samples_per_segment: int = 8,
+    closed: bool = True,
+    alpha: float = 0.5,
+) -> list[list[float]]:
+    """Sample a smooth 2D centripetal Catmull-Rom spline through control points.
+
+    Uses centripetal parameterization (``alpha=0.5``) by default to eliminate
+    cusps and self-intersections on uneven control-point spacing, preventing
+    jagged low-vertex polygonal silhouettes on laser-cut organic ribs.
+    """
+    if isinstance(control_points, (str, bytes, dict)) or not isinstance(control_points, Sequence):
+        raise ValueError("control_points must be a sequence of [x, y] pairs")
+    if samples_per_segment < 2:
+        raise ValueError(f"samples_per_segment must be >= 2; got {samples_per_segment}")
+    if not (0.0 <= float(alpha) <= 1.0):
+        raise ValueError(f"alpha must be in [0.0, 1.0]; got {alpha}")
+
+    pts = _clean_ring_2d(control_points)
+    min_pts = 3 if closed else 2
+    if len(pts) < min_pts:
+        raise ValueError(f"Need at least {min_pts} distinct control points for closed={closed}; got {len(pts)}")
+
+    def _lerp(a: tuple[float, float], b: tuple[float, float], t0: float, t1: float, t: float) -> tuple[float, float]:
+        if abs(t1 - t0) <= 1e-12:
+            return a
+        w = (t - t0) / (t1 - t0)
+        return ((1.0 - w) * a[0] + w * b[0], (1.0 - w) * a[1] + w * b[1])
+
+    def _eval_seg(
+        p0: tuple[float, float],
+        p1: tuple[float, float],
+        p2: tuple[float, float],
+        p3: tuple[float, float],
+        n_steps: int,
+    ) -> list[tuple[float, float]]:
+        d01 = max(math.hypot(p1[0] - p0[0], p1[1] - p0[1]), 1e-9)
+        d12 = max(math.hypot(p2[0] - p1[0], p2[1] - p1[1]), 1e-9)
+        d23 = max(math.hypot(p3[0] - p2[0], p3[1] - p2[1]), 1e-9)
+        t0 = 0.0
+        t1 = t0 + d01 ** alpha
+        t2 = t1 + d12 ** alpha
+        t3 = t2 + d23 ** alpha
+        seg_out: list[tuple[float, float]] = []
+        for k in range(n_steps):
+            t = t1 + (t2 - t1) * (k / n_steps)
+            a1 = _lerp(p0, p1, t0, t1, t)
+            a2 = _lerp(p1, p2, t1, t2, t)
+            a3 = _lerp(p2, p3, t2, t3, t)
+            b1 = _lerp(a1, a2, t0, t2, t)
+            b2 = _lerp(a2, a3, t1, t3, t)
+            seg_out.append(_lerp(b1, b2, t1, t2, t))
+        return seg_out
+
+    raw_out: list[tuple[float, float]] = []
+    n = len(pts)
+    if closed:
+        for i in range(n):
+            p0 = pts[(i - 1) % n]
+            p1 = pts[i]
+            p2 = pts[(i + 1) % n]
+            p3 = pts[(i + 2) % n]
+            raw_out.extend(_eval_seg(p0, p1, p2, p3, samples_per_segment))
+    else:
+        p_start = (2.0 * pts[0][0] - pts[1][0], 2.0 * pts[0][1] - pts[1][1])
+        p_end = (2.0 * pts[-1][0] - pts[-2][0], 2.0 * pts[-1][1] - pts[-2][1])
+        ext = [p_start, *pts, p_end]
+        for i in range(n - 1):
+            raw_out.extend(_eval_seg(ext[i], ext[i + 1], ext[i + 2], ext[i + 3], samples_per_segment))
+        raw_out.append(pts[-1])
+    return _dedupe(raw_out)
+
+
+def _canonical_normal_key(slice_obj: dict[str, Any]) -> tuple[float, float, float] | None:
+    raw = slice_obj.get("normal")
+    if raw is None:
+        axis = str(slice_obj.get("axis", "")).strip().lower()
+        axis_map = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}
+        if axis in axis_map:
+            raw = axis_map[axis]
+        else:
+            return None
+    nx, ny, nz = float(raw[0]), float(raw[1]), float(raw[2])
+    mag = math.sqrt(nx * nx + ny * ny + nz * nz)
+    if mag <= 1e-12:
+        return None
+    nx, ny, nz = nx / mag, ny / mag, nz / mag
+    for comp in (nx, ny, nz):
+        if abs(comp) > 1e-6:
+            if comp < 0.0:
+                nx, ny, nz = -nx, -ny, -nz
+            break
+    return (round(nx, 2), round(ny, 2), round(nz, 2))
+
+
+def _convex_hull_2d(points: Sequence[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Andrew's monotone chain 2D convex hull in CCW order."""
+    pts = sorted(set((round(float(p[0]), 6), round(float(p[1]), 6)) for p in points))
+    if len(pts) <= 2:
+        return pts
+    lower: list[tuple[float, float]] = []
+    for p in pts:
+        while len(lower) >= 2 and _cross_2d(lower[-2], lower[-1], p) <= 1e-9:
+            lower.pop()
+        lower.append(p)
+    upper: list[tuple[float, float]] = []
+    for p in reversed(pts):
+        while len(upper) >= 2 and _cross_2d(upper[-2], upper[-1], p) <= 1e-9:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def _point_to_convex_hull_margin_mm(pt: tuple[float, float], hull: Sequence[tuple[float, float]]) -> float:
+    """Signed minimum distance from ``pt`` to CCW convex hull edges (>0 inside, <0 outside)."""
+    n = len(hull)
+    if n < 3:
+        return -1.0
+    min_signed = float("inf")
+    for i in range(n):
+        a = hull[i]
+        b = hull[(i + 1) % n]
+        elen = math.hypot(b[0] - a[0], b[1] - a[1])
+        if elen <= 1e-12:
+            continue
+        # For CCW hull, cross(a, b, pt) / |b-a| > 0 means pt is on the interior left side.
+        signed_d = _cross_2d(a, b, pt) / elen
+        if signed_d < min_signed:
+            min_signed = signed_d
+    return min_signed if math.isfinite(min_signed) else -1.0
+
+
+def audit_waffle_assembly(
+    slices: Sequence[dict[str, Any]],
+    joints: Sequence[dict[str, Any]],
+    *,
+    support_z_tol_mm: float = 1.0,
+    min_ligament_ratio: float = 3.0,
+) -> dict[str, Any]:
+    """Audit a Waffle / intersecting-planar-slice assembly for structural & assembly viability.
+
+    Implements pure-Python checks distilled from FlatFitFab (UIST 2014) and
+    crdbrd (Eurographics 2012) as documented in ``RES-0023``:
+      1. Slice graph connectivity (detects floating/unlinked slices).
+      2. Non-parallel cycle detection (flags cycles spanning >= 3 distinct plane
+         normals that cause rigid slide-assembly deadlock; standard 2-axis X/Y
+         waffle grids pass).
+      3. Inter-slot ligament web check (warns below ``min_ligament_ratio * t``,
+         fails below ``1.5 * t``).
+      4. Center-of-Mass over base support convex hull tipping check.
+    """
+    if not slices:
+        raise ValueError("slices must be a non-empty sequence")
+    z_tol = _positive(support_z_tol_mm, "support_z_tol_mm", allow_zero=True)
+    lig_ratio = _positive(min_ligament_ratio, "min_ligament_ratio")
+
+    slice_by_id: dict[str, dict[str, Any]] = {}
+    normals: dict[str, tuple[float, float, float] | None] = {}
+    for idx, sl in enumerate(slices):
+        sid = str(sl.get("id", sl.get("name", f"slice-{idx}"))).strip() or f"slice-{idx}"
+        if sid in slice_by_id:
+            raise ValueError(f"Duplicate slice id {sid!r}")
+        slice_by_id[sid] = sl
+        normals[sid] = _canonical_normal_key(sl)
+
+    adj: dict[str, set[str]] = {sid: set() for sid in slice_by_id}
+    unknown_refs: list[str] = []
+    for j in joints or []:
+        a = str(j.get("a", j.get("slice_a", ""))).strip()
+        b = str(j.get("b", j.get("slice_b", ""))).strip()
+        if a not in slice_by_id or b not in slice_by_id:
+            unknown_refs.append(f"{a}<->{b}")
+            continue
+        if a != b:
+            adj[a].add(b)
+            adj[b].add(a)
+
+    failures: list[str] = []
+    warnings: list[str] = []
+    if unknown_refs:
+        failures.append(f"WAFFLE-CONN-01: joint references unknown slice(s): {', '.join(unknown_refs)}")
+
+    # 1. BFS connectivity
+    visited: set[str] = set()
+    components: list[list[str]] = []
+    for sid in slice_by_id:
+        if sid in visited:
+            continue
+        comp: list[str] = []
+        queue = [sid]
+        visited.add(sid)
+        while queue:
+            cur = queue.pop(0)
+            comp.append(cur)
+            for nxt in sorted(adj[cur]):
+                if nxt not in visited:
+                    visited.add(nxt)
+                    queue.append(nxt)
+        components.append(comp)
+    components.sort(key=len, reverse=True)
+    disconnected = [sid for comp in components[1:] for sid in comp]
+    if len(components) > 1:
+        failures.append(
+            f"WAFFLE-CONN-01: assembly splits into {len(components)} disconnected component(s); "
+            f"unlinked slices: {', '.join(disconnected)}"
+        )
+
+    # 2. Fundamental cycle basis -> check for >= 3 distinct plane normals in any cycle
+    non_parallel_cycles: list[list[str]] = []
+    seen_tree: set[str] = set()
+    for root in slice_by_id:
+        if root in seen_tree:
+            continue
+        parent: dict[str, str | None] = {root: None}
+        depth: dict[str, int] = {root: 0}
+        queue = [root]
+        seen_tree.add(root)
+        tree_edges: set[tuple[str, str]] = set()
+        while queue:
+            u = queue.pop(0)
+            for v in sorted(adj[u]):
+                if v not in parent:
+                    parent[v] = u
+                    depth[v] = depth[u] + 1
+                    seen_tree.add(v)
+                    tree_edges.add((min(u, v), max(u, v)))
+                    queue.append(v)
+                elif (min(u, v), max(u, v)) not in tree_edges:
+                    # Reconstruct fundamental cycle for non-tree edge (u, v)
+                    path_u: list[str] = []
+                    path_v: list[str] = []
+                    cu: str | None = u
+                    cv: str | None = v
+                    while cu is not None and cv is not None and depth[cu] > depth[cv]:
+                        path_u.append(cu)
+                        cu = parent[cu]
+                    while cu is not None and cv is not None and depth[cv] > depth[cu]:
+                        path_v.append(cv)
+                        cv = parent[cv]
+                    while cu != cv and cu is not None and cv is not None:
+                        path_u.append(cu)
+                        path_v.append(cv)
+                        cu = parent[cu]
+                        cv = parent[cv]
+                    if cu is not None:
+                        cyc = path_u + [cu] + list(reversed(path_v))
+                        cyc_normals = {normals[n] for n in cyc if normals[n] is not None}
+                        if len(cyc_normals) >= 3:
+                            non_parallel_cycles.append(cyc)
+    if non_parallel_cycles:
+        failures.append(
+            f"WAFFLE-CYCLE-01: detected {len(non_parallel_cycles)} non-parallel cycle(s) spanning >=3 plane normals "
+            f"(slide-assembly deadlock), e.g. {' -> '.join(non_parallel_cycles[0])}"
+        )
+
+    # 3. Inter-slot ligament check
+    ligament_violations: list[dict[str, Any]] = []
+    for sid, sl in slice_by_id.items():
+        positions = sl.get("slot_positions_mm")
+        if not positions or len(positions) < 2:
+            continue
+        t = float(sl.get("thickness_mm", 3.0))
+        widths = sl.get("slot_widths_mm")
+        pairs = [
+            (float(positions[i]), float(widths[i]) if widths and i < len(widths) else t)
+            for i in range(len(positions))
+        ]
+        pairs.sort(key=lambda item: item[0])
+        for (p0, w0), (p1, w1) in zip(pairs, pairs[1:]):
+            web = (p1 - w1 * 0.5) - (p0 + w0 * 0.5)
+            if web < 1.5 * t - 1e-9:
+                ligament_violations.append({"slice": sid, "web_mm": round(web, 3), "min_mm": round(lig_ratio * t, 3), "severity": "FAIL"})
+                failures.append(f"WAFFLE-LIG-01: slice '{sid}' inter-slot web {web:.2f} mm < 1.5*t ({1.5 * t:.2f} mm)")
+            elif web < lig_ratio * t - 1e-9:
+                ligament_violations.append({"slice": sid, "web_mm": round(web, 3), "min_mm": round(lig_ratio * t, 3), "severity": "WARN"})
+                warnings.append(f"WAFFLE-LIG-01: slice '{sid}' inter-slot web {web:.2f} mm < {lig_ratio:.1f}*t ({lig_ratio * t:.2f} mm recommended)")
+
+    # 4. CoM over base support convex hull tipping check
+    total_w = 0.0
+    com_x = 0.0
+    com_y = 0.0
+    support_pts: list[tuple[float, float]] = []
+    z_mins: list[float] = []
+    for sl in slices:
+        bbox = sl.get("bbox_3d_mm")
+        if bbox and len(bbox) == 6:
+            z_mins.append(float(bbox[2]))
+    global_z_min = min(z_mins) if z_mins else 0.0
+
+    for sl in slices:
+        w = float(sl.get("mass_g", sl.get("area_mm2", 1.0)))
+        if w <= 0.0:
+            w = 1.0
+        com = sl.get("com_mm")
+        bbox = sl.get("bbox_3d_mm")
+        if com is not None and len(com) >= 2:
+            com_x += w * float(com[0])
+            com_y += w * float(com[1])
+            total_w += w
+        elif bbox and len(bbox) == 6:
+            com_x += w * 0.5 * (float(bbox[0]) + float(bbox[3]))
+            com_y += w * 0.5 * (float(bbox[1]) + float(bbox[4]))
+            total_w += w
+        fp = sl.get("footprint_xy_mm")
+        if fp:
+            for p in fp:
+                support_pts.append((float(p[0]), float(p[1])))
+        elif bbox and len(bbox) == 6 and float(bbox[2]) <= global_z_min + z_tol:
+            x0, y0, _, x1, y1, _ = [float(v) for v in bbox]
+            support_pts.extend([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+
+    com_xy: list[float] | None = None
+    hull_pts: list[list[float]] = []
+    com_margin: float | None = None
+    tipping_stable: bool | None = None
+    if total_w > 0.0 and support_pts:
+        cx, cy = com_x / total_w, com_y / total_w
+        com_xy = [round(cx, 4), round(cy, 4)]
+        hull = _convex_hull_2d(support_pts)
+        hull_pts = [[round(p[0], 4), round(p[1], 4)] for p in hull]
+        if len(hull) >= 3:
+            com_margin = round(_point_to_convex_hull_margin_mm((cx, cy), hull), 4)
+            tipping_stable = com_margin >= 0.0
+            if not tipping_stable:
+                failures.append(
+                    f"WAFFLE-TIP-01: assembly CoM {com_xy} falls outside base support convex hull "
+                    f"(margin {com_margin:.2f} mm); widen base footprint or add bottom plinth"
+                )
+            elif com_margin < 3.0:
+                warnings.append(
+                    f"WAFFLE-TIP-01: low tipping stability margin ({com_margin:.2f} mm < 3.0 mm) near support hull edge"
+                )
+
+    status = "FAIL" if failures else ("WARN" if warnings else "PASS")
+    return {
+        "status": status,
+        "slice_count": len(slice_by_id),
+        "joint_count": len(joints or []),
+        "connected_components": len(components),
+        "disconnected_slices": disconnected,
+        "has_non_parallel_cycle": bool(non_parallel_cycles),
+        "non_parallel_cycles": non_parallel_cycles,
+        "ligament_violations": ligament_violations,
+        "tipping_stable": tipping_stable,
+        "com_xy_mm": com_xy,
+        "com_margin_mm": com_margin,
+        "support_hull_xy_mm": hull_pts,
+        "failures": failures,
+        "warnings": warnings,
+    }
+
+
 __all__ = [
     "finger_joint_panel_spec",
     "tslot_cutout_spec",
@@ -2003,6 +2423,9 @@ __all__ = [
     "laminated_layer_panel_spec",
     "cantilever_snap_panel_spec",
     "springfit_slot_panel_spec",
+    "cofifab_oblique_slot_width_mm",
+    "sample_catmull_rom_spline",
+    "audit_waffle_assembly",
     "export_panels_to_svg",
     "extrude_panel_to_stl",
     "export_panels_to_stl_ssot",

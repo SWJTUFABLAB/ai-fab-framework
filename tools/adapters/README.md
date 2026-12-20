@@ -9,7 +9,7 @@
 | :--- | :--- | :--- |
 | **`starter`** | Zero-install makers, students, workshops | Pure Python 3.9+ core only (zero external desktop apps) |
 | **`maker-pro`** | Domestic/international prototyping & SMT | Adds optional `easyeda_cli` (JLCEDA Pro / EasyEDA Pro) and `slicer_cli` (OrcaSlicer / Bambu Studio / PrusaSlicer) |
-| **`fablab-full`** | Full FabLab / hardware engineering lab | Adds `sculta_cli` (analytic B-Rep STEP/3MF), `ngspice_cli` (SPICE simulation), and `vpype_cli` (laser path optimization) |
+| **`fablab-full`** | Full FabLab / hardware engineering lab | Adds `sculta_cli` (analytic B-Rep STEP/3MF), `ngspice_cli` (SPICE simulation), `vpype_cli` (laser path optimization), `image_to_3d` (organic mesh input), and `laser_slicer` (AGPL-3.0 subprocess-isolated 3D-to-2D Waffle/Stacked/Folded laser slicer) |
 
 ## Standardized `adapter.json` Contract
 

@@ -1,0 +1,42 @@
+{
+  "id": "laser_slicer",
+  "name": "Lamina 3D-to-2D Laser Slicer (Waffle / Stacked / Radial / Curve / Folded)",
+  "domain": "laser",
+  "capabilities": [
+    "laser.slice_waffle",
+    "laser.slice_stacked",
+    "laser.slice_radial",
+    "laser.slice_folded",
+    "laser.mesh_to_svg"
+  ],
+  "profiles": [
+    "fablab-full"
+  ],
+  "license": "AGPL-3.0",
+  "isolation": "subprocess",
+  "read_only_default": true,
+  "min_version": "0.3.0",
+  "recommended_version": "0.3.2+",
+  "fallback_to": "tools/fab_cad/laser_primitives.py (Track C parametric CAD + pure-Python Waffle/Spline/Audit primitives)",
+  "probe": {
+    "binaries": [
+      "lamina"
+    ],
+    "env_vars": [
+      "LAMINA_CLI",
+      "LASER_SLICER_CLI"
+    ],
+    "extra_paths": {
+      "all": [
+        "~/.local/bin/lamina"
+      ]
+    },
+    "version_args": [
+      "--version"
+    ],
+    "run_version_probe": true
+  },
+  "install_hints": {
+    "default": "Optional external AGPL-3.0 CLI (subprocess-only, never import in-process into MIT core): install marcelfarres/lamina into an isolated venv or pipx environment and expose 'lamina' on PATH or LAMINA_CLI."
+  }
+}
