@@ -4,6 +4,28 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.15.0] - 2026-12-20
+
+### Added
+- **Unified Cross-Domain Gate Orchestrator & E3 Caliper Writeback (`tools/fab_gates/fab_check.py` + `test_fab_check.py`)**:
+  - Auto-discovers project artifacts (`design/exports/*.stl`, `guide/manifest.json` print orientations, `design/mech-spec.json`, `bom.csv`, `firmware/`, `pinmap.yaml`, `wiring-manifest.json`, `design/laser-spec.json`, `guide/index.html`) and runs all applicable deterministic gates (`dfm_gate`, `mech_gate`, `firmware_gate`, `pinmap_gate`, `wiring_gate`, `laser_gate`, `cockpit_gate`) in one command, outputting a unified `fab-check-report/v1` report.
+  - Added `--record-e3 feature=measured_mm[:nominal_mm]` writeback into `design/caliper-e3.json` (`fab-caliper-e3/v1`), upgrading overall `evidence_level` from `E2_calc` to `E3_measured` only when real physical caliper measurements are recorded and no gate fails.
+- **Firmware–Mechanical–Pinmap Consistency Gate Upgrade (`tools/fab_gates/firmware_gate.py` + `test_firmware_gate.py`)**:
+  - Added `FW-MECH-01` / `FW-MECH-01W` checking literal servo `.write()` calls and angle constants against `mech-spec.json` `phys_min_deg`/`phys_max_deg` (FAIL) and `work_min_deg`/`work_max_deg` (WARN).
+  - Added `FW-MECH-02` verifying firmware implementation parity for declared `stall_protection` (`soft_limit`, `limit_switch`, `current_sense`, `timeout`).
+  - Added `FW-PIN-01` cross-checking literal GPIO pins in firmware against `pinmap.yaml` / `wiring-manifest.json`, plus 11 dedicated unit tests in `test_firmware_gate.py`.
+- **Enclosure & Quick-Release Structural Primitives (`tools/fab_cad/enclosure_primitives.py` + `test_enclosure_primitives.py`)**:
+  - Pure-stdlib watertight 3D primitives for split-shell enclosures, snap-fit cantilever hooks, lip-and-groove mating seams, screw bosses & heat-set insert posts, bayonet/twist-lock rings, and ventilation louvers.
+- **Motion-Mechanism Primitives, 3D Swept Kinematics & Interactive WebGL Animation (`tools/fab_cad/mech_primitives.py`, `tools/fab_gates/mech_gate.py`, `tools/fab_cockpit/build_cockpit.py`, `research/RES-0024`)**:
+  - Pure-stdlib involute spur gear, rack-and-pinion, timing pulley, servo horn spline, and parametric gear test coupon generators (`generate_mech_test_coupon_spec` / `generate_mech_test_coupon_stl` supporting custom `module_mm`, `pinion_teeth`, `backlash_mm`, `face_width_mm`, `bore_d_mm`, `rack_spec`).
+  - Single-source `fab-kinematics/v1` schema driving both 3D swept-pose collision checks in `mech_gate.py` and zero-CDN interactive joint sliders / play animation in the 3D cockpit.
+- **Blind-Test (`test22`) Toolchain Hardening (`mech_gate.py`, `dfm_gate.py`, `laser_primitives.py`)**:
+  - `mech_gate.py`: added `rack_pinion`/`rack_pinions` checks (`MECH-GEAR-01/02/03/05` + `usable_travel_mm >= stroke_required_mm`), `linear_guides` (`MECH-SLIDE-01` `L/D >= 1.5`, radial clearance, cantilever offset), and `--bom <bom.csv>` cross-check blocking unbacked `current_sense` or `slip_ring=true`.
+  - `dfm_gate.py`: added `--print-orientations` (supporting both `guide/manifest.json` `parts[].print_rotation_deg` and `{filename: [rx, ry, rz]}`) so print-bed-rotated parts are evaluated for overhangs in their true print orientation.
+
+### Fixed
+- **Multi-Hole 2D→3D Extrusion Triangulation (`tools/fab_cad/laser_primitives.py`)**: rewrote `_bridge_hole_into_outer` with `_in_cone_2d` + `_segments_intersect_open_2d` and hardened `_triangulate_polygon_with_holes` (safe zero-width bridge-spike collapse, duplicate-vertex crossing guard, zero boundary-vertex T-junction dropping), ensuring multi-hole laser panels (e.g., 10-hole 6-rect + 4-circle plates) extrude to strictly watertight 2-manifold STLs (`open_edges=0`, `non_manifold_edges=0`).
+
 ## [0.14.0] - 2026-12-20
 
 ### Added

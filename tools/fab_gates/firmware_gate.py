@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Firmware Compile, SIL Host Unit-Test & Static Sanity Gate (ARCH v0.6).
+"""Firmware Compile, SIL Host Unit-Test, Static Sanity & Mech/Pinmap Gate (ARCH v0.15).
 
 Audits `firmware/` inside a project or shadow-eval workspace:
 1. Detects `.ino`, `platformio.ini`, and `src/*.cpp`/`*.h` source files.
@@ -9,9 +9,13 @@ Audits `firmware/` inside a project or shadow-eval workspace:
 4. If `pio`/`platformio` or `arduino-cli` is available locally, executes real MCU
    compilation; otherwise degrades gracefully to `SKIPPED_NO_TOOLCHAIN` for MCU
    while still grading real SIL host test execution.
+5. Cross-checks firmware source against `mech-spec.json` (`FW-MECH-01` servo/actuator
+   angle limits against `phys_min_deg`/`phys_max_deg` & `work_min_deg`/`work_max_deg`,
+   `FW-MECH-02` declared `stall_protection` implementation parity) and optional
+   `pinmap.yaml` / `wiring-manifest.json` (`FW-PIN-01` undeclared GPIO pins).
 
 Usage:
-    python3 tools/fab_gates/firmware_gate.py <workspace_dir>
+    python3 tools/fab_gates/firmware_gate.py <workspace_dir> [--mech-spec design/mech-spec.json] [--pinmap pinmap.yaml]
 """
 
 from __future__ import annotations
@@ -26,6 +30,265 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import Any
+
+
+def _strip_c_comments(src: str) -> str:
+    """Remove C/C++ /* ... */ and // ... comments while preserving line structure."""
+    no_block = re.sub(r"/\*.*?\*/", " ", src, flags=re.DOTALL)
+    return re.sub(r"//[^\n]*", "", no_block)
+
+
+def _extract_tokens(name: str) -> set[str]:
+    """Extract lowercase identifier tokens (len >= 3) from an actuator name like 'lift_mg90s'."""
+    raw = re.split(r"[^a-zA-Z0-9]+", name.lower())
+    stop = {"servo", "motor", "stepper", "actuator", "mg90s", "sg90", "mg996r", "n20", "dc"}
+    return {tok for tok in raw if len(tok) >= 3 and tok not in stop}
+
+
+def check_mech_firmware_consistency(joined_src: str, mech_spec: dict[str, Any]) -> dict[str, Any]:
+    """Cross-check firmware source against mech-spec.json actuator angle limits & stall protections.
+
+    Rules:
+      - FW-MECH-01 (FAIL): Servo `.write(angle)` or explicit angle constant exceeds
+        `[phys_min_deg, phys_max_deg]` (risk of slamming physical end-stops).
+      - FW-MECH-01W (WARN): Angle command inside physical limits but outside
+        `[work_min_deg, work_max_deg]`.
+      - FW-MECH-02 (FAIL/WARN): Declared `stall_protection` (`soft_limit`, `limit_switch`,
+        `current_sense`, `timeout`) must have corresponding logic in firmware.
+    """
+    actuators = mech_spec.get("actuators") or []
+    if not isinstance(actuators, list) or not actuators:
+        return {
+            "status": "SKIPPED",
+            "errors": [],
+            "warnings": [],
+            "actuators_checked": 0,
+            "commands_checked": 0,
+        }
+
+    code = _strip_c_comments(joined_src)
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    servo_acts: list[dict[str, Any]] = []
+    for act in actuators:
+        if not isinstance(act, dict):
+            continue
+        if act.get("phys_min_deg") is not None and act.get("phys_max_deg") is not None:
+            servo_acts.append(act)
+
+    commands_checked = 0
+    if servo_acts:
+        global_phys_min = min(float(a["phys_min_deg"]) for a in servo_acts)
+        global_phys_max = max(float(a["phys_max_deg"]) for a in servo_acts)
+        work_mins = [float(a["work_min_deg"]) for a in servo_acts if a.get("work_min_deg") is not None]
+        work_maxs = [float(a["work_max_deg"]) for a in servo_acts if a.get("work_max_deg") is not None]
+        global_work_min = min(work_mins) if work_mins else None
+        global_work_max = max(work_maxs) if work_maxs else None
+
+        def _match_actuator(identifier: str) -> dict[str, Any] | None:
+            ident_low = identifier.lower()
+            best: dict[str, Any] | None = None
+            best_hits = 0
+            for act in servo_acts:
+                toks = _extract_tokens(str(act.get("name", "")))
+                hits = sum(1 for t in toks if t in ident_low)
+                if hits > best_hits:
+                    best_hits = hits
+                    best = act
+            return best
+
+        def _check_angle(label: str, angle: float, ident: str) -> None:
+            nonlocal commands_checked
+            commands_checked += 1
+            matched = _match_actuator(ident)
+            if matched is not None:
+                pmin = float(matched["phys_min_deg"])
+                pmax = float(matched["phys_max_deg"])
+                wmin = float(matched["work_min_deg"]) if matched.get("work_min_deg") is not None else None
+                wmax = float(matched["work_max_deg"]) if matched.get("work_max_deg") is not None else None
+                scope = str(matched.get("name", "actuator"))
+            else:
+                pmin, pmax = global_phys_min, global_phys_max
+                wmin, wmax = global_work_min, global_work_max
+                scope = "servo envelope"
+
+            if angle < pmin - 1e-6 or angle > pmax + 1e-6:
+                errors.append(
+                    f"[FW-MECH-01] {label}={angle:g}° exceeds {scope} physical limit [{pmin:g}°, {pmax:g}°]."
+                )
+            elif (wmin is not None and angle < wmin - 1e-6) or (wmax is not None and angle > wmax + 1e-6):
+                warnings.append(
+                    f"[FW-MECH-01W] {label}={angle:g}° is outside {scope} working range [{wmin:g}°, {wmax:g}°] "
+                    f"(within physical [{pmin:g}°, {pmax:g}°])."
+                )
+
+        # 1) Direct servo.write(literal) calls
+        for m in re.finditer(r"\b([A-Za-z_]\w*servo\w*)\s*\.\s*write\s*\(\s*(-?\d+(?:\.\d+)?)\s*\)", code, re.IGNORECASE):
+            _check_angle(f"{m.group(1)}.write", float(m.group(2)), m.group(1))
+
+        # 2) Explicit #define / const angle macros referencing *_DEG or *_ANGLE
+        for m in re.finditer(
+            r"#\s*define\s+([A-Za-z_]\w*(?:DEG|ANGLE)\w*)\s+\(?(-?\d+(?:\.\d+)?)\)?",
+            code,
+            re.IGNORECASE,
+        ):
+            name = m.group(1)
+            # Skip pressure angle / step angle / gear geometry constants
+            if any(skip in name.upper() for skip in ("PRESSURE", "STEP_ANGLE", "BAUD", "PWM", "FREQ")):
+                continue
+            _check_angle(f"#define {name}", float(m.group(2)), name)
+
+        for m in re.finditer(
+            r"\b(?:constexpr|const)\s+(?:int|float|double|int16_t|uint16_t|int32_t)\s+"
+            r"([A-Za-z_]\w*(?:deg|angle)\w*)\s*=\s*(-?\d+(?:\.\d+)?)\s*;",
+            code,
+            re.IGNORECASE,
+        ):
+            name = m.group(1)
+            if any(skip in name.upper() for skip in ("PRESSURE", "STEP_ANGLE", "BAUD", "PWM", "FREQ")):
+                continue
+            _check_angle(f"const {name}", float(m.group(2)), name)
+
+    # FW-MECH-02: Stall protection parity
+    declared_protections: set[str] = set()
+    for act in actuators:
+        if not isinstance(act, dict):
+            continue
+        sp = act.get("stall_protection")
+        if isinstance(sp, str) and sp.strip():
+            declared_protections.add(sp.strip().lower())
+        elif isinstance(sp, list):
+            for item in sp:
+                if isinstance(item, str) and item.strip():
+                    declared_protections.add(item.strip().lower())
+
+    has_soft_limit = bool(
+        re.search(r"\bconstrain\s*\(|\bstd::clamp\s*\(|\bclamp\s*\(", code)
+        or (
+            re.search(r"\b(?:min|max)\s*\(", code, re.IGNORECASE)
+            and re.search(r"(?:MIN|MAX|LIMIT).*(?:DEG|ANGLE|POS|PULSE)", code, re.IGNORECASE)
+        )
+        or re.search(r"(?:<|<=|>|>=)\s*[A-Za-z_]\w*(?:MIN|MAX|LIMIT)", code, re.IGNORECASE)
+    )
+    has_limit_switch = bool(
+        re.search(
+            r"\b(?:digitalRead|attachInterrupt|INPUT_PULLUP)\b.*\b(?:LIMIT|ENDSTOP|HOME|SW)\w*|"
+            r"\b(?:LIMIT|ENDSTOP|HOME_SW|HOMING)\w*\b",
+            code,
+            re.IGNORECASE,
+        )
+    )
+    has_current_sense = bool(
+        re.search(
+            r"\b(?:INA219|INA226|INA3221|ACS712|getCurrent|current_mA|CURRENT_PIN|SENSE_PIN|STALL_CURRENT)\b|"
+            r"\banalogRead\s*\([^)]*(?:CURR|SENSE|SHUNT|INA|ACS)",
+            code,
+            re.IGNORECASE,
+        )
+    )
+    has_timeout = bool(
+        re.search(r"\b(?:millis|micros|esp_task_wdt|wdt_enable|wdt_reset|TIMEOUT)\b", code, re.IGNORECASE)
+    )
+
+    if "soft_limit" in declared_protections and not has_soft_limit:
+        errors.append(
+            "[FW-MECH-02] mech-spec declares stall_protection='soft_limit', "
+            "but firmware lacks angle/position clamping (constrain / std::clamp / MIN-MAX bounds)."
+        )
+    if any(p in declared_protections for p in ("limit_switch", "endstop")) and not has_limit_switch:
+        errors.append(
+            "[FW-MECH-02] mech-spec declares stall_protection='limit_switch'/'endstop', "
+            "but firmware lacks limit-switch input/interrupt handling."
+        )
+    if "current_sense" in declared_protections and not has_current_sense:
+        errors.append(
+            "[FW-MECH-02] mech-spec declares stall_protection='current_sense', "
+            "but firmware lacks INA219/ACS712/ADC current sensing logic."
+        )
+    if any(p in declared_protections for p in ("timeout", "watchdog")) and not has_timeout:
+        warnings.append(
+            "[FW-MECH-02W] mech-spec declares stall_protection='timeout'/'watchdog', "
+            "but firmware does not reference millis()/micros()/watchdog."
+        )
+
+    if errors:
+        status = "FAIL"
+    elif warnings:
+        status = "WARN"
+    else:
+        status = "PASS"
+
+    return {
+        "status": status,
+        "errors": errors,
+        "warnings": warnings,
+        "actuators_checked": len(actuators),
+        "commands_checked": commands_checked,
+        "declared_stall_protections": sorted(declared_protections),
+    }
+
+
+def _extract_declared_pins(pinmap_path: Path) -> set[int]:
+    """Extract declared integer GPIO pin numbers from pinmap.yaml or wiring-manifest.json."""
+    text = pinmap_path.read_text(encoding="utf-8", errors="ignore")
+    pins: set[int] = set()
+    if pinmap_path.suffix.lower() == ".json":
+        try:
+            data = json.loads(text)
+            raw_json = json.dumps(data)
+        except Exception:
+            raw_json = text
+        for m in re.finditer(r'(?:"(?:gpio|pin|mcu_pin|pin_num)"\s*:\s*"?(?:GPIO|IO|D)?(\d{1,2})"?|\bGPIO(\d{1,2})\b)', raw_json, re.IGNORECASE):
+            val = m.group(1) or m.group(2)
+            if val is not None:
+                pins.add(int(val))
+    else:
+        for m in re.finditer(r"(?:\b(?:gpio|pin|mcu_pin)\s*:\s*['\"]?(?:GPIO|IO|D)?(\d{1,2})\b|\bGPIO(\d{1,2})\b)", text, re.IGNORECASE):
+            val = m.group(1) or m.group(2)
+            if val is not None:
+                pins.add(int(val))
+    return pins
+
+
+def check_pinmap_firmware_consistency(joined_src: str, pinmap_path: Path) -> dict[str, Any]:
+    """Cross-check literal GPIO pin numbers in firmware against pinmap.yaml / wiring-manifest.json."""
+    declared = _extract_declared_pins(pinmap_path)
+    if not declared:
+        return {
+            "status": "SKIPPED",
+            "warnings": [],
+            "declared_pins": [],
+            "firmware_literal_pins": [],
+            "undeclared_pins": [],
+        }
+
+    code = _strip_c_comments(joined_src)
+    used_pins: set[int] = set()
+    for m in re.finditer(
+        r"\b(?:pinMode|digitalWrite|digitalRead|analogRead|analogWrite)\s*\(\s*(\d{1,2})\b|"
+        r"\.\s*attach\s*\(\s*(\d{1,2})\b",
+        code,
+    ):
+        val = m.group(1) or m.group(2)
+        if val is not None:
+            used_pins.add(int(val))
+
+    undeclared = sorted(used_pins - declared)
+    warnings: list[str] = []
+    if undeclared:
+        warnings.append(
+            f"[FW-PIN-01] Firmware uses literal GPIO pin(s) {undeclared} not declared in {pinmap_path.name} "
+            f"(declared: {sorted(declared)})."
+        )
+
+    return {
+        "status": "WARN" if warnings else "PASS",
+        "warnings": warnings,
+        "declared_pins": sorted(declared),
+        "firmware_literal_pins": sorted(used_pins),
+        "undeclared_pins": undeclared,
+    }
 
 
 def _find_executable(names: tuple[str, ...], fallback_paths: tuple[Path, ...]) -> str | None:
@@ -118,7 +381,6 @@ def _run_host_sil_tests(fw_dir: Path, cpp_files: list[Path], cxx: str | None) ->
                 if not re.search(r"#include\s*<Arduino\.h>", txt):
                     lib_cpps.append(d)
 
-    # Deduplicate include dirs while preserving order
     seen: set[Path] = set()
     inc_flags: list[str] = []
     for d in inc_dirs:
@@ -149,8 +411,13 @@ def _run_host_sil_tests(fw_dir: Path, cpp_files: list[Path], cxx: str | None) ->
             return {"status": "TIMEOUT", "test_file": str(tf.relative_to(fw_dir)), "output_tail": "Test timed out (>10s)"}
 
 
-def run_firmware_gate(workspace_dir: Path, fqbn: str = "esp32:esp32:XIAO_ESP32S3") -> dict[str, Any]:
-    """Audit firmware sources, run real C++ SIL host tests, and run MCU compilation when installed."""
+def run_firmware_gate(
+    workspace_dir: Path,
+    fqbn: str = "esp32:esp32:XIAO_ESP32S3",
+    mech_spec_path: Path | None = None,
+    pinmap_path: Path | None = None,
+) -> dict[str, Any]:
+    """Audit firmware sources, run real C++ SIL host tests, run MCU compilation, and check mech/pinmap consistency."""
     ws = workspace_dir.resolve()
     fw_dir = ws / "firmware"
     if not fw_dir.exists():
@@ -208,7 +475,50 @@ def run_firmware_gate(workspace_dir: Path, fqbn: str = "esp32:esp32:XIAO_ESP32S3
         compile_status = "PASS" if res.returncode == 0 else "FAIL"
         compile_log = (res.stdout + "\n" + res.stderr).strip()[-600:]
 
-    if compile_status in ("FAIL", "FAIL_STALE_ARTIFACT") or sil_res["status"] in ("FAIL", "COMPILE_FAIL", "TIMEOUT"):
+    # 3. Cross-domain mechanical consistency check (auto-discover if not passed)
+    resolved_mech = mech_spec_path
+    if resolved_mech is None:
+        for cand in (ws / "design" / "mech-spec.json", ws / "mech-spec.json"):
+            if cand.is_file():
+                resolved_mech = cand
+                break
+
+    mech_consistency: dict[str, Any] = {"status": "SKIPPED", "errors": [], "warnings": []}
+    if resolved_mech is not None and resolved_mech.is_file():
+        try:
+            mech_data = json.loads(resolved_mech.read_text(encoding="utf-8"))
+            mech_consistency = check_mech_firmware_consistency(joined, mech_data)
+            mech_consistency["mech_spec"] = str(resolved_mech)
+        except Exception as exc:
+            mech_consistency = {
+                "status": "FAIL",
+                "errors": [f"Failed to parse mech-spec {resolved_mech}: {exc}"],
+                "warnings": [],
+            }
+
+    # 4. Cross-domain pinmap consistency check (auto-discover if not passed)
+    resolved_pinmap = pinmap_path
+    if resolved_pinmap is None:
+        for cand in (
+            ws / "pinmap.yaml",
+            ws / "design" / "pinmap.yaml",
+            ws / "wiring-manifest.json",
+            ws / "design" / "wiring-manifest.json",
+        ):
+            if cand.is_file():
+                resolved_pinmap = cand
+                break
+
+    pinmap_consistency: dict[str, Any] = {"status": "SKIPPED", "warnings": []}
+    if resolved_pinmap is not None and resolved_pinmap.is_file():
+        pinmap_consistency = check_pinmap_firmware_consistency(joined, resolved_pinmap)
+        pinmap_consistency["pinmap"] = str(resolved_pinmap)
+
+    if (
+        compile_status in ("FAIL", "FAIL_STALE_ARTIFACT")
+        or sil_res["status"] in ("FAIL", "COMPILE_FAIL", "TIMEOUT")
+        or mech_consistency["status"] == "FAIL"
+    ):
         overall = "FAIL"
     elif compile_status == "PASS":
         overall = "PASS"
@@ -225,6 +535,8 @@ def run_firmware_gate(workspace_dir: Path, fqbn: str = "esp32:esp32:XIAO_ESP32S3
         "has_host_tests": has_host_tests,
         "has_platformio_ini": pio_ini.exists(),
         "host_sil_tests": sil_res,
+        "mech_consistency": mech_consistency,
+        "pinmap_consistency": pinmap_consistency,
         "source_count": len(all_src),
         "source_files": [str(p.relative_to(ws)) for p in all_src[:12]],
         "compiler_used": compiler_used,
@@ -237,9 +549,13 @@ def run_firmware_gate(workspace_dir: Path, fqbn: str = "esp32:esp32:XIAO_ESP32S3
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Firmware Compile, SIL Host Unit-Test & Static Sanity Gate")
+    parser = argparse.ArgumentParser(
+        description="Firmware Compile, SIL Host Unit-Test, Static Sanity & Mech/Pinmap Consistency Gate"
+    )
     parser.add_argument("workspace_dir", help="Project workspace directory containing firmware/")
     parser.add_argument("--fqbn", default="esp32:esp32:XIAO_ESP32S3", help="Arduino CLI FQBN (when compiling .ino)")
+    parser.add_argument("--mech-spec", default=None, help="Optional path to mech-spec.json for FW-MECH-01/02 checks")
+    parser.add_argument("--pinmap", default=None, help="Optional path to pinmap.yaml or wiring-manifest.json for FW-PIN-01")
     parser.add_argument(
         "--require-compile",
         action="store_true",
@@ -252,7 +568,12 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    res = run_firmware_gate(Path(args.workspace_dir), fqbn=args.fqbn)
+    res = run_firmware_gate(
+        Path(args.workspace_dir),
+        fqbn=args.fqbn,
+        mech_spec_path=Path(args.mech_spec) if args.mech_spec else None,
+        pinmap_path=Path(args.pinmap) if args.pinmap else None,
+    )
     print(json.dumps(res, ensure_ascii=False, indent=2))
     status = res["status"]
     if args.require_compile:
