@@ -202,6 +202,21 @@ class TestWiring3D(unittest.TestCase):
         self.assertEqual(by_net["xiao.gnd_btn->btn.gnd"], (4.28, -8.0, 1.15))
         self.assertEqual(by_net["xiao.gnd_led->led.gnd"], (4.28, -8.0, 1.15))
 
+    def test_all_catalog_xiao_boards_have_14_calibrated_header_pins(self) -> None:
+        import json
+
+        required = {"USB_C", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "5V", "GND", "3V3", "D10", "D9", "D8", "D7"}
+        xiao_count = 0
+        for mp in sorted((REPO_ROOT / "catalog" / "models" / "seeed").rglob("*.meta.json")):
+            meta = json.loads(mp.read_text(encoding="utf-8"))
+            if meta.get("category") != "xiao":
+                continue
+            xiao_count += 1
+            port_ids = {str(p.get("id")) for p in (meta.get("ports") or []) if isinstance(p, dict)}
+            missing = required - port_ids
+            self.assertFalse(missing, f"{meta.get('id')} missing calibrated ports: {sorted(missing)}")
+        self.assertGreaterEqual(xiao_count, 20)
+
 
 if __name__ == "__main__":
     unittest.main()
