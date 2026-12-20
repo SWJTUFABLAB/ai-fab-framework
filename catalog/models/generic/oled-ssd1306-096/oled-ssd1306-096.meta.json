@@ -1,0 +1,103 @@
+{
+  "id": "oled-ssd1306-096",
+  "vendor": "generic",
+  "category": "display",
+  "sku": "",
+  "display_name": "0.96-inch I2C SSD1306 OLED Module (27.3x27.8 mm)",
+  "source_step": "parametric_stdlib_builder",
+  "generator": "tools/fab_wiring/cots_glb_builder.py",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "bbox_zup_mm": [
+    27.3,
+    27.8,
+    4.0
+  ],
+  "bbox_gltf_xyz_mm": [
+    27.3,
+    4.0,
+    27.8
+  ],
+  "bounds_zup_min_mm": [
+    -13.65,
+    -13.9,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    13.65,
+    13.9,
+    4.0
+  ],
+  "glb_tris": 320,
+  "glb_size_kb": 27.89,
+  "materials": 5,
+  "ports": [
+    {
+      "id": "GND",
+      "aliases": [
+        "GROUND"
+      ],
+      "pos_mm": [
+        -3.81,
+        12.1,
+        4.0
+      ],
+      "axis": "+z",
+      "pin_axis": "+x",
+      "kind": "gnd"
+    },
+    {
+      "id": "VCC",
+      "aliases": [
+        "3V3",
+        "5V",
+        "VDD"
+      ],
+      "pos_mm": [
+        -1.27,
+        12.1,
+        4.0
+      ],
+      "axis": "+z",
+      "pin_axis": "+x",
+      "kind": "power"
+    },
+    {
+      "id": "SCL",
+      "aliases": [
+        "SCK",
+        "CLK"
+      ],
+      "pos_mm": [
+        1.27,
+        12.1,
+        4.0
+      ],
+      "axis": "+z",
+      "pin_axis": "+x",
+      "kind": "i2c"
+    },
+    {
+      "id": "SDA",
+      "aliases": [
+        "DATA"
+      ],
+      "pos_mm": [
+        3.81,
+        12.1,
+        4.0
+      ],
+      "axis": "+z",
+      "pin_axis": "+x",
+      "kind": "i2c"
+    }
+  ],
+  "compliance": {
+    "status": "PASS",
+    "warnings": [],
+    "errors": [],
+    "calibration_source": "parametric_geometry_exact"
+  }
+}

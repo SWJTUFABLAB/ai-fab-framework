@@ -3,11 +3,11 @@
   "generated_by": "tools/fab_models/batch_convert.py",
   "coordinate_system": "glb: glTF 2.0 Y-Up bottom-center mm; ai-df Z-Up via (x, -z, y)",
   "summary": {
-    "total": 68,
-    "pass": 58,
+    "total": 72,
+    "pass": 62,
     "warn": 10,
     "fail": 0,
-    "total_glb_mb": 13.74
+    "total_glb_mb": 13.83
   },
   "models": [
     {
@@ -623,6 +623,29 @@
       "compliance_status": "PASS"
     },
     {
+      "id": "oled-ssd1306-096",
+      "vendor": "generic",
+      "category": "display",
+      "sku": "",
+      "glb": "generic/oled-ssd1306-096/oled-ssd1306-096.glb",
+      "meta": "generic/oled-ssd1306-096/oled-ssd1306-096.meta.json",
+      "bbox_zup_mm": [
+        27.3,
+        27.8,
+        4.0
+      ],
+      "glb_size_kb": 27.89,
+      "glb_tris": 320,
+      "materials": 5,
+      "ports": [
+        "GND",
+        "VCC",
+        "SCL",
+        "SDA"
+      ],
+      "compliance_status": "PASS"
+    },
+    {
       "id": "opendisplay-4-2-6-in-mono-kit-xiao-en05-epaper-board-4-2-6-in-epaper-display",
       "vendor": "seeed",
       "category": "kit",
@@ -713,6 +736,28 @@
       "compliance_status": "PASS"
     },
     {
+      "id": "servo-sg90",
+      "vendor": "generic",
+      "category": "actuator",
+      "sku": "",
+      "glb": "generic/servo-sg90/servo-sg90.glb",
+      "meta": "generic/servo-sg90/servo-sg90.meta.json",
+      "bbox_zup_mm": [
+        32.2,
+        12.2,
+        29.2
+      ],
+      "glb_size_kb": 26.66,
+      "glb_tris": 312,
+      "materials": 4,
+      "ports": [
+        "GND",
+        "VCC",
+        "SIG"
+      ],
+      "compliance_status": "PASS"
+    },
+    {
       "id": "table-stand-for-sticky",
       "vendor": "seeed",
       "category": "kit",
@@ -728,6 +773,29 @@
       "glb_tris": 1996,
       "materials": 1,
       "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "tact-switch-6x6",
+      "vendor": "generic",
+      "category": "switch",
+      "sku": "",
+      "glb": "generic/tact-switch-6x6/tact-switch-6x6.glb",
+      "meta": "generic/tact-switch-6x6/tact-switch-6x6.meta.json",
+      "bbox_zup_mm": [
+        7.4,
+        6.0,
+        5.0
+      ],
+      "glb_size_kb": 26.65,
+      "glb_tris": 312,
+      "materials": 4,
+      "ports": [
+        "SIG",
+        "GND",
+        "PIN2",
+        "PIN4"
+      ],
       "compliance_status": "PASS"
     },
     {
@@ -818,6 +886,31 @@
       "glb_tris": 7032,
       "materials": 8,
       "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "ws2812b-3led-strip",
+      "vendor": "generic",
+      "category": "led",
+      "sku": "",
+      "glb": "generic/ws2812b-3led-strip/ws2812b-3led-strip.glb",
+      "meta": "generic/ws2812b-3led-strip/ws2812b-3led-strip.meta.json",
+      "bbox_zup_mm": [
+        26.0,
+        10.0,
+        2.8
+      ],
+      "glb_size_kb": 18.14,
+      "glb_tris": 192,
+      "materials": 5,
+      "ports": [
+        "VCC",
+        "DIN",
+        "GND",
+        "VCC_OUT",
+        "DOUT",
+        "GND_OUT"
+      ],
       "compliance_status": "PASS"
     },
     {

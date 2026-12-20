@@ -1,0 +1,91 @@
+{
+  "id": "servo-sg90",
+  "vendor": "generic",
+  "category": "actuator",
+  "sku": "",
+  "display_name": "SG90 9g Micro Servo",
+  "source_step": "parametric_stdlib_builder",
+  "generator": "tools/fab_wiring/cots_glb_builder.py",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "bbox_zup_mm": [
+    32.2,
+    12.2,
+    29.2
+  ],
+  "bbox_gltf_xyz_mm": [
+    32.2,
+    29.2,
+    12.2
+  ],
+  "bounds_zup_min_mm": [
+    -16.1,
+    -6.1,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    16.1,
+    6.1,
+    29.2
+  ],
+  "glb_tris": 312,
+  "glb_size_kb": 26.66,
+  "materials": 4,
+  "ports": [
+    {
+      "id": "GND",
+      "aliases": [
+        "BROWN",
+        "GROUND"
+      ],
+      "pos_mm": [
+        -12.5,
+        -1.5,
+        4.3
+      ],
+      "axis": "-x",
+      "pin_axis": "+y",
+      "kind": "gnd"
+    },
+    {
+      "id": "VCC",
+      "aliases": [
+        "5V",
+        "RED",
+        "VBUS"
+      ],
+      "pos_mm": [
+        -12.5,
+        0.0,
+        4.3
+      ],
+      "axis": "-x",
+      "pin_axis": "+y",
+      "kind": "power"
+    },
+    {
+      "id": "SIG",
+      "aliases": [
+        "PWM",
+        "ORANGE",
+        "YELLOW"
+      ],
+      "pos_mm": [
+        -12.5,
+        1.5,
+        4.3
+      ],
+      "axis": "-x",
+      "pin_axis": "+y",
+      "kind": "pwm"
+    }
+  ],
+  "compliance": {
+    "status": "PASS",
+    "warnings": [],
+    "errors": [],
+    "calibration_source": "parametric_geometry_exact"
+  }
+}

@@ -184,7 +184,20 @@ def _load_catalog_meta_ports(mod_layout: dict[str, Any]) -> dict[str, dict[str, 
         meta_candidates.append(Path(glb_path_str).with_suffix(".meta.json"))
     if model_slug:
         repo_root = Path(__file__).resolve().parents[2]
+        manifest_path = repo_root / "catalog" / "models" / "manifest.json"
+        if manifest_path.is_file():
+            try:
+                mf = json.loads(manifest_path.read_text(encoding="utf-8"))
+                for entry in mf.get("models", []):
+                    if entry.get("id") == model_slug or entry.get("sku") == model_slug:
+                        meta_rel = entry.get("meta")
+                        if meta_rel:
+                            meta_candidates.append((manifest_path.parent / meta_rel).resolve())
+                        break
+            except Exception:
+                pass
         meta_candidates.append(repo_root / "catalog" / "models" / "seeed" / model_slug / f"{model_slug}.meta.json")
+        meta_candidates.append(repo_root / "catalog" / "models" / "generic" / model_slug / f"{model_slug}.meta.json")
         meta_candidates.append(repo_root / "catalog" / "models" / model_slug / f"{model_slug}.meta.json")
 
     for mp in meta_candidates:

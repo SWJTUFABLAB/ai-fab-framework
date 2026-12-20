@@ -1,0 +1,100 @@
+{
+  "id": "tact-switch-6x6",
+  "vendor": "generic",
+  "category": "switch",
+  "sku": "",
+  "display_name": "6x6x5 mm Tactile Push Switch",
+  "source_step": "parametric_stdlib_builder",
+  "generator": "tools/fab_wiring/cots_glb_builder.py",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "bbox_zup_mm": [
+    7.4,
+    6.0,
+    5.0
+  ],
+  "bbox_gltf_xyz_mm": [
+    7.4,
+    5.0,
+    6.0
+  ],
+  "bounds_zup_min_mm": [
+    -3.7,
+    -3.0,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    3.7,
+    3.0,
+    5.0
+  ],
+  "glb_tris": 312,
+  "glb_size_kb": 26.65,
+  "materials": 4,
+  "ports": [
+    {
+      "id": "SIG",
+      "aliases": [
+        "PIN1",
+        "SW",
+        "A"
+      ],
+      "pos_mm": [
+        3.25,
+        2.25,
+        0.8
+      ],
+      "axis": "+x",
+      "kind": "gpio"
+    },
+    {
+      "id": "GND",
+      "aliases": [
+        "PIN3",
+        "B",
+        "GROUND"
+      ],
+      "pos_mm": [
+        3.25,
+        -2.25,
+        0.8
+      ],
+      "axis": "+x",
+      "kind": "gnd"
+    },
+    {
+      "id": "PIN2",
+      "aliases": [
+        "SIG_ALT"
+      ],
+      "pos_mm": [
+        -3.25,
+        2.25,
+        0.8
+      ],
+      "axis": "-x",
+      "kind": "gpio"
+    },
+    {
+      "id": "PIN4",
+      "aliases": [
+        "GND_ALT"
+      ],
+      "pos_mm": [
+        -3.25,
+        -2.25,
+        0.8
+      ],
+      "axis": "-x",
+      "kind": "gnd"
+    }
+  ],
+  "compliance": {
+    "status": "PASS",
+    "warnings": [],
+    "errors": [],
+    "calibration_source": "parametric_geometry_exact"
+  }
+}
