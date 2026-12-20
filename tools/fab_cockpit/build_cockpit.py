@@ -3932,8 +3932,9 @@ function syncLaserHighlight(partIdOrNull) {{
 
       // Draw COTS modules & wires
       wgl.uniform1f(uU, 0.0);
-      wgl.enable(wgl.CULL_FACE); wgl.cullFace(wgl.BACK);
       for (const it of items) {{
+        if (it.kind === 'wire') wgl.disable(wgl.CULL_FACE);
+        else {{ wgl.enable(wgl.CULL_FACE); wgl.cullFace(wgl.BACK); }}
         const dim = hlNets && hlNets.size > 0 && it.kind === 'wire' && !hlNets.has(it.net);
         wgl.uniform4f(uC, it.rgb[0], it.rgb[1], it.rgb[2], dim ? 0.14 : (it.alpha ?? 1.0));
         wgl.bindBuffer(wgl.ARRAY_BUFFER, it.vb); wgl.vertexAttribPointer(locP, 3, wgl.FLOAT, false, 0, 0);

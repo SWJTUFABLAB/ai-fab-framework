@@ -317,6 +317,13 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
     pin_counter: dict[str, int] = {}
     lift_mm = float(layout_3d.get("cable_lift_mm", 18.0))
     mod_net_records: dict[str, list[dict[str, Any]]] = {mid: [] for mid in all_mods}
+    scene_top_z = 0.0
+    for m_out in modules_out:
+        mz = float(m_out["position_mm"][2])
+        mh = float(m_out["size_mm"][2]) if m_out.get("size_mm") else 8.0
+        if m_out.get("model") or m_out.get("glb"):
+            mh = max(mh, 9.0)
+        scene_top_z = max(scene_top_z, mz + mh)
 
     raw_nets = manifest.get("harnesses_3d") or manifest.get("nets") or []
     for n_idx, net in enumerate(raw_nets):
@@ -337,15 +344,16 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
         pt0, dir0, pin_dir0 = _resolve_port_world(mod_layout_map[m1], p1, idx1)
         pt3, dir3, pin_dir3 = _resolve_port_world(mod_layout_map[m2], p2, idx2)
         span = math.sqrt(sum((pt3[i] - pt0[i]) ** 2 for i in range(3)))
-        lead = max(8.0, min(26.0, span * 0.28))
+        lead = max(8.0, min(22.0, span * 0.24))
 
         ctrl1 = _v_add(pt0, _v_scale(dir0, lead))
         ctrl2 = _v_add(pt3, _v_scale(dir3, lead))
-        z_arch = max(pt0[2], pt3[2]) + lift_mm + (n_idx % 4) * 1.4
-        ctrl1 = (ctrl1[0], ctrl1[1], max(ctrl1[2], z_arch * 0.72))
-        ctrl2 = (ctrl2[0], ctrl2[1], max(ctrl2[2], z_arch * 0.72))
+        z_clear = max(pt0[2], pt3[2], scene_top_z + 3.5)
+        z_arch = z_clear + max(6.0, lift_mm * 0.65) + (n_idx % 5) * 2.0
+        ctrl1 = (ctrl1[0], ctrl1[1], max(ctrl1[2], z_arch))
+        ctrl2 = (ctrl2[0], ctrl2[1], max(ctrl2[2], z_arch))
 
-        center_pts = _cubic_bezier(pt0, ctrl1, ctrl2, pt3, steps=20)
+        center_pts = _cubic_bezier(pt0, ctrl1, ctrl2, pt3, steps=26)
         cable_type = str(net.get("cable_type", "single")).lower()
         kind = str(net.get("kind", "gpio")).lower()
         base_color = str(net.get("color") or DEFAULT_NET_COLORS.get(kind, "#3F3F46"))
