@@ -55,3 +55,8 @@
    - `rotate_panel_90_cw(panel)`：纯刚体 90° 顺时针旋转（`det = +1` 严格保持左右手系，同步旋转 `outline_mm`、圆形/多边形 `holes`、`hinge_slits` 与 `engraving`）。
    - `compute_sheet_nesting_plan(..., allow_rotate=True, packer="shelf"|"maxrects")`：内置木纹/活页锁保护（凡声明 `grain_locked=True` 或含 `hinge_slits` 的活页件自动禁止 90° 旋转，防止顺纹弯折断裂），支持 `shelf`（Roadkill 子装配件分组）与纯标准库多启发式 **MaxRects-BSSF/BL/BAF** 紧凑排料。
    - `export_nested_sheets_to_svg(panels, out_dir, prefix, ...)`：一键排板并导出分色 SVG——自动对比“子装配分组排板”与“MaxRects 紧凑排板”，张数相同时保留同模块零件同板（便于工作坊防混件），能至少省下 1 张整板时自动切换 MaxRects 并真实执行几何旋转后导出（实测坐姿圆胖熊从 3×A4 降至 **2×A4**，省料 **33.3%**，净面积利用率 `22.87% → 34.3%`）。
+
+8. **`enclosure_primitives.py`（FDM 可拆外壳与快拆结构水密原语库，纯标准库）**
+   - 面向创客高频桌面 IoT / 电源 / 音箱 / 控制器外壳，所有公差直接对齐 [catalog/tolerances.yaml](../../catalog/tolerances.yaml) 与 `IOT-ENCL-01/04`、`IOT-HMI-01/03` 红线（`E2_calc`）：
+     - 规格计算器：`enclosure_fastener_spec(size)`（M2/M2.5/M3 热熔螺母柱与沉头孔）、`lip_and_groove_spec(...)`（子母止口配合尺寸）、`snap_fit_clip_spec(...)`（悬臂卡扣 `L/t ≥ 5` 与 PLA/PETG 弯曲应变校核）、`wall_cutout_spec(kind)`（USB-C / 0.96" OLED / 1.3" OLED / 6×6 按键 / EC11 编码器标准开窗）。
+     - 严格单壳水密 STL 生成器（基于精确非均匀正交网格表面提取，零 T-junction、0 开放边、0 悬垂告警）：`build_enclosure_body_stl(...)`（盒体 + 侧壁 USB-C 等开窗 + 四角一体热熔螺母柱）、`build_enclosure_lid_stl(...)`（倒置打印盒盖 + 子母止口 + 顶面屏幕/按键开窗）、`build_snap_fit_clip_stl(...)`（平躺打印悬臂卡扣）、`generate_enclosure_test_coupon_stl(out_dir)`（单壳外壳公差试片 `enclosure_tolerance_coupon.stl`）。
