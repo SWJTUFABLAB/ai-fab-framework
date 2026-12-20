@@ -275,8 +275,16 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
 
     modules_out: list[dict[str, Any]] = []
     mod_layout_map: dict[str, dict[str, Any]] = {}
+    mcu_id = str((manifest.get("mcu") or {}).get("id") or "")
+    mcu_pin_labels: dict[str, str] = {}
+    if manifest.get("mcu"):
+        for pl in list(manifest["mcu"].get("left_pins") or []) + list(manifest["mcu"].get("right_pins") or []):
+            if isinstance(pl, dict) and pl.get("id"):
+                mcu_pin_labels[str(pl["id"]).lower()] = str(pl.get("label") or pl["id"])
+
     for mid, info in all_mods.items():
         ldef = dict(raw_mods.get(mid) or {})
+        raw_m = info.get("raw") or {}
         if "position_mm" not in ldef and "position" not in ldef:
             side = info["side"]
             idx = info.get("idx", 0)
@@ -291,7 +299,12 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
         mod_layout_map[mid] = ldef
         modules_out.append({
             "id": mid,
+            "role": "mcu" if (mid == mcu_id or info["side"] == "center") else "peripheral",
             "name": ldef.get("name") or info["name"],
+            "subtitle": str(raw_m.get("subtitle") or ldef.get("subtitle") or ""),
+            "sku": str(raw_m.get("sku") or ldef.get("sku") or ""),
+            "voltage": str(raw_m.get("voltage") or ldef.get("voltage") or ""),
+            "port_label": str(raw_m.get("port_label") or ldef.get("port_label") or ""),
             "model": ldef.get("model", ""),
             "glb": ldef.get("glb", ""),
             "position_mm": [round(float(x), 2) for x in (ldef.get("position_mm") or ldef.get("position") or [0, 0, 0])],
@@ -303,6 +316,7 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
     wires_out: list[dict[str, Any]] = []
     pin_counter: dict[str, int] = {}
     lift_mm = float(layout_3d.get("cable_lift_mm", 18.0))
+    mod_net_records: dict[str, list[dict[str, Any]]] = {mid: [] for mid in all_mods}
 
     raw_nets = manifest.get("harnesses_3d") or manifest.get("nets") or []
     for n_idx, net in enumerate(raw_nets):
@@ -336,6 +350,22 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
         kind = str(net.get("kind", "gpio")).lower()
         base_color = str(net.get("color") or DEFAULT_NET_COLORS.get(kind, "#3F3F46"))
         label = str(net.get("label") or f"{src} -> {dst}")
+        net_key = f"{src}->{dst}"
+
+        rec = {
+            "net": net_key,
+            "m1": m1,
+            "p1": p1,
+            "m2": m2,
+            "p2": p2,
+            "kind": kind,
+            "cable_type": cable_type,
+            "color": base_color,
+            "label": label,
+        }
+        mod_net_records.setdefault(m1, []).append(rec)
+        if m2 != m1:
+            mod_net_records.setdefault(m2, []).append(rec)
 
         if cable_type == "grove_4pin":
             frames = _parallel_transport_frames(center_pts)
@@ -375,7 +405,10 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
                 )
                 wires_out.append({
                     "id": f"wire-{n_idx}-{w_i}",
-                    "net": f"{src}->{dst}",
+                    "net": net_key,
+                    "from_module": m1,
+                    "to_module": m2,
+                    "kind": kind,
                     "label": f"{label} [Pin {w_i + 1}]",
                     "color": w_col,
                     "cable_type": "grove_4pin",
@@ -391,7 +424,10 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
             )
             wires_out.append({
                 "id": f"wire-{n_idx}",
-                "net": f"{src}->{dst}",
+                "net": net_key,
+                "from_module": m1,
+                "to_module": m2,
+                "kind": kind,
                 "label": label,
                 "color": base_color,
                 "cable_type": cable_type,
@@ -400,10 +436,98 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
                 "length_mm": round(length, 1),
             })
 
+    # Synthesize single-source peripheral wiring cards, legend & 5V load notice
+    has_grove = any(w.get("cable_type") == "grove_4pin" for w in wires_out)
+    has_5v_load = any(w.get("kind") == "5v" for w in wires_out)
+    cards_out: list[dict[str, Any]] = []
+    for mod in modules_out:
+        if mod["role"] == "mcu":
+            continue
+        mid = mod["id"]
+        recs = mod_net_records.get(mid, [])
+        is_mod_grove = any(r["cable_type"] == "grove_4pin" for r in recs)
+        port_label = mod["port_label"]
+        if not port_label and recs:
+            pins_seen: list[str] = []
+            for r in recs:
+                mcu_pin = r["p1"] if r["m1"] == mcu_id else (r["p2"] if r["m2"] == mcu_id else r["p1"])
+                pretty = mcu_pin_labels.get(mcu_pin.lower(), mcu_pin.upper())
+                short_pin = pretty.split("·")[0].strip()
+                if short_pin and short_pin not in pins_seen:
+                    pins_seen.append(short_pin)
+            port_label = " · ".join(pins_seen[:4])
+        voltage = mod["voltage"]
+        if not voltage:
+            if any(r["kind"] == "5v" for r in recs):
+                voltage = "5V"
+            elif is_mod_grove:
+                voltage = "3.3V / 5V"
+            else:
+                voltage = "3.3V"
+        if "5v" in voltage.lower():
+            has_5v_load = True
+        if is_mod_grove:
+            w_colors = list(GROVE_4PIN_COLORS)
+        else:
+            w_colors = []
+            for r in recs:
+                if r["color"] not in w_colors:
+                    w_colors.append(r["color"])
+        cards_out.append({
+            "id": mid,
+            "name": mod["name"],
+            "subtitle": mod["subtitle"],
+            "sku": mod["sku"],
+            "voltage": voltage,
+            "port_label": port_label or "—",
+            "cable_mode": "grove_4pin" if is_mod_grove else "single",
+            "wire_colors": w_colors,
+            "nets": [r["net"] for r in recs],
+        })
+        if not mod["port_label"]:
+            mod["port_label"] = port_label
+
+    if has_grove:
+        wire_legend = [
+            {"color": "#18181B", "label": "黑 GND"},
+            {"color": "#DC2626", "label": "红 VCC"},
+            {"color": "#F1F5F9", "label": "白 SDA/NC"},
+            {"color": "#EAB308", "label": "黄 SCL/SIG"},
+        ]
+    else:
+        kind_names = {
+            "5v": "5V 供电",
+            "3v3": "3.3V 供电",
+            "gnd": "GND 共地",
+            "i2c": "I2C 总线",
+            "i2s": "I2S 音频",
+            "pwm": "PWM 控制",
+            "uart": "UART 串口",
+            "spi": "SPI 总线",
+            "gpio": "GPIO 信号",
+        }
+        seen_leg: set[tuple[str, str]] = set()
+        wire_legend = []
+        for w in wires_out:
+            k = str(w.get("kind", "gpio"))
+            col = str(w.get("color", "#3F3F46"))
+            lbl = kind_names.get(k, k.upper())
+            if (col, lbl) not in seen_leg:
+                seen_leg.add((col, lbl))
+                wire_legend.append({"color": col, "label": lbl})
+
+    power_warning = str(manifest.get("power_warning") or "").strip()
+    if not power_warning and has_5v_load:
+        power_warning = "含 5V 负载模块（灯条/舵机/继电器），请确认 5V 供电稳定与就近去耦"
+
     return {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "title": manifest.get("title", "3D 物理接线图"),
+        "is_grove": has_grove,
+        "power_warning": power_warning,
+        "wire_legend": wire_legend,
         "modules": modules_out,
+        "cards": cards_out,
         "wires": wires_out,
         "summary": {
             "module_count": len(modules_out),

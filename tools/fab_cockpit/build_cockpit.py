@@ -316,17 +316,27 @@ def _compile_wiring_3d_payload(m: dict[str, Any], guide_dir: Path) -> dict[str, 
         w3d = compile_wiring_3d(json.loads(wm_p.read_text(encoding="utf-8")))
 
     meshes_out: list[dict[str, Any]] = []
+    module_labels: list[dict[str, Any]] = []
+    glb_count = 0
     for mod in w3d.get("modules", []):
         ref = str(mod.get("glb") or mod.get("model") or "")
         pos = mod.get("position_mm") or [0.0, 0.0, 0.0]
         rot = mod.get("rotation_deg") or [0.0, 0.0, 0.0]
         glb_p = resolve_model_glb(ref, base_dir=guide_dir, repo_root=repo_root) if ref else None
+        m_min = [1e9, 1e9, 1e9]
+        m_max = [-1e9, -1e9, -1e9]
+        has_glb = False
         if glb_p is not None:
+            sub_added = 0
             for sm in parse_glb_to_zup_submeshes(glb_p, position=pos, rotation_deg=rot, scale=1.0, yup_to_zup=True):
                 if not sm["tris"]:
                     continue
                 enc = _encode_tris_to_webgl(sm["tris"], crease_deg=35.0, include_edges=False)
                 if enc["sampled_tris"] > 0:
+                    b = enc["bbox"]
+                    m_min = [min(m_min[0], b[0]), min(m_min[1], b[2]), min(m_min[2], b[4])]
+                    m_max = [max(m_max[0], b[1]), max(m_max[1], b[3]), max(m_max[2], b[5])]
+                    sub_added += 1
                     meshes_out.append({
                         "kind": "module",
                         "id": mod["id"],
@@ -342,7 +352,10 @@ def _compile_wiring_3d_payload(m: dict[str, Any], guide_dir: Path) -> dict[str, 
                         "edge_idx_b64": enc["edge_idx_b64"],
                         "n_edges": enc["n_edges"],
                     })
-        else:
+            if sub_added > 0:
+                has_glb = True
+                glb_count += 1
+        if not has_glb:
             sx, sy, sz = [float(x) for x in (mod.get("size_mm") or [24.0, 20.0, 6.0])]
             cx, cy, cz = float(pos[0]), float(pos[1]), float(pos[2]) + sz / 2.0
             hx, hy, hz = sx / 2.0, sy / 2.0, sz / 2.0
@@ -358,6 +371,9 @@ def _compile_wiring_3d_payload(m: dict[str, Any], guide_dir: Path) -> dict[str, 
                 (c[1], c[2], c[6]), (c[1], c[6], c[5]), (c[3], c[0], c[4]), (c[3], c[4], c[7]),
             ]
             enc = _encode_tris_to_webgl(box_tris, crease_deg=30.0)
+            b = enc["bbox"]
+            m_min = [b[0], b[2], b[4]]
+            m_max = [b[1], b[3], b[5]]
             meshes_out.append({
                 "kind": "module",
                 "id": mod["id"],
@@ -372,6 +388,19 @@ def _compile_wiring_3d_payload(m: dict[str, Any], guide_dir: Path) -> dict[str, 
                 "idx_b64": enc["idx_b64"],
                 "edge_idx_b64": enc["edge_idx_b64"],
                 "n_edges": enc["n_edges"],
+            })
+        if m_max[0] > m_min[0]:
+            module_labels.append({
+                "id": mod["id"],
+                "name": str(mod.get("name", mod["id"])),
+                "role": str(mod.get("role", "peripheral")),
+                "port_label": str(mod.get("port_label", "")),
+                "has_glb": has_glb,
+                "anchor_mm": [
+                    round((m_min[0] + m_max[0]) * 0.5, 2),
+                    round((m_min[1] + m_max[1]) * 0.5, 2),
+                    round(m_max[2] + 4.5, 2),
+                ],
             })
 
     wires_legend: list[dict[str, Any]] = []
@@ -409,6 +438,12 @@ def _compile_wiring_3d_payload(m: dict[str, Any], guide_dir: Path) -> dict[str, 
         })
     return {
         "title": w3d.get("title", "3D 物理接线图"),
+        "is_grove": bool(w3d.get("is_grove", False)),
+        "power_warning": str(w3d.get("power_warning", "")),
+        "wire_legend": w3d.get("wire_legend", []),
+        "cards": w3d.get("cards", []),
+        "module_labels": module_labels,
+        "glb_count": glb_count,
         "summary": w3d.get("summary", {}),
         "meshes": meshes_out,
         "wires": wires_legend,
@@ -1302,38 +1337,84 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
     has_wiring_2d = bool(wiring_svg)
     has_wiring_3d = bool(wiring_3d_payload and wiring_3d_payload.get("meshes"))
     w3d_summary = (wiring_3d_payload or {}).get("summary", {})
+    w3d_is_grove = bool((wiring_3d_payload or {}).get("is_grove", False))
+    w3d_power_warn = str((wiring_3d_payload or {}).get("power_warning", ""))
+    w3d_wire_legend = (wiring_3d_payload or {}).get("wire_legend") or []
+    w3d_cards = (wiring_3d_payload or {}).get("cards") or []
+    w3d_glb_count = int((wiring_3d_payload or {}).get("glb_count", 0))
+    cots_wiring_promotes_sec03 = bool(is_cots_pcb and not has_pcb and (has_wiring_3d or has_wiring_2d))
+    default_wiring_3d = bool(has_wiring_3d and (cots_wiring_promotes_sec03 or not has_wiring_2d))
+
     wiring_toggle_html = (
         '<div style="display:flex;gap:6px;align-items:center;">'
-        '<button type="button" class="tab-btn active" data-wview="2d">2D 工程接线图</button>'
-        '<button type="button" class="tab-btn" data-wview="3d">3D 物理接线图</button>'
+        f'<button type="button" class="tab-btn{" active" if default_wiring_3d else ""}" data-wview="3d">3D 实物接线图</button>'
+        f'<button type="button" class="tab-btn{"" if default_wiring_3d else " active"}" data-wview="2d">2D 工程接线图</button>'
         '</div>'
     ) if (has_wiring_2d and has_wiring_3d) else ""
+
+    w3d_legend_bar_html = "".join(
+        f'<span class="w3d-leg-item"><i class="w3d-dot" style="background:{html.escape(str(item.get("color","#18181B")))};"></i>{html.escape(str(item.get("label","")))}</span>'
+        for item in w3d_wire_legend
+    )
+    w3d_glb_badge = (
+        f'WebGL 3D 实物渲染 · 已加载 {w3d_glb_count} 个 .glb 精模'
+        if w3d_glb_count > 0
+        else f'WebGL 3D 实物渲染 · {w3d_summary.get("module_count", 0)} 个模块 / {w3d_summary.get("conductor_count", 0)} 根导线'
+    )
+    w3d_cards_title = "防反接端口接线卡片（按颜色直插即可，点击卡片高亮 3D 线束）" if w3d_is_grove else "外设模块引脚接线卡片（点击卡片高亮 3D 线束）"
+    w3d_card_items_html = []
+    for c in w3d_cards:
+        c_nets_attr = html.escape(json.dumps(c.get("nets") or [], ensure_ascii=False))
+        c_mode_lbl = "Grove 4-Pin 防反接直插" if c.get("cable_mode") == "grove_4pin" else "COTS 飞线 / 接插件"
+        c_port_prefix = "Shield 端口" if c.get("cable_mode") == "grove_4pin" else "主控引脚"
+        c_sku_html = f'<div class="w3d-card-meta">SKU: {html.escape(str(c["sku"]))}</div>' if c.get("sku") else (
+            f'<div class="w3d-card-meta">{html.escape(str(c["subtitle"]))}</div>' if c.get("subtitle") else f'<div class="w3d-card-meta">{c_mode_lbl}</div>'
+        )
+        c_bars = "".join(
+            f'<i class="w3d-wire-seg" style="background:{html.escape(str(col))};"></i>'
+            for col in (c.get("wire_colors") or [])
+        )
+        w3d_card_items_html.append(
+            f'<button type="button" class="w3d-card" data-w3d-card="{html.escape(str(c["id"]))}" data-w3d-nets="{c_nets_attr}">'
+            f'<div class="w3d-card-top">'
+            f'<div class="w3d-card-name">{html.escape(str(c["name"]))}</div>'
+            f'<span class="w3d-volt">{html.escape(str(c.get("voltage", "3.3V")))}</span>'
+            f'</div>'
+            f'<div class="w3d-card-port">{c_port_prefix}: <strong>{html.escape(str(c.get("port_label", "—")))}</strong></div>'
+            f'<div class="w3d-card-foot">{c_sku_html}<span class="w3d-wires-bar">{c_bars}</span></div>'
+            f'</button>'
+        )
+    w3d_cards_block_html = (
+        f'<div class="w3d-cards-wrap">'
+        f'<div class="w3d-cards-h">{w3d_cards_title}</div>'
+        f'<div class="w3d-cards">{ "".join(w3d_card_items_html) }</div>'
+        f'</div>'
+    ) if w3d_card_items_html else ""
+
     wiring_3d_pane = f"""
-    <div id="wiring3dPane" style="display:{'block' if not has_wiring_2d else 'none'};">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:12px;color:var(--muted);">
-        <span>3D 物理线束视图 · {w3d_summary.get('module_count', 0)} 个模块 / {w3d_summary.get('conductor_count', 0)} 根导线（总长约 {w3d_summary.get('total_wire_length_mm', 0)} mm）· 拖拽旋转 / 滚轮缩放</span>
-        <button type="button" id="btnW3dReset" class="tab-btn" style="padding:3px 10px;font-size:12px;">重置视角</button>
+    <div id="wiring3dPane" style="display:{'block' if default_wiring_3d else 'none'};">
+      <div id="w3dStage" class="w3d-stage">
+        <div class="w3d-topbar">
+          <div class="w3d-topbar-l">
+            <span class="w3d-badge">{w3d_glb_badge}</span>
+            <button type="button" id="btnW3dReset" class="w3d-btn">复位视角</button>
+            <button type="button" id="btnW3dExpand" class="w3d-btn">⛶ 全屏查看</button>
+          </div>
+          <div class="w3d-legend">{w3d_legend_bar_html}</div>
+        </div>
+        <div class="w3d-canvas-wrap">
+          <canvas id="w3dCanvas"></canvas>
+          <div id="w3dLabels" class="w3d-labels"></div>
+        </div>
       </div>
-      <div style="position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface-soft);">
-        <canvas id="w3dCanvas" style="width:100%;height:420px;display:block;cursor:grab;"></canvas>
-      </div>
-      <div id="w3dLegend" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"></div>
+      {w3d_cards_block_html}
+      <details class="w3d-details">
+        <summary>📋 查看单根线束长度与高亮筛选（共 {w3d_summary.get('conductor_count', 0)} 根导线 · 总长约 {w3d_summary.get('total_wire_length_mm', 0)} mm）</summary>
+        <div id="w3dLegend" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"></div>
+      </details>
     </div>
     """ if has_wiring_3d else ""
-    wiring_2d_pane = f'<div id="wiring2dPane" class="svg-stage">{wiring_svg}</div>' if has_wiring_2d else ""
-    wiring_section_html = f"""
-  <section class="sec">
-    <div class="sec-h">
-      <h2 class="sec-title"><span class="sec-num">04</span> 电子工程标准接线图（板外线束与接插件）</h2>
-      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-        <span style="font-size:12px;color:var(--muted);">{wiring_subtitle}</span>
-        {wiring_toggle_html}
-      </div>
-    </div>
-    {wiring_2d_pane}
-    {wiring_3d_pane}
-  </section>
-    """ if (has_wiring_2d or has_wiring_3d) else ""
+    wiring_2d_pane = f'<div id="wiring2dPane" class="svg-stage" style="display:{"none" if default_wiring_3d else "block"};">{wiring_svg}</div>' if has_wiring_2d else ""
 
     pcb_sec_title = (
         "COTS 主控 / 板卡接口与焊盘参考（非自制 PCB）"
@@ -1353,6 +1434,64 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
         if is_cots_pcb
         else '<div class="pending-stage"><strong>⏳ 等待 Stage 3–4 点亮 · KiCad 9 双面覆铜 PCB 蓝图</strong>完成原理图 ERC 与 2 层 PCB 布线铺铜（DRC 0 错误）后，F.Cu / B.Cu 蓝图与 Gerber 制造包将自动点亮。</div>'
     )
+    w3d_warn_html = f'<span class="w3d-warn">⚡ {html.escape(w3d_power_warn)}</span>' if w3d_power_warn else ""
+
+    if cots_wiring_promotes_sec03:
+        cots_sec03_title = (
+            "Grove 3D 实物防反接接线图（无自制 PCB · 纯 COTS）"
+            if w3d_is_grove
+            else "COTS 3D 实物接线图与端口卡片（无自制 PCB · 免打板）"
+        )
+        pcb_or_cots_sec03_html = f"""
+  <section class="sec">
+    <div class="sec-h">
+      <h2 class="sec-title"><span class="sec-num">03</span> {cots_sec03_title}</h2>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        {w3d_warn_html}
+        {wiring_toggle_html}
+      </div>
+    </div>
+    {sch_subblock_html}
+    <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">{html.escape(str(pcb.get("title", pcb_default_sub)))}</p>
+    {wiring_3d_pane}
+    {wiring_2d_pane}
+  </section>
+        """
+        wiring_section_html = ""
+    else:
+        pcb_or_cots_sec03_html = f"""
+  <section class="sec">
+    <div class="sec-h">
+      <h2 class="sec-title"><span class="sec-num">03</span> {pcb_sec_title}</h2>
+      <div class="tabs">
+        <button class="tab-btn active" data-pcb="dual" type="button">{pcb_tab_dual}</button>
+        <button class="tab-btn" data-pcb="fcu" type="button">{pcb_tab_fcu}</button>
+        <button class="tab-btn" data-pcb="bcu" type="button">{pcb_tab_bcu}</button>
+      </div>
+    </div>
+    {sch_subblock_html}
+    <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">{html.escape(str(pcb.get("title", pcb_default_sub)))}</p>
+    {"" if has_pcb else pcb_pending_html}
+    {pcb_board_bar_html}
+    <div id="pcbView" style="{'' if has_pcb else 'display:none;'}">
+      {pcb_groups_html}
+    </div>
+  </section>
+        """
+        wiring_section_html = f"""
+  <section class="sec">
+    <div class="sec-h">
+      <h2 class="sec-title"><span class="sec-num">04</span> 电子工程标准接线图（板外线束与接插件）</h2>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        {w3d_warn_html}
+        <span style="font-size:12px;color:var(--muted);">{wiring_subtitle}</span>
+        {wiring_toggle_html}
+      </div>
+    </div>
+    {wiring_2d_pane}
+    {wiring_3d_pane}
+  </section>
+        """ if (has_wiring_2d or has_wiring_3d) else ""
 
     page_title = title_en or title
     page = f"""<!DOCTYPE html>
@@ -1716,6 +1855,49 @@ html[data-theme="dark"] .laser-svg-stage {{ background: #FFFFFF; }}
 html[data-theme="dark"] .laser-chip.active {{ background: var(--teal); color: #0B1117; border-color: var(--teal); }}
 html[data-theme="dark"] .laser-subasm-pill.ok {{ color: var(--green); }}
 html[data-theme="dark"] .laser-subasm-pill.split {{ color: var(--accent); }}
+/* Upgraded COTS / Grove 3D Physical Wiring Stage & Anti-Reverse Cards */
+.w3d-stage {{ position: relative; border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface-soft); }}
+.w3d-stage.expanded {{ position: fixed; inset: 14px; z-index: 9992; display: flex; flex-direction: column; border-color: var(--teal); box-shadow: 0 24px 64px rgba(0,0,0,0.55); }}
+.w3d-stage.expanded .w3d-canvas-wrap {{ flex: 1; height: auto; }}
+.w3d-stage.expanded #w3dCanvas {{ height: 100%; }}
+.w3d-topbar {{ display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--card); }}
+.w3d-topbar-l {{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }}
+.w3d-badge {{ display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--green-soft); color: #065F46; border: 1px solid var(--green); }}
+.w3d-btn {{ background: var(--surface-soft); color: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }}
+.w3d-btn:hover {{ border-color: var(--accent); background: var(--accent-soft); }}
+.w3d-warn {{ display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 4px 11px; border-radius: 999px; background: var(--accent-soft); color: #92400E; border: 1px solid var(--accent); }}
+.w3d-legend {{ display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); font-weight: 600; }}
+.w3d-leg-item {{ display: inline-flex; align-items: center; gap: 5px; }}
+.w3d-dot {{ display: inline-block; width: 10px; height: 10px; border-radius: 3px; border: 1px solid rgba(128,128,128,0.45); }}
+.w3d-canvas-wrap {{ position: relative; height: 420px; background: var(--canvas-bg); }}
+#w3dCanvas {{ width: 100%; height: 420px; display: block; cursor: grab; }}
+#w3dCanvas:active {{ cursor: grabbing; }}
+.w3d-labels {{ position: absolute; inset: 0; pointer-events: none; overflow: hidden; }}
+.w3d-lbl {{ position: absolute; transform: translate(-50%, -100%); background: rgba(15, 23, 42, 0.88); color: #F8FAFC; border: 1px solid rgba(56, 189, 248, 0.55); border-radius: 7px; padding: 3px 8px; font-size: 11px; line-height: 1.25; white-space: nowrap; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.28); }}
+.w3d-lbl.mcu {{ border-color: rgba(245, 158, 11, 0.78); background: rgba(15, 23, 42, 0.94); }}
+.w3d-lbl small {{ display: block; font-size: 10px; color: #38BDF8; font-weight: 600; }}
+.w3d-lbl.mcu small {{ color: #FBBF24; }}
+.w3d-cards-wrap {{ margin-top: 14px; }}
+.w3d-cards-h {{ font-size: 13px; font-weight: 800; color: var(--ink); margin-bottom: 10px; }}
+.w3d-cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 10px; }}
+.w3d-card {{ text-align: left; background: var(--surface-soft); color: var(--ink); border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 7px; transition: border-color .15s, box-shadow .15s, transform .15s; }}
+.w3d-card:hover {{ border-color: var(--teal); transform: translateY(-1px); }}
+.w3d-card.active {{ border-color: var(--teal); box-shadow: 0 0 0 2.5px rgba(15, 118, 110, 0.22); background: var(--card); }}
+.w3d-card-top {{ display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }}
+.w3d-card-name {{ font-size: 13.5px; font-weight: 800; line-height: 1.3; }}
+.w3d-volt {{ flex-shrink: 0; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: #92400E; border: 1px solid var(--accent); }}
+.w3d-card-port {{ font-size: 12px; color: var(--muted); }}
+.w3d-card-port strong {{ color: var(--teal); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }}
+.w3d-card-foot {{ display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; padding-top: 4px; }}
+.w3d-card-meta {{ font-size: 11.5px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }}
+.w3d-wires-bar {{ display: inline-flex; gap: 3px; align-items: center; }}
+.w3d-wire-seg {{ display: inline-block; width: 12px; height: 4px; border-radius: 999px; border: 0.5px solid rgba(128,128,128,0.4); }}
+.w3d-details {{ margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 13px; background: var(--surface-soft); font-size: 12.5px; }}
+.w3d-details summary {{ cursor: pointer; font-weight: 700; color: var(--muted); }}
+html[data-theme="dark"] .w3d-badge {{ background: var(--green-soft); color: var(--green); border-color: var(--green); }}
+html[data-theme="dark"] .w3d-warn, html[data-theme="dark"] .w3d-volt {{ background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }}
+html[data-theme="dark"] .w3d-btn {{ background: var(--surface-soft); color: var(--ink); border-color: var(--line); }}
+html[data-theme="dark"] .w3d-btn:hover {{ background: #26303D; border-color: var(--accent); }}
 </style>
 </head>
 <body>
@@ -1827,23 +2009,7 @@ html[data-theme="dark"] .laser-subasm-pill.split {{ color: var(--accent); }}
 
   {laser_section_html}
 
-  <section class="sec">
-    <div class="sec-h">
-      <h2 class="sec-title"><span class="sec-num">03</span> {pcb_sec_title}</h2>
-      <div class="tabs">
-        <button class="tab-btn active" data-pcb="dual" type="button">{pcb_tab_dual}</button>
-        <button class="tab-btn" data-pcb="fcu" type="button">{pcb_tab_fcu}</button>
-        <button class="tab-btn" data-pcb="bcu" type="button">{pcb_tab_bcu}</button>
-      </div>
-    </div>
-    {sch_subblock_html}
-    <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">{html.escape(str(pcb.get("title", pcb_default_sub)))}</p>
-    {"" if has_pcb else pcb_pending_html}
-    {pcb_board_bar_html}
-    <div id="pcbView" style="{'' if has_pcb else 'display:none;'}">
-      {pcb_groups_html}
-    </div>
-  </section>
+  {pcb_or_cots_sec03_html}
 
   {wiring_section_html}
 
@@ -3475,6 +3641,7 @@ document.querySelectorAll('[data-chk]').forEach(cb => {{
     btn.textContent = isDk ? '☀ 浅色' : '🌙 暗房';
     try {{ localStorage.setItem('fab_theme', t); }} catch (e) {{}}
     if (PARTS.length && gl) render3D();
+    if (window._w3dRender) window._w3dRender();
   }}
   btn.onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   const q = new URLSearchParams(window.location.search).get('theme');
@@ -3608,25 +3775,27 @@ function syncLaserHighlight(partIdOrNull) {{
     }};
   }});
   if (!WIRING_3D || !WIRING_3D.meshes || !WIRING_3D.meshes.length) return;
-  if (!p2 && p3) bootW3D();
+  if (p3 && p3.style.display !== 'none') bootW3D();
 
   function bootW3D() {{
     if (wglInited) return;
     wglInited = true;
     const wCanvas = document.getElementById('w3dCanvas');
+    const wStage = document.getElementById('w3dStage');
+    const wLabelsEl = document.getElementById('w3dLabels');
     if (!wCanvas) return;
     const wgl = wCanvas.getContext('webgl', {{ antialias: true, alpha: true }});
     if (!wgl) return;
     const wExtUint = wgl.getExtension('OES_element_index_uint');
     const vs = 'attribute vec3 aP,aN;uniform mat4 uM;varying vec3 vN;void main(){{vN=aN;gl_Position=uM*vec4(aP,1.0);}}';
-    const fs = 'precision mediump float;varying vec3 vN;uniform vec4 uC;void main(){{vec3 n=normalize(vN);float l=0.42+0.48*max(dot(n,normalize(vec3(0.45,0.6,0.85))),0.0)+0.18*max(dot(n,normalize(vec3(-0.6,-0.4,0.4))),0.0);gl_FragColor=vec4(uC.rgb*min(l,1.15),uC.a);}}';
+    const fs = 'precision mediump float;varying vec3 vN;uniform vec4 uC;uniform float uU;void main(){{if(uU>0.5){{gl_FragColor=uC;return;}}vec3 n=normalize(vN);float l=0.42+0.48*max(dot(n,normalize(vec3(0.45,0.6,0.85))),0.0)+0.18*max(dot(n,normalize(vec3(-0.6,-0.4,0.4))),0.0);gl_FragColor=vec4(uC.rgb*min(l,1.15),uC.a);}}';
     const mkS = (t, s) => {{ const sh = wgl.createShader(t); wgl.shaderSource(sh, s); wgl.compileShader(sh); return sh; }};
     const prog = wgl.createProgram();
     wgl.attachShader(prog, mkS(wgl.VERTEX_SHADER, vs));
     wgl.attachShader(prog, mkS(wgl.FRAGMENT_SHADER, fs));
     wgl.linkProgram(prog); wgl.useProgram(prog);
     const locP = wgl.getAttribLocation(prog, 'aP'), locN = wgl.getAttribLocation(prog, 'aN');
-    const uM = wgl.getUniformLocation(prog, 'uM'), uC = wgl.getUniformLocation(prog, 'uC');
+    const uM = wgl.getUniformLocation(prog, 'uM'), uC = wgl.getUniformLocation(prog, 'uC'), uU = wgl.getUniformLocation(prog, 'uU');
     wgl.enableVertexAttribArray(locP); wgl.enableVertexAttribArray(locN);
 
     let mn = [1e9,1e9,1e9], mx = [-1e9,-1e9,-1e9];
@@ -3643,8 +3812,38 @@ function syncLaserHighlight(partIdOrNull) {{
     }});
     const ctr = [(mn[0]+mx[0])/2, (mn[1]+mx[1])/2, (mn[2]+mx[2])/2];
     const span = Math.max(25, Math.hypot(mx[0]-mn[0], mx[1]-mn[1], mx[2]-mn[2]));
-    let wYaw = 0.72, wPitch = 0.58, wDist = span * 1.55, hlNet = null;
+    let wYaw = 0.72, wPitch = 0.58, wDist = span * 1.60;
+    let hlNets = null, activeCardId = null;
 
+    // Engineering ground grid under COTS modules
+    const gStep = Math.max(5, Math.pow(10, Math.floor(Math.log10(Math.max(10, span / 5)))));
+    const gHalf = Math.ceil((span * 0.95) / gStep) * gStep;
+    const gZ = mn[2] - 0.5, gLines = [];
+    for (let i = -Math.round(gHalf / gStep); i <= Math.round(gHalf / gStep); i++) {{
+      const t = i * gStep;
+      gLines.push(ctr[0]+t, ctr[1]-gHalf, gZ, ctr[0]+t, ctr[1]+gHalf, gZ);
+      gLines.push(ctr[0]-gHalf, ctr[1]+t, gZ, ctr[0]+gHalf, ctr[1]+t, gZ);
+    }}
+    const gridBuf = wgl.createBuffer();
+    wgl.bindBuffer(wgl.ARRAY_BUFFER, gridBuf);
+    wgl.bufferData(wgl.ARRAY_BUFFER, new Float32Array(gLines), wgl.STATIC_DRAW);
+    const gridCount = gLines.length / 3;
+
+    // Floating 3D module callout labels
+    const labelNodes = [];
+    if (wLabelsEl && Array.isArray(WIRING_3D.module_labels)) {{
+      wLabelsEl.innerHTML = '';
+      WIRING_3D.module_labels.forEach(ml => {{
+        const el = document.createElement('div');
+        el.className = 'w3d-lbl' + (ml.role === 'mcu' ? ' mcu' : '');
+        const sub = ml.role === 'mcu' ? (ml.has_glb ? '已加载 3D 实物精模' : '主控板卡') : (ml.port_label ? ('→ ' + ml.port_label) : '');
+        el.innerHTML = `<div>${{ml.name}}</div>` + (sub ? `<small>${{sub}}</small>` : '');
+        wLabelsEl.appendChild(el);
+        labelNodes.push({{ el, pt: ml.anchor_mm }});
+      }});
+    }}
+
+    // Wire chips inside collapsible details drawer
     const leg = document.getElementById('w3dLegend');
     if (leg && WIRING_3D.wires) {{
       WIRING_3D.wires.forEach(w => {{
@@ -3654,22 +3853,56 @@ function syncLaserHighlight(partIdOrNull) {{
         chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:4px 9px;font-size:11.5px;';
         chip.innerHTML = `<i style="width:10px;height:10px;border-radius:50%;background:${{w.color}};border:1px solid rgba(0,0,0,0.25);display:inline-block;"></i><span>${{w.label}} (${{w.length_mm}}mm)</span>`;
         chip.onclick = () => {{
-          hlNet = (hlNet === w.net) ? null : w.net;
+          activeCardId = null;
+          document.querySelectorAll('.w3d-card').forEach(c => c.classList.remove('active'));
+          const same = hlNets && hlNets.size === 1 && hlNets.has(w.net);
+          hlNets = same ? null : new Set([w.net]);
           leg.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-          if (hlNet) chip.classList.add('active');
+          if (hlNets) chip.classList.add('active');
           wRender();
         }};
         leg.appendChild(chip);
       }});
     }}
+
+    // Clickable peripheral wiring cards
+    document.querySelectorAll('.w3d-card').forEach(card => {{
+      card.onclick = () => {{
+        const cid = card.dataset.w3dCard;
+        if (leg) leg.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        if (activeCardId === cid) {{
+          activeCardId = null; hlNets = null;
+          card.classList.remove('active');
+        }} else {{
+          activeCardId = cid;
+          document.querySelectorAll('.w3d-card').forEach(c => c.classList.toggle('active', c === card));
+          try {{ hlNets = new Set(JSON.parse(card.dataset.w3dNets || '[]')); }} catch (e) {{ hlNets = null; }}
+        }}
+        wRender();
+      }};
+    }});
+
     const btnReset = document.getElementById('btnW3dReset');
-    if (btnReset) btnReset.onclick = () => {{ wYaw = 0.72; wPitch = 0.58; wDist = span * 1.55; hlNet = null; wRender(); }};
+    if (btnReset) btnReset.onclick = () => {{
+      wYaw = 0.72; wPitch = 0.58; wDist = span * 1.60;
+      hlNets = null; activeCardId = null;
+      document.querySelectorAll('.w3d-card').forEach(c => c.classList.remove('active'));
+      if (leg) leg.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+      wRender();
+    }};
+    const btnExpand = document.getElementById('btnW3dExpand');
+    if (btnExpand && wStage) btnExpand.onclick = () => {{
+      const ex = wStage.classList.toggle('expanded');
+      btnExpand.textContent = ex ? '🗗 退出全屏' : '⛶ 全屏查看';
+      setTimeout(() => wRender(), 40);
+    }};
 
     let drag = false, lx = 0, ly = 0;
     wCanvas.onpointerdown = e => {{ drag = true; lx = e.clientX; ly = e.clientY; wCanvas.setPointerCapture(e.pointerId); }};
     wCanvas.onpointermove = e => {{ if (!drag) return; wYaw -= (e.clientX - lx) * 0.008; wPitch = Math.max(-1.45, Math.min(1.45, wPitch + (e.clientY - ly) * 0.008)); lx = e.clientX; ly = e.clientY; wRender(); }};
     wCanvas.onpointerup = () => {{ drag = false; }};
     wCanvas.onwheel = e => {{ e.preventDefault(); wDist = Math.max(span * 0.45, Math.min(span * 4.5, wDist * (e.deltaY > 0 ? 1.09 : 0.92))); wRender(); }};
+    window.addEventListener('resize', () => {{ if (p3 && p3.style.display !== 'none') wRender(); }});
 
     wRender = function() {{
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -3679,23 +3912,51 @@ function syncLaserHighlight(partIdOrNull) {{
       }}
       wgl.viewport(0, 0, wCanvas.width, wCanvas.height);
       const isDk = document.documentElement.dataset.theme === 'dark';
-      wgl.clearColor(isDk ? 0.075 : 0.975, isDk ? 0.095 : 0.98, isDk ? 0.13 : 0.988, 1.0);
+      wgl.clearColor(isDk ? 0.047 : 0.968, isDk ? 0.068 : 0.965, isDk ? 0.105 : 0.953, 1.0);
       wgl.clear(wgl.COLOR_BUFFER_BIT | wgl.DEPTH_BUFFER_BIT);
       wgl.enable(wgl.DEPTH_TEST);
-      wgl.enable(wgl.CULL_FACE); wgl.cullFace(wgl.BACK);
       wgl.enable(wgl.BLEND); wgl.blendFunc(wgl.SRC_ALPHA, wgl.ONE_MINUS_SRC_ALPHA);
       const eye = [ctr[0] + wDist * Math.cos(wPitch) * Math.cos(wYaw), ctr[1] + wDist * Math.cos(wPitch) * Math.sin(wYaw), ctr[2] + wDist * Math.sin(wPitch)];
       const mvp = mul4(perspective(0.62, cw / Math.max(1, ch), Math.max(0.5, wDist * 0.05), span * 12 + wDist * 4), lookAt(eye, ctr, [0, 0, 1]));
       wgl.uniformMatrix4fv(uM, false, mvp);
+
+      // Draw subtle ground grid
+      wgl.disable(wgl.CULL_FACE);
+      wgl.uniform1f(uU, 1.0);
+      wgl.uniform4f(uC, isDk ? 0.28 : 0.55, isDk ? 0.36 : 0.52, isDk ? 0.48 : 0.47, isDk ? 0.26 : 0.20);
+      wgl.bindBuffer(wgl.ARRAY_BUFFER, gridBuf);
+      wgl.vertexAttribPointer(locP, 3, wgl.FLOAT, false, 0, 0);
+      wgl.disableVertexAttribArray(locN);
+      wgl.drawArrays(wgl.LINES, 0, gridCount);
+      wgl.enableVertexAttribArray(locN);
+
+      // Draw COTS modules & wires
+      wgl.uniform1f(uU, 0.0);
+      wgl.enable(wgl.CULL_FACE); wgl.cullFace(wgl.BACK);
       for (const it of items) {{
-        const dim = hlNet && it.kind === 'wire' && it.net !== hlNet;
-        wgl.uniform4f(uC, it.rgb[0], it.rgb[1], it.rgb[2], dim ? 0.18 : (it.alpha ?? 1.0));
+        const dim = hlNets && hlNets.size > 0 && it.kind === 'wire' && !hlNets.has(it.net);
+        wgl.uniform4f(uC, it.rgb[0], it.rgb[1], it.rgb[2], dim ? 0.14 : (it.alpha ?? 1.0));
         wgl.bindBuffer(wgl.ARRAY_BUFFER, it.vb); wgl.vertexAttribPointer(locP, 3, wgl.FLOAT, false, 0, 0);
         wgl.bindBuffer(wgl.ARRAY_BUFFER, it.nb); wgl.vertexAttribPointer(locN, 3, wgl.FLOAT, false, 0, 0);
         wgl.bindBuffer(wgl.ELEMENT_ARRAY_BUFFER, it.ib);
         wgl.drawElements(wgl.TRIANGLES, it.count, it.idxType, 0);
       }}
+
+      // Project 3D module anchors to floating HTML callout badges
+      labelNodes.forEach(({{ el, pt }}) => {{
+        const cx = mvp[0]*pt[0] + mvp[4]*pt[1] + mvp[8]*pt[2] + mvp[12];
+        const cy = mvp[1]*pt[0] + mvp[5]*pt[1] + mvp[9]*pt[2] + mvp[13];
+        const cwClip = mvp[3]*pt[0] + mvp[7]*pt[1] + mvp[11]*pt[2] + mvp[15];
+        if (cwClip <= 0.1) {{ el.style.display = 'none'; return; }}
+        const sx = (cx / cwClip * 0.5 + 0.5) * cw;
+        const sy = (0.5 - cy / cwClip * 0.5) * ch;
+        if (sx < -40 || sx > cw + 40 || sy < -20 || sy > ch + 20) {{ el.style.display = 'none'; return; }}
+        el.style.display = 'block';
+        el.style.left = sx.toFixed(1) + 'px';
+        el.style.top = Math.max(36, sy).toFixed(1) + 'px';
+      }});
     }};
+    window._w3dRender = wRender;
     wRender();
   }}
 }})();

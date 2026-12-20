@@ -119,6 +119,58 @@ class TestWiring3D(unittest.TestCase):
         self.assertAlmostEqual(sum(start_ys) / 4.0, -6.97, places=1)
         self.assertGreater(max(start_ys) - min(start_ys), 4.5)
 
+    def test_cards_legend_and_cots_sec03_promotion(self) -> None:
+        import json
+        import tempfile
+        from fab_cockpit.build_cockpit import compile_cockpit
+
+        manifest = {
+            "title": "Route A COTS Wiring Cards Test",
+            "mcu": {
+                "id": "xiao",
+                "name": "Seeed XIAO ESP32-C3",
+                "right_pins": [
+                    {"id": "vbus", "label": "5V (VBUS)"},
+                    {"id": "d0", "label": "D0 (GPIO2) · DIN"},
+                ],
+            },
+            "right_modules": [
+                {"id": "led", "name": "3×WS2812B 暖光灯条", "sku": "COTS-LED3"}
+            ],
+            "nets": [
+                {"from": "xiao.vbus", "to": "led.vcc", "kind": "5v", "label": "5V"},
+                {"from": "xiao.d0", "to": "led.din", "kind": "gpio", "label": "DIN"},
+            ],
+        }
+        w3d = compile_wiring_3d(manifest)
+        self.assertEqual(len(w3d["cards"]), 1)
+        self.assertEqual(w3d["cards"][0]["voltage"], "5V")
+        self.assertEqual(w3d["cards"][0]["sku"], "COTS-LED3")
+        self.assertIn("5V", w3d["cards"][0]["port_label"])
+        self.assertIn("5V", w3d["power_warning"])
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "schematic").mkdir()
+            (root / "guide").mkdir()
+            (root / "schematic" / "wiring-manifest.json").write_text(
+                json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
+            )
+            cm = {
+                "title": "COTS Route A Demo",
+                "stage": 5,
+                "pcb": {"mode": "cots_reference", "title": "纯 COTS 免打板电路"},
+                "wiring_manifest": "../schematic/wiring-manifest.json",
+            }
+            cm_path = root / "guide" / "cockpit-manifest.json"
+            cm_path.write_text(json.dumps(cm, ensure_ascii=False), encoding="utf-8")
+            out_html = compile_cockpit(cm_path)
+            html_txt = out_html.read_text(encoding="utf-8")
+            self.assertNotIn("等待 Stage 3–4 点亮", html_txt)
+            self.assertIn("COTS 3D 实物接线图与端口卡片", html_txt)
+            self.assertIn("data-w3d-card=\"led\"", html_txt)
+            self.assertIn("COTS-LED3", html_txt)
+
 
 if __name__ == "__main__":
     unittest.main()
