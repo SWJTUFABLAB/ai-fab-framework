@@ -1631,6 +1631,102 @@ class LaserPrimitiveTests(unittest.TestCase):
         self.assertEqual(counts["engrave"], 9)
         self.assertEqual(counts["hinge_slit"], 20)
 
+    def test_rotate_panel_deg_preserves_handedness_and_holes(self) -> None:
+        panel = {
+            "name": "asym_L",
+            "w_mm": 60.0,
+            "h_mm": 40.0,
+            "outline_mm": [[0.0, 0.0], [60.0, 0.0], [60.0, 12.0], [15.0, 12.0], [15.0, 40.0], [0.0, 40.0]],
+            "holes": [{"cx_mm": 8.0, "cy_mm": 30.0, "d_mm": 3.0}],
+        }
+        r0 = laser_primitives.rotate_panel_deg(panel, 0)
+        r90 = laser_primitives.rotate_panel_deg(panel, 90)
+        r180 = laser_primitives.rotate_panel_deg(panel, 180)
+        r270 = laser_primitives.rotate_panel_deg(panel, 270)
+        self.assertEqual((r0["w_mm"], r0["h_mm"]), (60.0, 40.0))
+        self.assertEqual((r90["w_mm"], r90["h_mm"]), (40.0, 60.0))
+        self.assertEqual((r180["w_mm"], r180["h_mm"]), (60.0, 40.0))
+        self.assertEqual((r270["w_mm"], r270["h_mm"]), (40.0, 60.0))
+        # Signed area stays positive (det = +1 rigid rotation, no mirror flip)
+        for rp in (r0, r90, r180, r270):
+            area = laser_primitives._signed_area_2d([(p[0], p[1]) for p in rp["outline_mm"]])
+            self.assertGreater(area, 1000.0)
+            h = rp["holes"][0]
+            self.assertGreaterEqual(h["cx_mm"], 0.0)
+            self.assertLessEqual(h["cx_mm"], rp["w_mm"])
+            self.assertGreaterEqual(h["cy_mm"], 0.0)
+            self.assertLessEqual(h["cy_mm"], rp["h_mm"])
+        # 4x 90 deg returns to exact starting hole coordinates
+        r360 = laser_primitives.rotate_panel_deg(laser_primitives.rotate_panel_deg(r180, 90), 90)
+        self.assertAlmostEqual(r360["holes"][0]["cx_mm"], 8.0, places=4)
+        self.assertAlmostEqual(r360["holes"][0]["cy_mm"], 30.0, places=4)
+
+    def test_trueshape_interlocking_concave_l_shapes_and_grain_lock(self) -> None:
+        # Two concave L-shapes (100x80 bbox, 24mm arms): bboxes cannot share a 150x100 usable bed,
+        # but true-shape 0/180 interlocking nests both comfortably on 1 sheet with >= 3 mm clearance.
+        l_outline = [
+            [0.0, 0.0], [100.0, 0.0], [100.0, 24.0], [24.0, 24.0], [24.0, 80.0], [0.0, 80.0],
+        ]
+        panels = [
+            {"name": "L_a", "w_mm": 100.0, "h_mm": 80.0, "outline_mm": l_outline, "holes": [{"cx_mm": 12.0, "cy_mm": 12.0, "d_mm": 3.2}]},
+            {"name": "L_b", "w_mm": 100.0, "h_mm": 80.0, "outline_mm": l_outline, "grain_locked": True},
+        ]
+        mr_plan = laser_primitives.compute_sheet_nesting_plan(
+            panels, beds=((170.0, 120.0),), margin_mm=10.0, spacing_mm=3.0, packer="maxrects"
+        )[0]
+        ts_plan = laser_primitives.compute_sheet_nesting_plan(
+            panels, beds=((170.0, 120.0),), margin_mm=10.0, spacing_mm=3.0, packer="trueshape"
+        )[0]
+        self.assertEqual(mr_plan["sheet_count"], 2)
+        self.assertEqual(ts_plan["sheet_count"], 1)
+        self.assertEqual(ts_plan["packer"], "trueshape")
+        # Grain-locked part must stay at 0 or 180 deg
+        locked_pl = [p for p in ts_plan["sheets"][0]["placements"] if p["name"] == "L_b"][0]
+        self.assertIn(locked_pl["rotation_deg"], (0, 180))
+
+        # Full export + laser_gate true-polygon spacing check must PASS with 0 failures
+        with tempfile.TemporaryDirectory(prefix="laser-trueshape-") as temp_dir:
+            res = laser_primitives.export_nested_sheets_to_svg(
+                panels, temp_dir, "l-interlock", bed_mm=(170.0, 120.0), margin_mm=10.0, spacing_mm=3.0,
+                optimize_material=True, auto_label=True,
+            )
+            self.assertEqual(res["sheet_count"], 1)
+            self.assertEqual(res["packer_used"], "trueshape")
+            rep = check_svg_only(Path(res["svg_paths"][0]), bed_mm=(170.0, 120.0), margin_mm=10.0, thickness_mm=3.0)
+            self.assertEqual(rep["status"], "PASS", rep)
+            self.assertEqual(rep["failure_count"], 0, rep)
+            self.assertGreaterEqual(rep["metrics"]["svg"]["spacing"]["min_panel_gap_mm"], 3.0)
+
+    def test_laser_gate_allows_interlocked_concave_bboxes_but_catches_real_polygon_collision(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="laser-poly-spacing-") as temp_dir:
+            root = Path(temp_dir)
+            # Interlocked L-shapes: bboxes overlap heavily, but true polygon boundary distance >= 6 mm -> PASS
+            ok_svg = root / "interlock_ok.svg"
+            ok_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="200mm" height="150mm" viewBox="0 0 200 150">'
+                '<g id="layer-outer-cut" stroke="#FF0000" fill="none">'
+                '<g data-panel="L1"><path d="M 15 15 L 115 15 L 115 35 L 35 35 L 35 115 L 15 115 Z"/></g>'
+                '<g data-panel="L2"><path d="M 45 45 L 125 45 L 125 125 L 105 125 L 105 65 L 45 65 Z"/></g>'
+                '</g></svg>',
+                encoding="utf-8",
+            )
+            rep_ok = check_svg_only(ok_svg, bed_mm=(200.0, 150.0), margin_mm=10.0, thickness_mm=3.0)
+            self.assertEqual(rep_ok["failure_count"], 0, rep_ok)
+
+            # Real polygon collision (L2 shifted into L1 arm) -> FAIL LASER-NEST-03
+            bad_svg = root / "interlock_collide.svg"
+            bad_svg.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="200mm" height="150mm" viewBox="0 0 200 150">'
+                '<g id="layer-outer-cut" stroke="#FF0000" fill="none">'
+                '<g data-panel="L1"><path d="M 15 15 L 115 15 L 115 35 L 35 35 L 35 115 L 15 115 Z"/></g>'
+                '<g data-panel="L2"><path d="M 25 25 L 125 25 L 125 105 L 105 105 L 105 45 L 25 45 Z"/></g>'
+                '</g></svg>',
+                encoding="utf-8",
+            )
+            rep_bad = check_svg_only(bad_svg, bed_mm=(200.0, 150.0), margin_mm=10.0, thickness_mm=3.0)
+            self.assertEqual(rep_bad["status"], "FAIL", rep_bad)
+            self.assertIn("LASER-NEST-03", failure_rule_ids(rep_bad))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

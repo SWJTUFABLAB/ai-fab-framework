@@ -760,13 +760,30 @@ def _check_panel_spacing(
     failures: list[str],
     warnings: list[str],
     evaluated: set[str],
+    *, 
+    panel_polys: dict[str, list[tuple[float, float]]] | None = None,
 ) -> dict[str, Any]:
     evaluated.add("LASER-NEST-03")
     gaps: list[dict[str, Any]] = []
     for i in range(len(panels)):
+        name_a, rect_a = panels[i]
         for j in range(i + 1, len(panels)):
-            gap = rect_gap_mm(panels[i][1], panels[j][1])
-            gaps.append({"a": panels[i][0], "b": panels[j][0], "gap_mm": round(gap, 6)})
+            name_b, rect_b = panels[j]
+            gap = rect_gap_mm(rect_a, rect_b)
+            if gap < MIN_PANEL_SPACING_MM - EPS and panel_polys and name_a in panel_polys and name_b in panel_polys:
+                poly_a = panel_polys[name_a]
+                poly_b = panel_polys[name_b]
+                box_a = [rect_a[0], rect_a[1], rect_a[0] + rect_a[2], rect_a[1] + rect_a[3]]
+                box_b = [rect_b[0], rect_b[1], rect_b[0] + rect_b[2], rect_b[1] + rect_b[3]]
+                if (
+                    _polygons_overlap(poly_a, box_a, poly_b, box_b, tol=SVG_OVERLAP_TOL_MM)
+                    or _point_in_polygon_ray(poly_a[0], poly_b)
+                    or _point_in_polygon_ray(poly_b[0], poly_a)
+                ):
+                    gap = 0.0
+                else:
+                    gap = _polygon_min_boundary_dist(poly_a, poly_b)
+            gaps.append({"a": name_a, "b": name_b, "gap_mm": round(gap, 6)})
     below = [item for item in gaps if item["gap_mm"] < MIN_PANEL_SPACING_MM - EPS]
     worst = min((item["gap_mm"] for item in gaps), default=None)
     if len(panels) < 2:
@@ -1944,9 +1961,15 @@ def _check_svg(
         )
 
     boxes = analysis["panel_boxes"]
+    outer_polys_by_panel: dict[str, list[tuple[float, float]]] = {}
+    for item in analysis["elements"]:
+        if item["layer"] == "outer_cut" and item["closed"] and item["panel"] and len(item["poly"]) >= 3:
+            outer_polys_by_panel[item["panel"]] = item["poly"]
     panels = [(name, (box[0], box[1], box[2] - box[0], box[3] - box[1])) for name, box in boxes.items()]
     if len(panels) >= 2:
-        report["spacing"] = _check_panel_spacing(panels, failures, warnings, evaluated)
+        report["spacing"] = _check_panel_spacing(
+            panels, failures, warnings, evaluated, panel_polys=outer_polys_by_panel
+        )
     if bed is not None and analysis["cut_bbox"] is not None:
         box = analysis["cut_bbox"]
         report["margin"] = _check_bed_margin(
