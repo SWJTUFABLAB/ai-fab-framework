@@ -99,6 +99,40 @@ class TestKiCadGate(unittest.TestCase):
             self.assertEqual(kg.run_kicad_gate(missing_pcb)["status"], "FAIL")
             self.assertEqual(kg.run_schematic_gate(missing_sch)["status"], "MISSING")
 
+    def test_pcb_bom_footprint_parity_catches_package_mismatch(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            pcb_dir = root / "electronics" / "pcb"
+            pcb_dir.mkdir(parents=True)
+            pcb = pcb_dir / "main.kicad_pcb"
+            pcb.write_text("(kicad_pcb (version 20240108))\n", encoding="utf-8")
+            (pcb_dir / "main-jlcpcb-bom.csv").write_text(
+                "Comment,Designator,Footprint,LCSC Part #\n"
+                "ULN2003A,U2,DIP16_W7.62,\n"
+                "100nF,\"C2,C3\",SMD_0805,\n",
+                encoding="utf-8",
+            )
+            # Mismatched bom.csv (SOP-16 + 0603) -> FAIL
+            (root / "bom.csv").write_text(
+                "item,qty,notes\n"
+                "ULN2003A SOP-16,1,U2 stepper driver\n"
+                "100nF 0603 cap,2,C2/C3 decoupling\n",
+                encoding="utf-8",
+            )
+            bad = kg.check_pcb_bom_footprint_parity(pcb)
+            self.assertEqual(bad["status"], "FAIL")
+            self.assertEqual(len(bad["mismatches"]), 2)
+
+            # Aligned bom.csv (DIP-16 + 0805) -> PASS
+            (root / "bom.csv").write_text(
+                "item,qty,notes\n"
+                "ULN2003A DIP-16,1,U2 stepper driver\n"
+                "100nF 0805 cap,2,C2/C3 decoupling\n",
+                encoding="utf-8",
+            )
+            good = kg.check_pcb_bom_footprint_parity(pcb)
+            self.assertEqual(good["status"], "PASS", good["mismatches"])
+
 
 if __name__ == "__main__":
     unittest.main()

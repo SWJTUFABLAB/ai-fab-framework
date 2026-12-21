@@ -599,8 +599,14 @@ def run_fab_check(
                         detail_parts.append(
                             f"trace_angles(non45={ta.get('non_45_count', 0)},zigzags={ta.get('staircase_zigzags', 0)})"
                         )
-                    suffix = f" ({', '.join(detail_parts)})" if detail_parts else ""
-                    kc_errors.append(f"{pcb_path.name}: PCB DRC failed{suffix}.")
+                    bp = raw_pcb.get("bom_footprint_parity")
+                    bp_mismatches = bp.get("mismatches") if isinstance(bp, dict) else []
+                    if bp_mismatches:
+                        for mm in bp_mismatches:
+                            kc_errors.append(f"{pcb_path.name}: {mm}")
+                    else:
+                        suffix = f" ({', '.join(detail_parts)})" if detail_parts else ""
+                        kc_errors.append(f"{pcb_path.name}: PCB DRC failed{suffix}.")
             elif st_pcb == "SKIPPED_NO_KICAD":
                 kc_warnings.append(f"{pcb_path.name}: kicad-cli not installed; PCB DRC skipped.")
             if int(raw_pcb.get("silk_overlaps", 0) or 0) > 0:

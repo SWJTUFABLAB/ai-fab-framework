@@ -164,6 +164,101 @@ def check_layer_routing_and_pileup(pcb_path: Path) -> dict[str, Any]:
     }
 
 
+def _extract_pkg_tokens(text: str) -> dict[str, set[str]]:
+    """Extract normalized SMD passive and IC package tokens grouped by family."""
+    t = text.upper()
+    smd_sizes = set(re.findall(r"(?<![0-9])(0402|0603|0805|1206|1210)(?![0-9])", t))
+    ic_pkgs: set[str] = set()
+    for fam, pins in re.findall(r"(?<![A-Z0-9])(DIP|SOP|SOIC|SSOP|TSSOP|QFN|LQFP)[-_\s]?(\d{1,3})(?![0-9])", t):
+        norm_fam = "SOP" if fam == "SOIC" else fam
+        ic_pkgs.add(f"{norm_fam}-{pins}")
+    for fam, num in re.findall(r"(?<![A-Z0-9])(SOT|SOD)[-_\s]?(23|89|223|123|323)(?![0-9])", t):
+        ic_pkgs.add(f"{fam}-{num}")
+    return {"smd": smd_sizes, "ic": ic_pkgs}
+
+
+def check_pcb_bom_footprint_parity(
+    pcb_path: Path,
+    project_bom_path: Path | None = None,
+) -> dict[str, Any]:
+    """PCB-BOM-01: Cross-check PCB JLCPCB BOM footprints against project bom.csv (pure Python)."""
+    import csv as _csv
+
+    pcb_dir = pcb_path.parent
+    pcb_boms = sorted(pcb_dir.glob("*jlcpcb-bom.csv")) or sorted(pcb_dir.glob("*-bom.csv"))
+    if not pcb_boms:
+        return {"status": "SKIPPED", "checked_rows": 0, "mismatches": []}
+    pcb_bom = pcb_boms[0]
+
+    proj_bom = project_bom_path
+    if proj_bom is None:
+        cur = pcb_dir
+        for _ in range(4):
+            cand = cur / "bom.csv"
+            if cand.is_file():
+                proj_bom = cand
+                break
+            if cur.parent == cur:
+                break
+            cur = cur.parent
+    if proj_bom is None or not proj_bom.is_file():
+        return {"status": "SKIPPED", "checked_rows": 0, "mismatches": [], "pcb_bom": pcb_bom.name}
+
+    try:
+        with pcb_bom.open("r", encoding="utf-8", newline="") as fh:
+            pcb_rows = list(_csv.DictReader(fh))
+        with proj_bom.open("r", encoding="utf-8", newline="") as fh:
+            proj_rows = list(_csv.DictReader(fh))
+    except OSError as exc:
+        return {"status": "FAIL", "checked_rows": 0, "mismatches": [f"PCB-BOM-01: cannot read BOM CSV: {exc}"]}
+
+    proj_entries: list[tuple[str, dict[str, set[str]]]] = []
+    for r in proj_rows:
+        blob = " ".join(str(r.get(k, "")) for k in ("item", "name", "part", "notes", "description", "catalog_ref"))
+        proj_entries.append((blob, _extract_pkg_tokens(blob)))
+
+    mismatches: list[str] = []
+    checked = 0
+    for pr in pcb_rows:
+        fp = str(pr.get("Footprint", pr.get("footprint", ""))).strip()
+        des_raw = str(pr.get("Designator", pr.get("designator", ""))).strip()
+        comment = str(pr.get("Comment", pr.get("comment", ""))).strip()
+        pcb_pkgs = _extract_pkg_tokens(fp)
+        if not pcb_pkgs["smd"] and not pcb_pkgs["ic"]:
+            continue
+        checked += 1
+        des_list = [d.strip() for d in re.split(r"[,;\s]+", des_raw) if d.strip()]
+        matched_rows: list[tuple[str, dict[str, set[str]]]] = []
+        for blob, pkgs in proj_entries:
+            if any(re.search(rf"\b{re.escape(d)}\b", blob) for d in des_list):
+                matched_rows.append((blob, pkgs))
+        if not matched_rows and comment and len(comment) >= 4:
+            c_tok = comment.split()[0]
+            if re.search(r"[A-Za-z]", c_tok) and len(c_tok) >= 4:
+                for blob, pkgs in proj_entries:
+                    if re.search(rf"\b{re.escape(c_tok)}\b", blob, re.IGNORECASE):
+                        matched_rows.append((blob, pkgs))
+        for blob, bom_pkgs in matched_rows:
+            if pcb_pkgs["smd"] and bom_pkgs["smd"] and pcb_pkgs["smd"].isdisjoint(bom_pkgs["smd"]):
+                mismatches.append(
+                    f"PCB-BOM-01 [{des_raw or comment}]: PCB footprint '{fp}' uses SMD "
+                    f"{sorted(pcb_pkgs['smd'])} but bom.csv specifies {sorted(bom_pkgs['smd'])}."
+                )
+            if pcb_pkgs["ic"] and bom_pkgs["ic"] and pcb_pkgs["ic"].isdisjoint(bom_pkgs["ic"]):
+                mismatches.append(
+                    f"PCB-BOM-01 [{des_raw or comment}]: PCB footprint '{fp}' uses package "
+                    f"{sorted(pcb_pkgs['ic'])} but bom.csv specifies {sorted(bom_pkgs['ic'])}."
+                )
+
+    return {
+        "status": "PASS" if not mismatches else "FAIL",
+        "checked_rows": checked,
+        "mismatches": mismatches,
+        "pcb_bom": pcb_bom.name,
+        "project_bom": proj_bom.name,
+    }
+
+
 def run_kicad_gate(pcb_path: Path, refill_zones: bool = True) -> dict[str, Any]:
     """Run native KiCad 9 zone fill + isolated DRC + trace quality & drill hazard gates."""
     if not pcb_path.exists():
@@ -172,16 +267,18 @@ def run_kicad_gate(pcb_path: Path, refill_zones: bool = True) -> dict[str, Any]:
     angle_res = check_trace_angles(pcb_path)
     mfg_res = check_manufacturing_outputs(pcb_path)
     layer_res = check_layer_routing_and_pileup(pcb_path)
+    bom_parity = check_pcb_bom_footprint_parity(pcb_path)
 
     kicad_cli = find_kicad_cli()
     if not kicad_cli:
         return {
-            "status": "SKIPPED_NO_KICAD",
-            "errors": None,
+            "status": "FAIL" if bom_parity["status"] == "FAIL" else "SKIPPED_NO_KICAD",
+            "errors": len(bom_parity["mismatches"]) if bom_parity["status"] == "FAIL" else None,
             "unconnected": None,
             "trace_angles": angle_res,
             "layer_routing": layer_res,
             "manufacturing": mfg_res,
+            "bom_footprint_parity": bom_parity,
             "install_hint": "Install KiCad 9.0+ from https://www.kicad.org/download/ to enable native ZONE_FILLER & DRC.",
         }
 
@@ -228,7 +325,7 @@ def run_kicad_gate(pcb_path: Path, refill_zones: bool = True) -> dict[str, Any]:
     silk_overlaps = warn_counts.get("silk_overlap", 0)
     silk_over_copper = warn_counts.get("silk_over_copper", 0)
     drc_passed = len(errors) == 0 and len(unconnected) == 0 and drill_hazards == 0
-    full_passed = drc_passed and angle_res["status"] == "PASS"
+    full_passed = drc_passed and angle_res["status"] == "PASS" and bom_parity["status"] != "FAIL"
 
     hints: list[str] = []
     if layer_res["origin_pad_pileup_footprints"] >= 2:
@@ -251,6 +348,8 @@ def run_kicad_gate(pcb_path: Path, refill_zones: bool = True) -> dict[str, Any]:
         hints.append(
             f"NON_45_TRACES ({angle_res['non_45_count']} segs): Replace arbitrary-angle segments with 0/45/90 deg Manhattan+chamfer segments or native KiCad (arc ...) on circular boards."
         )
+    for mm in bom_parity.get("mismatches") or []:
+        hints.append(mm)
 
     return {
         "status": "PASS" if full_passed else "FAIL",
@@ -268,6 +367,7 @@ def run_kicad_gate(pcb_path: Path, refill_zones: bool = True) -> dict[str, Any]:
         "trace_angles": angle_res,
         "layer_routing": layer_res,
         "manufacturing": mfg_res,
+        "bom_footprint_parity": bom_parity,
         "diagnostic_hints": hints,
     }
 

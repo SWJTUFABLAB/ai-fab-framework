@@ -4,6 +4,16 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.17.1] - 2026-12-21
+
+### Added
+- **CAD Fastener ↔ BOM Cross-Check (`MECH-BOM-01` in `tools/fab_gates/mech_gate.py`)**:
+  - Automatically verifies declared CAD `fasteners` clearance holes against nominal metric thread diameters (`>= nominal_d + 0.10 mm`), aggregates required screw counts per thread size against `bom.csv`, and rejects `set_screw` / `grub_screw` torque couplings when `bom.csv` lacks a set-screw entry.
+- **PCB Footprint ↔ BOM Package Parity Gate (`PCB-BOM-01` in `tools/fab_gates/kicad_gate.py` & `fab_check.py`)**:
+  - Pure-Python cross-check (runs even without `kicad-cli`) comparing `*-jlcpcb-bom.csv` footprints against project-root `bom.csv` across SMD passive sizes (`0402`/`0603`/`0805`/`1206`/`1210`) and IC packages (`DIP`/`SOP`/`SOIC`/`QFN`/`SOT`/`SOD`), immediately blocking mismatches such as `DIP-16` vs `SOP-16` or `0805` vs `0603`.
+- **Repository Hygiene (`.gitignore`)**:
+  - Added `*-print.3mf` to `.gitignore` so temporary Bambu Studio / OrcaSlicer plate exports do not trigger `git_hygiene` warnings.
+
 ## [0.17.0] - 2026-12-21
 
 ### Added
