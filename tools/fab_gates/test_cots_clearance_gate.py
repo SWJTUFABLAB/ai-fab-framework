@@ -250,6 +250,100 @@ class TestCotsClearanceGate(unittest.TestCase):
             report = run_gate(mpath, min_clearance=0.3)
             self.assertEqual(report["overall"], "PASS", json.dumps(report, indent=2))
 
+    def test_primitive_box_flush_contact_passes(self) -> None:
+        """A box sitting flush on a tray floor (0 mm gap) must PASS COTS-PRIM-01."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            _write_binary_stl(tdir / "tray.stl", _box_tris(-20.0, 20.0, -20.0, 20.0, 0.0, 3.0))
+            manifest = {
+                "title": "Primitive Flush Pass",
+                "parts": [{"id": "tray", "name": "Floor Tray", "stl": "tray.stl", "step": 1}],
+                "context_volumes": [
+                    {
+                        "name": "Flush Module",
+                        "shape": "box",
+                        "center": [0.0, 0.0, 6.0],
+                        "size": [10.0, 10.0, 6.0],
+                    }
+                ],
+            }
+            mpath = tdir / "cockpit-manifest.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            report = run_gate(mpath)
+            self.assertEqual(report["overall"], "PASS", json.dumps(report, indent=2))
+            self.assertEqual(report["checks"][0]["id"], "COTS-PRIM-01")
+
+    def test_primitive_box_wall_penetration_fails(self) -> None:
+        """A long rod or servo box clipping through a solid wall must FAIL COTS-PRIM-01."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            _write_binary_stl(tdir / "wall.stl", _box_tris(-30.0, 30.0, 10.0, 14.0, 0.0, 20.0))
+            manifest = {
+                "title": "Primitive Wall Clip",
+                "parts": [{"id": "wall", "name": "Rear Wall", "stl": "wall.stl", "step": 1}],
+                "context_volumes": [
+                    {
+                        "name": "Hinge Rod Box",
+                        "shape": "box",
+                        "center": [0.0, 12.0, 10.0],
+                        "size": [80.0, 3.0, 3.0],
+                    }
+                ],
+            }
+            mpath = tdir / "cockpit-manifest.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            report = run_gate(mpath)
+            self.assertEqual(report["overall"], "FAIL", json.dumps(report, indent=2))
+            self.assertEqual(report["checks"][0]["id"], "COTS-PRIM-01")
+            self.assertEqual(report["checks"][0]["colliding_part"], "Rear Wall")
+
+    def test_primitive_cylinder_buried_in_wall_fails(self) -> None:
+        """A cylinder buried inside a solid printed block must FAIL COTS-PRIM-01."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            _write_binary_stl(tdir / "block.stl", _box_tris(-10.0, 10.0, -10.0, 10.0, 0.0, 10.0))
+            manifest = {
+                "title": "Buried Cylinder",
+                "parts": [{"id": "block", "name": "Solid Block", "stl": "block.stl", "step": 1}],
+                "context_volumes": [
+                    {
+                        "name": "Buried LED",
+                        "shape": "cylinder",
+                        "center": [0.0, 0.0, 5.0],
+                        "diameter_mm": 5.0,
+                        "height_mm": 2.0,
+                    }
+                ],
+            }
+            mpath = tdir / "cockpit-manifest.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            report = run_gate(mpath)
+            self.assertEqual(report["overall"], "FAIL", json.dumps(report, indent=2))
+            self.assertEqual(report["checks"][0]["id"], "COTS-PRIM-01")
+
+    def test_primitive_check_clearance_false_opt_out(self) -> None:
+        """Explicit check_clearance=False skips primitive penetration check."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            _write_binary_stl(tdir / "block.stl", _box_tris(-10.0, 10.0, -10.0, 10.0, 0.0, 10.0))
+            manifest = {
+                "title": "Opt-Out Primitive",
+                "parts": [{"id": "block", "name": "Solid Block", "stl": "block.stl", "step": 1}],
+                "context_volumes": [
+                    {
+                        "name": "Reference Envelope",
+                        "shape": "box",
+                        "center": [0.0, 0.0, 5.0],
+                        "size": [4.0, 4.0, 4.0],
+                        "check_clearance": False,
+                    }
+                ],
+            }
+            mpath = tdir / "cockpit-manifest.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            report = run_gate(mpath)
+            self.assertEqual(report["overall"], "PASS", json.dumps(report, indent=2))
+
 
 if __name__ == "__main__":
     unittest.main()

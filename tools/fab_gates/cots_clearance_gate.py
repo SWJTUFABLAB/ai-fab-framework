@@ -821,6 +821,74 @@ def _check_insertion_sweep(
 
 
 # ---------------------------------------------------------------------------
+# Primitive Context Volume Meshes (box / cylinder, inset for flush-contact tolerance)
+# ---------------------------------------------------------------------------
+
+def _primitive_box_tris(
+    center: tuple[float, float, float],
+    size: tuple[float, float, float],
+    rotation_deg: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    inset: float = 0.4,
+) -> list[tuple[tuple[float, float, float], ...]]:
+    """Build 12 outward triangles for a box shrunk inward by `inset` mm per face."""
+    hx = max(0.05, size[0] * 0.5 - min(inset, size[0] * 0.25))
+    hy = max(0.05, size[1] * 0.5 - min(inset, size[1] * 0.25))
+    hz = max(0.05, size[2] * 0.5 - min(inset, size[2] * 0.25))
+    local_v = [
+        (-hx, -hy, -hz), (hx, -hy, -hz), (hx, hy, -hz), (-hx, hy, -hz),
+        (-hx, -hy, hz), (hx, -hy, hz), (hx, hy, hz), (-hx, hy, hz),
+    ]
+    rot_m = _rot_matrix_deg(rotation_deg)
+    v = [_add(_mat_vec(rot_m, p), center) for p in local_v]
+    faces = [
+        (0, 2, 1), (0, 3, 2),
+        (4, 5, 6), (4, 6, 7),
+        (0, 1, 5), (0, 5, 4),
+        (2, 3, 7), (2, 7, 6),
+        (0, 4, 7), (0, 7, 3),
+        (1, 2, 6), (1, 6, 5),
+    ]
+    return [(v[a], v[b], v[c]) for a, b, c in faces]
+
+
+def _primitive_cylinder_tris(
+    center: tuple[float, float, float],
+    diameter: float,
+    height: float,
+    rotation_deg: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    inset: float = 0.4,
+    segments: int = 16,
+) -> list[tuple[tuple[float, float, float], ...]]:
+    """Build outward triangles for a Z-axis cylinder shrunk inward by `inset` mm."""
+    r_nom = diameter * 0.5
+    r = max(0.05, r_nom - min(inset, r_nom * 0.25))
+    hz = max(0.05, height * 0.5 - min(inset, height * 0.25))
+    rot_m = _rot_matrix_deg(rotation_deg)
+
+    def _xform(p: tuple[float, float, float]) -> tuple[float, float, float]:
+        return _add(_mat_vec(rot_m, p), center)
+
+    bot_c = _xform((0.0, 0.0, -hz))
+    top_c = _xform((0.0, 0.0, hz))
+    bot_ring = [
+        _xform((r * math.cos(2.0 * math.pi * i / segments), r * math.sin(2.0 * math.pi * i / segments), -hz))
+        for i in range(segments)
+    ]
+    top_ring = [
+        _xform((r * math.cos(2.0 * math.pi * i / segments), r * math.sin(2.0 * math.pi * i / segments), hz))
+        for i in range(segments)
+    ]
+    tris: list[tuple[tuple[float, float, float], ...]] = []
+    for i in range(segments):
+        j = (i + 1) % segments
+        tris.append((bot_c, bot_ring[j], bot_ring[i]))
+        tris.append((top_c, top_ring[i], top_ring[j]))
+        tris.append((bot_ring[i], bot_ring[j], top_ring[j]))
+        tris.append((bot_ring[i], top_ring[j], top_ring[i]))
+    return tris
+
+
+# ---------------------------------------------------------------------------
 # Main Gate Runner
 # ---------------------------------------------------------------------------
 
@@ -828,6 +896,7 @@ def run_gate(
     manifest_path: Path,
     min_clearance: float = 0.3,
     default_insert_dir: tuple[float, float, float] = (0.0, 0.0, 1.0),
+    primitive_penetration_tol: float = 0.4,
 ) -> dict[str, Any]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     base_dir = manifest_path.parent
@@ -862,16 +931,24 @@ def run_gate(
             }
         )
 
-    # 2. Identify COTS 3D models in context_volumes
+    # 2. Identify COTS 3D models & primitive box/cylinder placeholders in context_volumes
+    all_vols = [cv for cv in (manifest.get("context_volumes") or []) if isinstance(cv, dict)]
     cots_vols = [
         cv
-        for cv in (manifest.get("context_volumes") or [])
+        for cv in all_vols
         if str(cv.get("shape") or "").lower() == "cots_model" or cv.get("model") or cv.get("glb")
+    ]
+    prim_vols = [
+        cv
+        for cv in all_vols
+        if cv not in cots_vols
+        and str(cv.get("shape") or "").lower() in {"box", "cylinder"}
+        and cv.get("check_clearance", True) is not False
     ]
 
     checks: list[dict[str, Any]] = []
 
-    if not cots_vols:
+    if not cots_vols and not prim_vols:
         checks.append(
             {
                 "id": "COTS-INFO-01",
@@ -879,7 +956,7 @@ def run_gate(
                 "status": "PASS",
                 "measured_mm": None,
                 "required_mm": None,
-                "detail": "No cots_model entries declared in context_volumes (0 COTS modules checked).",
+                "detail": "No cots_model or primitive context_volumes declared (0 volumes checked).",
             }
         )
     elif not printed_parts:
@@ -1064,6 +1141,95 @@ def run_gate(
                         "id": "COTS-INS-01",
                         "target": vname,
                         **ins_res,
+                    }
+                )
+
+        # --- Check 4: COTS-PRIM-01 (Primitive box/cylinder placeholder solid penetration) ---
+        for vol in prim_vols:
+            vname = str(vol.get("name") or vol.get("shape") or "context_volume")
+            shape = str(vol.get("shape") or "").lower()
+            center_raw = vol.get("center") or vol.get("position")
+            if not isinstance(center_raw, list) or len(center_raw) != 3:
+                continue
+            center = (float(center_raw[0]), float(center_raw[1]), float(center_raw[2]))
+            rot_raw = vol.get("rotation_deg") or [0.0, 0.0, 0.0]
+            rot = (float(rot_raw[0]), float(rot_raw[1]), float(rot_raw[2]))
+            inset = float(vol.get("penetration_tol_mm", primitive_penetration_tol))
+            if shape == "box":
+                size_raw = vol.get("size")
+                if not isinstance(size_raw, list) or len(size_raw) != 3:
+                    continue
+                prim_tris = _primitive_box_tris(
+                    center,
+                    (float(size_raw[0]), float(size_raw[1]), float(size_raw[2])),
+                    rot,
+                    inset=inset,
+                )
+            else:
+                diam = vol.get("diameter_mm")
+                if diam is None and vol.get("radius_mm") is not None:
+                    diam = float(vol["radius_mm"]) * 2.0
+                height = vol.get("height_mm")
+                if diam is None or height is None:
+                    continue
+                prim_tris = _primitive_cylinder_tris(
+                    center,
+                    float(diam),
+                    float(height),
+                    rot,
+                    inset=inset,
+                )
+
+            prim_mn, prim_mx = _tris_bbox(prim_tris)
+            ignore_ids = {str(x) for x in (vol.get("ignore_parts") or [])}
+            penetrating_part: str | None = None
+            witness_xyz: tuple[float, float, float] | None = None
+            for part in printed_parts:
+                if part["id"] in ignore_ids or part["name"] in ignore_ids:
+                    continue
+                pen, _dist, wpt = _check_mesh_pair_clearance(
+                    prim_tris,
+                    prim_mn,
+                    prim_mx,
+                    part["tris"],
+                    part["tris_np"],
+                    part["mn"],
+                    part["mx"],
+                    0.0,
+                )
+                if pen:
+                    penetrating_part = part["name"]
+                    witness_xyz = wpt
+                    break
+
+            if penetrating_part is not None:
+                checks.append(
+                    {
+                        "id": "COTS-PRIM-01",
+                        "target": vname,
+                        "status": "FAIL",
+                        "measured_mm": 0.0,
+                        "required_mm": round(inset, 3),
+                        "colliding_part": penetrating_part,
+                        "witness_xyz_mm": [round(v, 2) for v in witness_xyz] if witness_xyz else None,
+                        "detail": (
+                            f"Primitive {shape} '{vname}' penetrates solid printed part "
+                            f"'{penetrating_part}' beyond {inset:.2f} mm flush tolerance"
+                        ),
+                    }
+                )
+            else:
+                checks.append(
+                    {
+                        "id": "COTS-PRIM-01",
+                        "target": vname,
+                        "status": "PASS",
+                        "measured_mm": None,
+                        "required_mm": round(inset, 3),
+                        "detail": (
+                            f"Primitive {shape} '{vname}' has no solid penetration "
+                            f"(flush tolerance {inset:.2f} mm)"
+                        ),
                     }
                 )
 

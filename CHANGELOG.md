@@ -4,6 +4,21 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.15.1] - 2026-12-20
+
+### Added
+- **Drivetrain, Actuator-Travel & Motorized Snap-Fit Hard Gates (`tools/fab_gates/mech_gate.py`, `firmware_gate.py`, `fab_check.py`)**:
+  - `mech_gate.py`: added `MECH-COUPLE-01` (blocks uncoupled smooth `fdm_shaft_slide` drive bores without explicit `torque_coupling` and warns on `< 4.6 mm` MG90S spline press-fit), `MECH-COUPLE-02` (requires `part_coupling` on multi-part co-moving revolute joints), `MECH-COUPLE-03` (verifies `actuator_stroke × gear_ratio >= driven_travel`), and `MECH-SNAP-01` (requires `release_bevel_deg <= 60°` or `manual_release_only` on motorized lid snap-fits).
+  - `firmware_gate.py`: added `FW-LIB-01` (catches `ESP32Servo` class-name typo; requires `Servo`), `FW-BTN-01` (catches `digitalRead() == LOW` double-inversion into active-low trackers), and `FW-MECH-03` (cross-checks firmware servo angle span × gear ratio against driven travel).
+  - `fab_check.py`: fixed `pinmap_gate` cockpit-manifest argument routing, aggregated `firmware_gate` `static_checks` errors/warnings, and auto-triggered `cots_clearance_gate` for both `.glb` (`cots_model`) and primitive `box`/`cylinder` `context_volumes`.
+- **Primitive Context Volume Penetration Gate (`tools/fab_gates/cots_clearance_gate.py` + `test_cots_clearance_gate.py`)**:
+  - Added `COTS-PRIM-01` checking primitive `box` and `cylinder` `context_volumes` against printed STL solids with a `0.4 mm` inward flush tolerance (catching wall-clipping rods/servos and buried switches/LEDs while preserving zero false positives on flush tray mounts and self-tapping pilot holes).
+- **Horizontal Servo Cradle, Factory Horn Pocket & Bidirectional Snap-Fit Primitives (`tools/fab_cad/mech_primitives.py`, `enclosure_primitives.py`)**:
+  - Added `orientation="vertical_z"|"horizontal_x"|"horizontal_y"` to `servo_mount_pocket_spec()`, new `servo_horn_pocket_spec()` (MG90S/SG90/MG996R single/double/cross horn pockets + M2 pin holes), and `bidirectional_release` / `release_bevel_deg` to `snap_fit_clip_spec()`.
+- **Offline Cockpit Gate & E3 Caliper Card (`tools/fab_cockpit/build_cockpit.py`) & 100% Gate Unit Test Coverage**:
+  - Auto-discovers `fab-check-report.json` and `design/caliper-e3.json` to render the unified Gate & E3 Verification panel in Section `06` (light/dark themes, zero CDN).
+  - Added pure-stdlib unit tests for `kicad_gate.py`, `uav_gate.py`, and `visual_gate.py` (20/20 `fab_gates/` coverage) and archived `knowledge/lessons/LSN-0037-test22-motion-enclosure-and-cross-domain-gates.md`.
+
 ## [0.15.0] - 2026-12-20
 
 ### Added

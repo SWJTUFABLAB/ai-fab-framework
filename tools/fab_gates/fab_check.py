@@ -80,11 +80,16 @@ def _first_existing(candidates: list[Path]) -> Path | None:
     return None
 
 
-def _manifest_has_cots_models(manifest_path: Path) -> bool:
+def _manifest_has_context_volumes(manifest_path: Path) -> bool:
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
         for vol in data.get("context_volumes") or []:
-            if isinstance(vol, dict) and vol.get("shape") == "cots_model":
+            if not isinstance(vol, dict):
+                continue
+            shape = str(vol.get("shape") or "").lower()
+            if shape == "cots_model" or vol.get("model") or vol.get("glb"):
+                return True
+            if shape in {"box", "cylinder"} and vol.get("check_clearance", True) is not False:
                 return True
     except Exception:
         return False
@@ -411,9 +416,9 @@ def run_fab_check(
             "warnings": warns,
         }
 
-    # 4. COTS 3D Real-Mesh Clearance Gate (cockpit-manifest.json with cots_model)
+    # 4. COTS 3D Real-Mesh & Primitive Volume Clearance Gate (cockpit-manifest.json)
     cockpit_manifest: Path | None = artifacts["cockpit_manifest"]
-    if cockpit_manifest is not None and _manifest_has_cots_models(cockpit_manifest):
+    if cockpit_manifest is not None and _manifest_has_context_volumes(cockpit_manifest):
         raw_cots = run_cots_clearance_gate(cockpit_manifest)
         st, errs, warns = _normalize_gate_result(raw_cots)
         gates["cots_clearance_gate"] = {
