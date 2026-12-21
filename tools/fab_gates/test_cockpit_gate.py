@@ -88,6 +88,78 @@ class TestCockpitGate(unittest.TestCase):
             self.assertEqual(chk["status"], "FAIL")
             self.assertIn("leaked_absolute_path", chk["message"])
 
+    def test_compiled_cockpit_renders_fab_check_and_e3_offline(self) -> None:
+        import json
+
+        cockpit_dir = Path(__file__).resolve().parents[1] / "fab_cockpit"
+        if str(cockpit_dir) not in sys.path:
+            sys.path.insert(0, str(cockpit_dir))
+        import build_cockpit as bc
+
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            guide = ws / "guide"
+            design = ws / "design"
+            guide.mkdir(parents=True)
+            design.mkdir(parents=True)
+            (ws / "fab-check-report.json").write_text(
+                json.dumps({
+                    "schema": "fab-check-report/v1",
+                    "overall_status": "WARN",
+                    "evidence_level": "E3_measured",
+                    "summary": {
+                        "gates_run": 2,
+                        "gates_passed": 1,
+                        "gates_warned": 1,
+                        "gates_failed": 0,
+                        "total_errors": 0,
+                        "total_warnings": 1,
+                    },
+                    "gates": {
+                        "dfm_gate": {"status": "PASS", "errors": [], "warnings": []},
+                        "firmware_gate": {"status": "WARN", "errors": [], "warnings": ["FW-MECH-01W: servo angle check"]},
+                    },
+                }),
+                encoding="utf-8",
+            )
+            (design / "caliper-e3.json").write_text(
+                json.dumps({
+                    "schema": "fab-caliper-e3/v1",
+                    "evidence_level": "E3_measured",
+                    "printer": "Bambu A1",
+                    "material": "PLA Matte",
+                    "updated_at": "2026-12-20",
+                    "measurements": [
+                        {
+                            "feature": "gear_center_distance",
+                            "nominal_mm": 22.0,
+                            "measured_mm": 22.15,
+                            "delta_mm": 0.15,
+                            "recorded_at": "2026-12-20T10:00:00",
+                        }
+                    ],
+                }),
+                encoding="utf-8",
+            )
+            manifest = guide / "cockpit-manifest.json"
+            manifest.write_text(
+                json.dumps({
+                    "title": "Test Cockpit E3",
+                    "version": "v0.1",
+                    "stage": 4,
+                    "checklist": [{"gate": "G1", "item": "Verify shell fit"}],
+                }),
+                encoding="utf-8",
+            )
+            out_html = bc.compile_cockpit(manifest)
+            txt = out_html.read_text(encoding="utf-8")
+            self.assertIn("fc-panel", txt)
+            self.assertIn("E3_measured", txt)
+            self.assertIn("gear_center_distance", txt)
+            self.assertIn("FW-MECH-01W", txt)
+            rep = cg.audit_cockpit_html(out_html)
+            self.assertEqual(rep["status"], "PASS", rep)
+
 
 if __name__ == "__main__":
     unittest.main()

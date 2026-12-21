@@ -70,7 +70,7 @@ What general-purpose AI lacks is not code generation—it is **lab-verified, man
 | Knowledge Layer | Scale & Location | Engineering Value |
 |---|---|---|
 | **10 Engineering Domain Packs** | `knowledge/domains/` + `catalog/<domain>/` + dedicated gates | Covers **power-battery, laser-enclosure, desktop-iot, micro-uav, motion-mechanism, acoustic-audio, optics-light, outdoor-weatherproof, cnc-milling-fixture, and thermal-highpower**—encoding physical redlines into executable checks |
-| **36 Empirical Lessons & 5 Reviews** | `knowledge/lessons/LSN-0001~0036`, `knowledge/reviews/REVIEW-0001~0005` | Harvested from real builds & human-vs-agent diffs (KiCad 9 `ZONE_FILLER` guards, non-convex loft traps, hybrid organic-shell + parametric-chassis pipeline `LSN-0033`, true SVG laser geometry gate & 2D→3D SSOT laser cockpit `LSN-0034~0035`, laser render-to-3D three-track routing `LSN-0036`), paired with per-project `log/pitfalls.yaml` regression ledgers |
+| **37 Empirical Lessons & 5 Reviews** | `knowledge/lessons/LSN-0001~0037`, `knowledge/reviews/REVIEW-0001~0005` | Harvested from real builds & human-vs-agent diffs (KiCad 9 `ZONE_FILLER` guards, non-convex loft traps, hybrid organic-shell + parametric-chassis pipeline `LSN-0033`, true SVG laser geometry gate & 2D→3D SSOT laser cockpit `LSN-0034~0035`, laser render-to-3D three-track routing `LSN-0036`), paired with per-project `log/pitfalls.yaml` regression ledgers |
 | **24 Frontier Research Cards & Fab Academy Harvest** | `research/RES-0001~0024`, `knowledge/harvest/` (2024–2026) | Benchmarks AI+CAD/EDA pipelines locally (VISTA-CAD silhouette IoU, Sculta Rust B-Rep, dual-engine PCB, hybrid organic-shell pipeline `RES-0020`, maker laser structures & Fab Academy harvest `RES-0021`, xTool multi-source/HPI computational fabrication & optical-thermal craft `RES-0022`, 3D-to-2D laser slicer landscape & three-track routing `RES-0023`, maker transmission primitives & single-source kinematics schema `RES-0024`) and distills 3 years of real Fab Academy human-authored hardware projects |
 | **116 Measured COTS Cards & 76 3D Models** | `catalog/seeed-cots/`, `catalog/models/`, `catalog/tolerances.yaml` | Tagged with `E0–E3` evidence levels, lab tolerances, and 41 geometry-calibrated `.glb` models exposing 370 verified connector `ports` (incl. 8 generic parts) powering real-mesh collision/insertion gates and 2D/3D physical wiring |
 
@@ -202,7 +202,7 @@ You can contribute in **15 minutes with zero coding** via GitHub Issues (see [`C
 ├── tools/                # Deterministic toolchain (fab_render / fab_gates / fab_cockpit v2.1 / fab_pcb w/ JLCPCB SMT BOM/CPL / fab_sch / fab_cad / fab_wiring / fab_models / adapters)
 ├── evals/                # Fab Academy shadow evaluation suite & automated grading harness
 ├── projects/             # End-to-end benchmark project (Project 01 Mechanical Mimosa)
-├── knowledge/            # 36 empirical lessons (LSN-0001~0036), 5 reviews (REVIEW-0001~0005), 10 domain packs & Fab Academy 2024–2026 harvest
+├── knowledge/            # 37 empirical lessons (LSN-0001~0037), 5 reviews (REVIEW-0001~0005), 10 domain packs & Fab Academy 2024–2026 harvest
 ├── research/             # AI + EDA/CAD landscape evidence cards (RES-0001~0024)
 ├── skills/               # Fab Academy 2026 skill tree & competency cards
 ├── context/              # Chaihuo Makerspace lab profile & manufacturing baselines

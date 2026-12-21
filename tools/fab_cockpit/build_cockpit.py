@@ -550,6 +550,159 @@ def _load_open_pitfalls(guide_dir: Path) -> list[dict[str, str]]:
     return blockers
 
 
+def _load_fab_check_and_e3_html(guide_dir: Path, m: dict[str, Any]) -> str:
+    """Auto-discover fab-check-report.json and design/caliper-e3.json and render offline Section 06 card."""
+    ws_dir = guide_dir.parent
+
+    report_data: dict[str, Any] | None = None
+    report_cands: list[Path] = []
+    if m.get("fab_check_report"):
+        report_cands.append(_resolve_asset(guide_dir, str(m["fab_check_report"]))[0])
+    report_cands.extend([
+        ws_dir / "fab-check-report.json",
+        ws_dir / "design" / "fab-check-report.json",
+        guide_dir / "fab-check-report.json",
+    ])
+    for cand in report_cands:
+        if cand.is_file():
+            try:
+                parsed = json.loads(cand.read_text(encoding="utf-8"))
+                if isinstance(parsed, dict) and ("gates" in parsed or "overall_status" in parsed):
+                    report_data = parsed
+                    break
+            except Exception:
+                pass
+
+    e3_data: dict[str, Any] | None = None
+    e3_cands: list[Path] = []
+    if m.get("caliper_e3"):
+        e3_cands.append(_resolve_asset(guide_dir, str(m["caliper_e3"]))[0])
+    e3_cands.extend([
+        ws_dir / "design" / "caliper-e3.json",
+        ws_dir / "caliper-e3.json",
+    ])
+    for cand in e3_cands:
+        if cand.is_file():
+            try:
+                parsed = json.loads(cand.read_text(encoding="utf-8"))
+                if isinstance(parsed, dict) and isinstance(parsed.get("measurements"), list):
+                    e3_data = parsed
+                    break
+            except Exception:
+                pass
+
+    if not report_data and not e3_data:
+        return ""
+
+    overall = str((report_data or {}).get("overall_status", "E3_ONLY")).upper()
+    st_cls_map = {"PASS": "fc-st-pass", "WARN": "fc-st-warn", "FAIL": "fc-st-fail"}
+    overall_cls = st_cls_map.get(overall, "fc-st-skip")
+
+    e3_meas = list((e3_data or {}).get("measurements") or [])
+    has_e3 = len(e3_meas) > 0 or str((report_data or {}).get("evidence_level", "")) == "E3_measured"
+    ev_label = "E3_measured（已录入卡尺实测）" if has_e3 else "E2_calc（软件计算待实物实测）"
+    ev_cls = "fc-ev-e3" if has_e3 else "fc-ev-e2"
+
+    body_blocks: list[str] = []
+    if report_data:
+        summ = report_data.get("summary") if isinstance(report_data.get("summary"), dict) else {}
+        g_run = int(summ.get("gates_run", len(report_data.get("gates") or {})))
+        g_pass = int(summ.get("gates_passed", 0))
+        g_warn = int(summ.get("gates_warned", 0))
+        g_fail = int(summ.get("gates_failed", 0))
+        t_err = int(summ.get("total_errors", 0))
+        t_warn = int(summ.get("total_warnings", 0))
+        body_blocks.append(
+            '<div class="fc-kpis">'
+            f'<div class="fc-kpi"><span>已运行门禁</span><strong>{g_run}</strong></div>'
+            f'<div class="fc-kpi"><span>通过 PASS</span><strong>{g_pass}</strong></div>'
+            f'<div class="fc-kpi"><span>告警 WARN</span><strong>{g_warn} ({t_warn} 条)</strong></div>'
+            f'<div class="fc-kpi"><span>阻断 FAIL</span><strong>{g_fail} ({t_err} 条)</strong></div>'
+            '</div>'
+        )
+        gates = report_data.get("gates") if isinstance(report_data.get("gates"), dict) else {}
+        if gates:
+            g_rows: list[str] = []
+            issue_items: list[str] = []
+            for gname, ginfo in gates.items():
+                if not isinstance(ginfo, dict):
+                    continue
+                gst = str(ginfo.get("status", "UNKNOWN")).upper()
+                gcls = st_cls_map.get(gst, "fc-st-skip")
+                errs = ginfo.get("errors") if isinstance(ginfo.get("errors"), list) else []
+                warns = ginfo.get("warnings") if isinstance(ginfo.get("warnings"), list) else []
+                note = str(ginfo.get("summary") or ginfo.get("note") or (errs[0] if errs else (warns[0] if warns else "通过")))
+                if len(note) > 96:
+                    note = note[:95] + "…"
+                g_rows.append(
+                    f'<tr><td><code>{html.escape(str(gname))}</code></td>'
+                    f'<td><span class="fc-pill {gcls}">{html.escape(gst)}</span></td>'
+                    f'<td>{len(errs)}</td><td>{len(warns)}</td>'
+                    f'<td class="fc-note">{html.escape(note)}</td></tr>'
+                )
+                for e_msg in errs[:5]:
+                    issue_items.append(f'<li class="fc-iss-err"><strong>[{html.escape(str(gname))}]</strong> {html.escape(str(e_msg))}</li>')
+                for w_msg in warns[:5]:
+                    issue_items.append(f'<li class="fc-iss-warn"><strong>[{html.escape(str(gname))}]</strong> {html.escape(str(w_msg))}</li>')
+            body_blocks.append(
+                '<div class="table-wrap"><table class="fc-table">'
+                '<thead><tr><th>硬门禁</th><th>状态</th><th>错误</th><th>告警</th><th>摘要</th></tr></thead>'
+                f'<tbody>{"".join(g_rows)}</tbody></table></div>'
+            )
+            if issue_items:
+                body_blocks.append(
+                    '<details class="fc-details" open>'
+                    f'<summary>查看门禁明细（{len(issue_items)} 条错误/告警）</summary>'
+                    f'<ul class="fc-issue-list">{"".join(issue_items)}</ul></details>'
+                )
+
+    if e3_meas:
+        meta_bits: list[str] = []
+        if e3_data and e3_data.get("printer"):
+            meta_bits.append(f'设备：{html.escape(str(e3_data["printer"]))}')
+        if e3_data and e3_data.get("material"):
+            meta_bits.append(f'材料：{html.escape(str(e3_data["material"]))}')
+        if e3_data and e3_data.get("updated_at"):
+            meta_bits.append(f'更新：{html.escape(str(e3_data["updated_at"]))}')
+        meta_str = f'<div class="fc-e3-meta">{" · ".join(meta_bits)}</div>' if meta_bits else ""
+        m_rows: list[str] = []
+        for row in e3_meas:
+            if not isinstance(row, dict):
+                continue
+            feat = html.escape(str(row.get("feature", "")))
+            nom = row.get("nominal_mm")
+            meas = row.get("measured_mm")
+            delta = row.get("delta_mm")
+            nom_s = f"{float(nom):.2f}" if isinstance(nom, (int, float)) else "—"
+            meas_s = f"{float(meas):.2f}" if isinstance(meas, (int, float)) else "—"
+            delta_s = f"{float(delta):+.2f}" if isinstance(delta, (int, float)) else "—"
+            rec_at = html.escape(str(row.get("recorded_at", "—")))
+            m_rows.append(
+                f'<tr><td><strong>{feat}</strong></td><td>{nom_s}</td><td>{meas_s}</td>'
+                f'<td><code>{delta_s}</code></td><td class="fc-note">{rec_at}</td></tr>'
+            )
+        body_blocks.append(
+            '<div class="fc-e3-wrap">'
+            '<h4 class="fc-e3-title">📏 E3 实物卡尺实测回写记录（design/caliper-e3.json）</h4>'
+            f'{meta_str}'
+            '<div class="table-wrap"><table class="fc-table">'
+            '<thead><tr><th>实测特征</th><th>标称 (mm)</th><th>实测 (mm)</th><th>偏差 Δ (mm)</th><th>记录时间</th></tr></thead>'
+            f'<tbody>{"".join(m_rows)}</tbody></table></div></div>'
+        )
+
+    return (
+        '<div class="fc-panel" aria-label="Automated Hard-Gate and E3 Caliper Report">'
+        '<div class="fc-head">'
+        '<div class="fc-title">🔬 自动化硬门禁体检报告与 E3 卡尺实测闭环</div>'
+        '<div class="fc-badges">'
+        f'<span class="fc-pill {overall_cls}">总状态：{html.escape(overall)}</span>'
+        f'<span class="fc-pill {ev_cls}">{ev_label}</span>'
+        '</div></div>'
+        f'{"".join(body_blocks)}'
+        '</div>'
+    )
+
+
 def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
     manifest_path = manifest_path.resolve()
     guide_dir = manifest_path.parent
@@ -909,6 +1062,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
         f'<span>{html.escape(str(c.get("item", "")))}</span></label>'
         for i, c in enumerate(checklist)
     )
+    fab_check_html = _load_fab_check_and_e3_html(guide_dir, m)
 
     parts_json = json.dumps(parts_payload, ensure_ascii=False)
     ctx_json = json.dumps(context_volumes, ensure_ascii=False)
@@ -1920,6 +2074,36 @@ html[data-theme="dark"] .w3d-badge {{ background: var(--green-soft); color: var(
 html[data-theme="dark"] .w3d-warn, html[data-theme="dark"] .w3d-volt {{ background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }}
 html[data-theme="dark"] .w3d-btn {{ background: var(--surface-soft); color: var(--ink); border-color: var(--line); }}
 html[data-theme="dark"] .w3d-btn:hover {{ background: #26303D; border-color: var(--accent); }}
+/* Automated Hard-Gate (fab_check) & E3 Caliper Report Panel */
+.fc-panel {{ margin-bottom: 16px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface-soft); }}
+.fc-head {{ display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }}
+.fc-title {{ font-size: 14.5px; font-weight: 800; color: var(--ink); }}
+.fc-badges {{ display: flex; gap: 6px; flex-wrap: wrap; }}
+.fc-pill {{ display: inline-flex; align-items: center; font-size: 11.5px; font-weight: 800; padding: 2px 9px; border-radius: 999px; border: 1px solid transparent; }}
+.fc-st-pass, .fc-ev-e3 {{ background: var(--green-soft); color: #065F46; border-color: var(--green); }}
+.fc-st-warn, .fc-ev-e2 {{ background: var(--accent-soft); color: #92400E; border-color: var(--accent); }}
+.fc-st-fail {{ background: #FEE2E2; color: #991B1B; border-color: #DC2626; }}
+.fc-st-skip {{ background: var(--code-bg); color: var(--muted); border-color: var(--line); }}
+.fc-kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 12px; }}
+.fc-kpi {{ background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }}
+.fc-kpi span {{ font-size: 11px; color: var(--muted); font-weight: 700; }}
+.fc-kpi strong {{ font-size: 14px; color: var(--ink); }}
+.fc-table {{ background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }}
+.fc-table th {{ font-size: 12px; color: var(--muted); }}
+.fc-note {{ font-size: 12px; color: var(--muted); }}
+.fc-details {{ margin-top: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); font-size: 12.5px; }}
+.fc-details summary {{ cursor: pointer; font-weight: 700; color: var(--ink); }}
+.fc-issue-list {{ margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }}
+.fc-iss-err {{ color: #B91C1C; }}
+.fc-iss-warn {{ color: #B45309; }}
+.fc-e3-wrap {{ margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }}
+.fc-e3-title {{ margin: 0 0 4px; font-size: 13.5px; font-weight: 800; color: var(--ink); }}
+.fc-e3-meta {{ font-size: 12px; color: var(--muted); margin-bottom: 8px; }}
+html[data-theme="dark"] .fc-st-pass, html[data-theme="dark"] .fc-ev-e3 {{ background: var(--green-soft); color: var(--green); border-color: var(--green); }}
+html[data-theme="dark"] .fc-st-warn, html[data-theme="dark"] .fc-ev-e2 {{ background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }}
+html[data-theme="dark"] .fc-st-fail {{ background: #2E1117; color: #F87171; border-color: #F87171; }}
+html[data-theme="dark"] .fc-iss-err {{ color: #FCA5A5; }}
+html[data-theme="dark"] .fc-iss-warn {{ color: #FCD34D; }}
 </style>
 </head>
 <body>
@@ -2049,6 +2233,7 @@ html[data-theme="dark"] .w3d-btn:hover {{ background: #26303D; border-color: var
       <h2 class="sec-title"><span class="sec-num">06</span> G1–G5 现场制造验收单与分类交付清单</h2>
       <a class="dl-btn dl-btn-page" href="manufacturing.html">打开完整制造计划 →</a>
     </div>
+    {fab_check_html}
     <div class="chk-list" id="chkList">{chk_html}</div>
     <h4 style="margin:20px 0 6px;font-size:14.5px;">全部制造与工程文件（按用途分组 · 相对路径本地交付）</h4>
     <p style="margin:0 0 10px;font-size:12.5px;color:var(--muted);">{delivery_sec_note}</p>
