@@ -1035,6 +1035,18 @@ html[data-theme="dark"] .laser-svg-stage { background: #FFFFFF; }
 html[data-theme="dark"] .laser-chip.active { background: var(--teal); color: #0B1117; border-color: var(--teal); }
 html[data-theme="dark"] .laser-subasm-pill.ok { color: var(--green); }
 html[data-theme="dark"] .laser-subasm-pill.split { color: var(--accent); }
+.slice-summary-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 14px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 13px; }
+.slice-summary-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--ink); }
+.slice-summary-meta span { color: var(--muted); }
+.slice-pill { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+.slice-pill-cli { background: rgba(16,185,129,.14); color: #047857; border: 1px solid rgba(16,185,129,.35); }
+.slice-pill-e2 { background: rgba(245,158,11,.14); color: #B45309; border: 1px solid rgba(245,158,11,.35); }
+.slice-sup-warn { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(245,158,11,.16); color: #B45309; }
+.slice-total-row td { font-weight: 700; border-top: 2px solid var(--line); background: rgba(128,128,128,.06); }
+html[data-theme="dark"] .slice-pill-cli { background: rgba(16,185,129,.2); color: #6EE7B7; border-color: rgba(16,185,129,.4); }
+html[data-theme="dark"] .slice-pill-e2 { background: rgba(245,158,11,.2); color: #FCD34D; border-color: rgba(245,158,11,.4); }
+html[data-theme="dark"] .slice-sup-warn { background: rgba(245,158,11,.22); color: #FCD34D; }
+html[data-theme="dark"] .slice-total-row td { background: rgba(255,255,255,.04); }
 @media print { #fabThemeBtn, #fabLangBar, .topbar { display: none !important; } .wrap { max-width: 100%; padding: 0; } }
 """
 
@@ -1159,6 +1171,7 @@ def build_manufacturing_plan_html(
     project_process: str = "fdm_3d_print",
     laser_sheets: list[dict[str, Any]] | None = None,
     nesting_plans: list[dict[str, Any]] | None = None,
+    slice_estimates: dict[str, Any] | None = None,
     lang: str = "zh-CN",
 ) -> str:
     """Compile the standalone Manufacturing Plan & Fabrication Playbook (`manufacturing.html`)."""
@@ -1220,9 +1233,78 @@ def build_manufacturing_plan_html(
     else:
         printable_parts = [p for p in parts_payload if not _is_pcb_reference_part(p) and not _is_laser_part(p)]
         custom_print_jobs = mplan.get("print_jobs") if isinstance(mplan.get("print_jobs"), list) else []
+
+        s_parts_raw = [sp for sp in (slice_estimates.get("parts") or []) if isinstance(sp, dict)] if isinstance(slice_estimates, dict) else []
+        has_slice = isinstance(slice_estimates, dict) and (
+            len(s_parts_raw) > 0
+            or slice_estimates.get("total_filament_g") is not None
+            or bool(slice_estimates.get("total_time_str"))
+        )
+        slice_by_file: dict[str, dict[str, Any]] = {}
+        for sp in s_parts_raw:
+            fname = str(sp.get("file", "")).replace("\\", "/").rsplit("/", 1)[-1].lower()
+            if fname:
+                slice_by_file[fname] = sp
+
+        def _slice_cell(stl_path: str) -> str:
+            fname = str(stl_path).replace("\\", "/").rsplit("/", 1)[-1].lower()
+            sp = slice_by_file.get(fname)
+            if not sp:
+                return '<span style="color:var(--muted);">—</span>'
+            fg = sp.get("filament_g")
+            fg_s = f"{float(fg):.1f} g" if isinstance(fg, (int, float)) else "—"
+            t_s = html.escape(str(sp.get("time_str") or "—"))
+            sub_bits: list[str] = []
+            lc = sp.get("layer_count")
+            if isinstance(lc, (int, float)) and int(lc) > 0:
+                sub_bits.append(f"{int(lc)} 层")
+            sup_html = '<span class="slice-sup-warn">⚠️ 需支撑</span>' if sp.get("support_detected") else ""
+            sub_line = f"<div style='font-size:11.5px;color:var(--muted);'>{' · '.join(sub_bits)}{sup_html}</div>" if (sub_bits or sup_html) else ""
+            return f"<strong>{fg_s}</strong> · {t_s}{sub_line}"
+
+        slice_bar_html = ""
+        tot_fg_s = "—"
+        tot_time_s = "—"
+        if has_slice and slice_estimates:
+            s_src = str(slice_estimates.get("source", "")).strip().lower()
+            s_flv = str(slice_estimates.get("slicer_flavor", "")).strip().lower()
+            flv_map = {"orca": "OrcaSlicer", "bambu": "Bambu Studio", "prusa": "PrusaSlicer"}
+            flv_lbl = flv_map.get(s_flv, s_flv.upper() if s_flv and s_flv != "none" else "")
+            if s_src == "slicer_cli":
+                s_pill_lbl = f"slicer_cli · {flv_lbl} 真实切片" if flv_lbl else "slicer_cli 真实切片"
+                s_pill_cls = "slice-pill-cli"
+            elif s_src == "mixed":
+                s_pill_lbl = "混合估算（部分 slicer_cli / 部分 E2 回退）"
+                s_pill_cls = "slice-pill-e2"
+            else:
+                s_pill_lbl = "E2 几何回退估算（geometry_fallback_e2）"
+                s_pill_cls = "slice-pill-e2"
+            tot_fg = slice_estimates.get("total_filament_g")
+            tot_fg_s = f"{float(tot_fg):.1f} g" if isinstance(tot_fg, (int, float)) else "—"
+            tot_time_s = str(slice_estimates.get("total_time_str") or "—")
+            s_mat = str(slice_estimates.get("material", "")).strip().upper() or "—"
+            s_inf = slice_estimates.get("infill_pct")
+            s_lh = slice_estimates.get("layer_height_mm")
+            param_bits = [html.escape(s_mat)]
+            if isinstance(s_inf, (int, float)):
+                param_bits.append(f"{int(s_inf)}% 填充")
+            if isinstance(s_lh, (int, float)):
+                param_bits.append(f"{float(s_lh):.2f} mm 层高")
+            slice_bar_html = (
+                '<div class="slice-summary-bar">'
+                '<div class="slice-summary-meta">'
+                f'<div><span>总估算耗材：</span><strong>{tot_fg_s}</strong></div>'
+                f'<div><span>总预计耗时：</span><strong>{html.escape(tot_time_s)}</strong></div>'
+                f'<div><span>基准参数：</span>{" · ".join(param_bits)}</div>'
+                '</div>'
+                f'<span class="slice-pill {s_pill_cls}">{html.escape(s_pill_lbl)}</span>'
+                '</div>'
+            )
+
         print_rows_html = []
         if custom_print_jobs:
             for j in custom_print_jobs:
+                s_td = f"<td>{_slice_cell(str(j.get('stl', '')))}</td>" if has_slice else ""
                 print_rows_html.append(
                     "<tr>"
                     f"<td><strong>{html.escape(str(j.get('name', '')))}</strong></td>"
@@ -1231,12 +1313,21 @@ def build_manufacturing_plan_html(
                     f"<td>{html.escape(str(j.get('orientation', '底面平放')))}</td>"
                     f"<td>{html.escape(str(j.get('settings', '0.2mm 层高 · 3 墙 · 15–20% 填充')))}</td>"
                     f"<td>{html.escape(str(j.get('qty', 1)))}</td>"
+                    f"{s_td}"
                     "</tr>"
+                )
+            if has_slice and print_rows_html:
+                print_rows_html.append(
+                    '<tr class="slice-total-row">'
+                    f'<td colspan="6">合计估算（共 {len(custom_print_jobs)} 项）</td>'
+                    f'<td>{tot_fg_s} · {html.escape(tot_time_s)}</td>'
+                    '</tr>'
                 )
         else:
             for p in printable_parts:
                 b = p["bbox"]
                 dims = f"{b[1]-b[0]:.1f}×{b[3]-b[2]:.1f}×{b[5]-b[4]:.1f} mm"
+                s_td = f"<td>{_slice_cell(str(p.get('href', '')))}</td>" if has_slice else ""
                 print_rows_html.append(
                     "<tr>"
                     f"<td><strong>{html.escape(str(p['name']))}</strong><div style='font-size:11.5px;color:var(--muted);'>{dims}</div></td>"
@@ -1244,13 +1335,24 @@ def build_manufacturing_plan_html(
                     f"<td>{html.escape(str(p.get('process', 'FDM PLA')))}</td>"
                     f"<td>{html.escape(str(p.get('note') or '默认平放，按 DFM 无悬空打印'))}</td>"
                     f"<td>×{html.escape(str(p.get('qty', 1)))}</td>"
+                    f"{s_td}"
                     f'<td><a class="dl-btn" href="{html.escape(str(p["href"]))}" download>下载 STL</a></td>'
                     "</tr>"
                 )
+            if has_slice and print_rows_html:
+                print_rows_html.append(
+                    '<tr class="slice-total-row">'
+                    f'<td colspan="5">合计估算（共 {len(printable_parts)} 件）</td>'
+                    f'<td>{tot_fg_s} · {html.escape(tot_time_s)}</td>'
+                    '<td>—</td>'
+                    '</tr>'
+                )
         if custom_print_jobs:
-            print_thead = "<tr><th>零件</th><th>STL 路径</th><th>材料/颜色</th><th>摆放朝向</th><th>切片参数</th><th>数量</th></tr>"
+            s_th = "<th>切片估算（耗材/耗时）</th>" if has_slice else ""
+            print_thead = f"<tr><th>零件</th><th>STL 路径</th><th>材料/颜色</th><th>摆放朝向</th><th>切片参数</th><th>数量</th>{s_th}</tr>"
         else:
-            print_thead = "<tr><th>零件与尺寸</th><th>STL 相对路径</th><th>材料/工艺</th><th>打印说明</th><th>数量</th><th>文件</th></tr>"
+            s_th = "<th>切片估算（耗材/耗时）</th>" if has_slice else ""
+            print_thead = f"<tr><th>零件与尺寸</th><th>STL 相对路径</th><th>材料/工艺</th><th>打印说明</th><th>数量</th>{s_th}<th>文件</th></tr>"
         sec2_num = "02B" if laser_sec_html else "02"
         fdm_sec_html = f"""
         <section class="sec">
@@ -1258,6 +1360,7 @@ def build_manufacturing_plan_html(
             <h2 class="sec-title"><span class="sec-num">{sec2_num}</span> 3D 打印工艺卡（仅含可打印件 · 已隔离参考模型）</h2>
             <span style="font-size:12px;color:var(--muted);">共 {len(custom_print_jobs) or len(printable_parts)} 件可打印 STL</span>
           </div>
+          {slice_bar_html}
           {f'<div class="table-wrap"><table><thead>{print_thead}</thead><tbody>{"".join(print_rows_html)}</tbody></table></div>' if print_rows_html else '<p style="color:var(--muted);font-size:13px;">当前阶段尚未生成可打印 STL。</p>'}
         </section>
         """

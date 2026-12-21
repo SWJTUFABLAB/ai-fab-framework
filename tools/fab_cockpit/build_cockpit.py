@@ -550,11 +550,9 @@ def _load_open_pitfalls(guide_dir: Path) -> list[dict[str, str]]:
     return blockers
 
 
-def _load_fab_check_and_e3_html(guide_dir: Path, m: dict[str, Any]) -> str:
-    """Auto-discover fab-check-report.json and design/caliper-e3.json and render offline Section 06 card."""
+def _load_fab_check_report(guide_dir: Path, m: dict[str, Any]) -> dict[str, Any] | None:
+    """Auto-discover and parse fab-check-report.json if present."""
     ws_dir = guide_dir.parent
-
-    report_data: dict[str, Any] | None = None
     report_cands: list[Path] = []
     if m.get("fab_check_report"):
         report_cands.append(_resolve_asset(guide_dir, str(m["fab_check_report"]))[0])
@@ -567,11 +565,37 @@ def _load_fab_check_and_e3_html(guide_dir: Path, m: dict[str, Any]) -> str:
         if cand.is_file():
             try:
                 parsed = json.loads(cand.read_text(encoding="utf-8"))
-                if isinstance(parsed, dict) and ("gates" in parsed or "overall_status" in parsed):
-                    report_data = parsed
-                    break
+                if isinstance(parsed, dict) and ("gates" in parsed or "overall_status" in parsed or "slice_estimates" in parsed):
+                    return parsed
             except Exception:
                 pass
+    return None
+
+
+def _format_slice_source_badge(slice_est: dict[str, Any]) -> tuple[str, str]:
+    """Return an honest (label, css_class) badge for slice_estimates."""
+    src = str(slice_est.get("source", "")).strip().lower()
+    flavor = str(slice_est.get("slicer_flavor", "")).strip().lower()
+    flavor_map = {"orca": "OrcaSlicer", "bambu": "Bambu Studio", "prusa": "PrusaSlicer"}
+    flavor_name = flavor_map.get(flavor, flavor.upper() if flavor and flavor != "none" else "")
+    if src == "slicer_cli":
+        lbl = f"slicer_cli · {flavor_name} 真实切片" if flavor_name else "slicer_cli 真实切片"
+        return lbl, "fc-st-pass"
+    if src == "mixed":
+        return "混合估算（部分 slicer_cli / 部分 E2 回退）", "fc-ev-e2"
+    return "E2 几何回退估算（geometry_fallback_e2）", "fc-ev-e2"
+
+
+def _load_fab_check_and_e3_html(
+    guide_dir: Path,
+    m: dict[str, Any],
+    report_data: dict[str, Any] | None = None,
+) -> str:
+    """Auto-discover fab-check-report.json and design/caliper-e3.json and render offline Section 06 card."""
+    ws_dir = guide_dir.parent
+
+    if report_data is None:
+        report_data = _load_fab_check_report(guide_dir, m)
 
     e3_data: dict[str, Any] | None = None
     e3_cands: list[Path] = []
@@ -655,6 +679,61 @@ def _load_fab_check_and_e3_html(guide_dir: Path, m: dict[str, Any]) -> str:
                     f'<summary>查看门禁明细（{len(issue_items)} 条错误/告警）</summary>'
                     f'<ul class="fc-issue-list">{"".join(issue_items)}</ul></details>'
                 )
+
+        slice_est = report_data.get("slice_estimates") if isinstance(report_data.get("slice_estimates"), dict) else None
+        if slice_est and (slice_est.get("parts") or slice_est.get("total_filament_g") is not None or slice_est.get("total_time_str")):
+            s_badge_lbl, s_badge_cls = _format_slice_source_badge(slice_est)
+            s_mat = str(slice_est.get("material", "")).strip().upper() or "—"
+            s_infill = slice_est.get("infill_pct")
+            s_lh = slice_est.get("layer_height_mm")
+            s_tot_g = slice_est.get("total_filament_g")
+            s_tot_t = str(slice_est.get("total_time_str") or "—")
+            s_tot_g_str = f"{float(s_tot_g):.1f} g" if isinstance(s_tot_g, (int, float)) else "—"
+            s_meta_bits = [f"总耗材：{s_tot_g_str}", f"总预计耗时：{html.escape(s_tot_t)}", f"材料：{html.escape(s_mat)}"]
+            if isinstance(s_infill, (int, float)):
+                s_meta_bits.append(f"填充：{int(s_infill)}%")
+            if isinstance(s_lh, (int, float)):
+                s_meta_bits.append(f"层高：{float(s_lh):.2f} mm")
+            s_parts = [p for p in (slice_est.get("parts") or []) if isinstance(p, dict)]
+            s_rows: list[str] = []
+            sup_cnt = 0
+            for sp in s_parts:
+                sp_file = html.escape(str(sp.get("file", "—")))
+                sp_src_raw = str(sp.get("source", slice_est.get("source", ""))).strip().lower()
+                sp_src_lbl = "slicer_cli" if sp_src_raw == "slicer_cli" else "E2 几何回退"
+                sp_src_cls = "fc-st-pass" if sp_src_raw == "slicer_cli" else "fc-ev-e2"
+                sp_g = sp.get("filament_g")
+                sp_g_s = f"{float(sp_g):.1f}" if isinstance(sp_g, (int, float)) else "—"
+                sp_t_s = html.escape(str(sp.get("time_str") or "—"))
+                sp_lc = sp.get("layer_count")
+                sp_lc_s = str(int(sp_lc)) if isinstance(sp_lc, (int, float)) and int(sp_lc) > 0 else "—"
+                sp_sup = bool(sp.get("support_detected"))
+                if sp_sup:
+                    sup_cnt += 1
+                sp_sup_s = '<span class="fc-pill fc-st-warn">⚠️ 需支撑</span>' if sp_sup else '<span class="fc-note">无</span>'
+                s_rows.append(
+                    f'<tr><td><code>{sp_file}</code></td>'
+                    f'<td><span class="fc-pill {sp_src_cls}">{sp_src_lbl}</span></td>'
+                    f'<td>{sp_g_s}</td><td>{sp_t_s}</td><td>{sp_lc_s}</td><td>{sp_sup_s}</td></tr>'
+                )
+            if s_parts:
+                tot_sup_s = f'<span class="fc-pill fc-st-warn">⚠️ {sup_cnt} 件需支撑</span>' if sup_cnt > 0 else '<span class="fc-note">无支撑告警</span>'
+                s_rows.append(
+                    f'<tr style="font-weight:700;"><td>合计（共 {len(s_parts)} 件）</td><td>—</td>'
+                    f'<td>{s_tot_g_str}</td><td>{html.escape(s_tot_t)}</td><td>—</td><td>{tot_sup_s}</td></tr>'
+                )
+            s_table_html = (
+                '<div class="table-wrap"><table class="fc-table">'
+                '<thead><tr><th>STL 文件</th><th>估算来源</th><th>耗材 (g)</th><th>预计耗时</th><th>层数</th><th>支撑提示</th></tr></thead>'
+                f'<tbody>{"".join(s_rows)}</tbody></table></div>'
+            ) if s_rows else ""
+            body_blocks.append(
+                '<div class="fc-e3-wrap">'
+                f'<h4 class="fc-e3-title">🧵 切片耗材与打印时长估算 <span class="fc-pill {s_badge_cls}" style="margin-left:8px;vertical-align:middle;">{html.escape(s_badge_lbl)}</span></h4>'
+                f'<div class="fc-e3-meta">{" · ".join(s_meta_bits)}</div>'
+                f'{s_table_html}'
+                '</div>'
+            )
 
     if e3_meas:
         meta_bits: list[str] = []
@@ -1062,7 +1141,13 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
         f'<span>{html.escape(str(c.get("item", "")))}</span></label>'
         for i, c in enumerate(checklist)
     )
-    fab_check_html = _load_fab_check_and_e3_html(guide_dir, m)
+    fab_check_report = _load_fab_check_report(guide_dir, m)
+    slice_estimates = (
+        fab_check_report.get("slice_estimates")
+        if isinstance(fab_check_report, dict) and isinstance(fab_check_report.get("slice_estimates"), dict)
+        else None
+    )
+    fab_check_html = _load_fab_check_and_e3_html(guide_dir, m, report_data=fab_check_report)
 
     parts_json = json.dumps(parts_payload, ensure_ascii=False)
     ctx_json = json.dumps(context_volumes, ensure_ascii=False)
@@ -1178,6 +1263,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
         project_process=project_process,
         laser_sheets=laser_sheets,
         nesting_plans=nesting_plans,
+        slice_estimates=slice_estimates,
         lang=str(m.get("language", "zh-CN")),
     )
     mfg_file.write_text(inject_html(mfg_html, title_en=title_en), encoding="utf-8")
