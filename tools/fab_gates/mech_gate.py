@@ -12,6 +12,7 @@ Public rule mapping (15 rules, shared A/B/C contract):
   MECH-GEAR-03   Face width + axial retention + play in [0.20, 0.60] mm
   MECH-GEAR-04   Shaft slide / bearing press fits + seat wall >= 2.4 mm
   MECH-GEAR-05   Single-stage ratio <= 6.0, metal-on-thin-PLA impact mesh
+  MECH-GEAR-06   Continuous 360-deg meshing gear has no >=2 consecutive skipped teeth
   MECH-SWEEP-01  Working range inside physical range with >= 5 deg margins
   MECH-SWEEP-02  Sweep envelope clearance >= 1.5 mm (< 1.0 hard FAIL)
   MECH-SWEEP-03  Four-bar closure + min transmission angle >= 30 deg
@@ -90,7 +91,7 @@ POSITIVE_TORQUE_COUPLINGS = {
 LID_KEYWORDS = ("lid", "cover", "door", "flap", "hatch", "上盖", "翻盖")
 ALL_RULES = [
     "MECH-TORQ-01", "MECH-TORQ-02", "MECH-TORQ-03", "MECH-TORQ-04", "MECH-TORQ-05",
-    "MECH-GEAR-01", "MECH-GEAR-02", "MECH-GEAR-03", "MECH-GEAR-04", "MECH-GEAR-05",
+    "MECH-GEAR-01", "MECH-GEAR-02", "MECH-GEAR-03", "MECH-GEAR-04", "MECH-GEAR-05", "MECH-GEAR-06",
     "MECH-SLIDE-01",
     "MECH-COUPLE-01", "MECH-COUPLE-02", "MECH-COUPLE-03", "MECH-SNAP-01",
     "MECH-SWEEP-01", "MECH-SWEEP-02", "MECH-SWEEP-03", "MECH-SWEEP-04", "MECH-SWEEP-05",
@@ -445,7 +446,7 @@ def _check_gears(
     reports: list[dict[str, Any]] = []
     for idx, raw in enumerate(gear_pairs):
         base_rule = "MECH-GEAR-01"
-        for rid in ("MECH-GEAR-01", "MECH-GEAR-02", "MECH-GEAR-03", "MECH-GEAR-05"):
+        for rid in ("MECH-GEAR-01", "MECH-GEAR-02", "MECH-GEAR-03", "MECH-GEAR-05", "MECH-GEAR-06"):
             evaluated.add(rid)
         if not isinstance(raw, dict):
             _fail(failures, base_rule, "gear_pairs[" + str(idx) + "] is not an object.", "E1_datasheet")
@@ -565,6 +566,54 @@ def _check_gears(
                         label + ": metal pinion drives a thin-wall PLA gear (rim " + _fmt(rim, 2)
                         + " mm < 4.0 mm); high-impact mesh will strip printed teeth.",
                     )
+
+        # MECH-GEAR-06: Continuous 360-deg gear tooth continuity (prevent skipped-tooth loss of mesh).
+        rule6 = "MECH-GEAR-06"
+        raw_skipped = pair.get("skipped_teeth")
+        raw_max_consec = pair.get("max_consecutive_skipped_teeth")
+        if raw_skipped is not None or raw_max_consec is not None:
+            evaluated.add(rule6)
+            is_sector = bool(pair.get("sector_gear", False))
+            cont_rot = bool(pair.get("continuous_rotation", not is_sector))
+            max_consec = 0
+            if isinstance(raw_max_consec, (int, float)):
+                max_consec = int(raw_max_consec)
+            elif isinstance(raw_skipped, (int, float)):
+                max_consec = int(raw_skipped)
+            elif isinstance(raw_skipped, list) and raw_skipped:
+                z_ref = int(z2) if (z2 is not None and z2 >= 4) else None
+                idxs = sorted({int(x) % z_ref if z_ref else int(x) for x in raw_skipped if isinstance(x, (int, float))})
+                if idxs:
+                    cur = 1
+                    max_consec = 1
+                    for k in range(1, len(idxs)):
+                        if idxs[k] == idxs[k - 1] + 1:
+                            cur += 1
+                            max_consec = max(max_consec, cur)
+                        else:
+                            cur = 1
+                    # Wrap-around consecutive check on circular gear
+                    if z_ref and len(idxs) < z_ref and idxs[0] == 0 and idxs[-1] == z_ref - 1:
+                        lead = 1
+                        while lead < len(idxs) and idxs[lead] == lead:
+                            lead += 1
+                        tail = 1
+                        while tail < len(idxs) and idxs[-1 - tail] == z_ref - 1 - tail:
+                            tail += 1
+                        max_consec = max(max_consec, lead + tail)
+            rep["max_consecutive_skipped_teeth"] = max_consec
+            if cont_rot and max_consec >= 2:
+                _fail(
+                    failures, rule6,
+                    label + f": continuous 360-deg meshing gear skips {max_consec} consecutive teeth "
+                    "(gap exceeds ~1.6-pitch involute contact ratio and will lose mesh / jam); "
+                    "use a separate skirt/hub homing notch instead of deleting gear teeth.",
+                )
+            elif cont_rot and max_consec == 1:
+                _warn(
+                    warnings, rule6,
+                    label + ": continuous 360-deg meshing gear skips 1 tooth; may cause impact/backlash jump at mesh zone.",
+                )
     return reports
 
 
@@ -1479,6 +1528,18 @@ def _check_drivetrain_coupling(
                     + " mm is below MG90S/SG90 metal spline OD (~4.8-4.9 mm); prefer a recessed factory servo horn pocket (servo_horn_pocket_spec).",
                     "E1_datasheet",
                 )
+        # 28BYJ-48 Double-D shaft check (LSN-0039): reject single-D bore on 28BYJ-48.
+        shaft_blob = (text_blob + " " + str(raw.get("shaft_type", ""))).lower()
+        bore_type = str(raw.get("bore_type", "")).strip().lower()
+        flat_cnt = raw.get("flat_count")
+        if ("28byj" in shaft_blob or "double_d" in shaft_blob) and (bore_type == "single_d" or flat_cnt == 1):
+            _fail(
+                failures,
+                "MECH-COUPLE-01",
+                label + ": 28BYJ-48 stepper shaft is Ø5.0 mm Double-D (3.0 mm across two flats); "
+                "a single-D bore leaves ~0.65 mm clearance and slips — use stepper_28byj48_double_d_bore_spec.",
+                "E1_datasheet",
+            )
 
     # MECH-COUPLE-02 & MECH-COUPLE-03: Kinematics multi-part coupling & stroke-ratio reachability
     if isinstance(kin_payload, dict):

@@ -1496,3 +1496,106 @@ def generate_mech_test_coupon_stl(
         "files": files,
         "watertight_checks": checks,
     }
+
+
+# ============================================================================
+# 11. 28BYJ-48 Double-D Shaft Bore & 608ZZ PETG/PLA Bearing Seat Primitives
+#     (LSN-0039: test24 DoseDial 6 post-mortem)
+# ============================================================================
+
+def stepper_28byj48_double_d_bore_spec(
+    *,
+    clearance_mm: float = 0.25,
+    hub_od_mm: float = 11.0,
+    bore_length_mm: float = 7.0,
+    set_screw_pilot_d_mm: float = 2.5,
+) -> dict[str, Any]:
+    """Return parametric Double-D bore geometry for a 28BYJ-48 5V stepper shaft.
+
+    A real 28BYJ-48 output shaft is Ø5.0 mm with TWO symmetric parallel flats
+    spaced 3.0 mm across flats (±1.50 mm from center). Modeling a single-D flat
+    at y≈2.15 mm leaves a 0.65 mm radial gap and slips under load (LSN-0039).
+    """
+    if clearance_mm < 0.10 or clearance_mm > 0.50:
+        raise ValueError(f"clearance_mm={clearance_mm} out of safe FDM range [0.10, 0.50]")
+    shaft_od_mm = 5.0
+    shaft_across_flats_mm = 3.0
+    bore_od_mm = round(shaft_od_mm + clearance_mm, 3)
+    bore_r_mm = round(bore_od_mm / 2.0, 4)
+    across_flats_mm = round(shaft_across_flats_mm + clearance_mm, 3)
+    flat_half_mm = round(across_flats_mm / 2.0, 4)
+    min_wall_mm = round((hub_od_mm - bore_od_mm) / 2.0, 3)
+    if min_wall_mm < 1.8:
+        raise ValueError(f"hub_od_mm={hub_od_mm} leaves thin hub wall {min_wall_mm} mm (< 1.8 mm)")
+    return {
+        "shaft_type": "28byj48_double_d",
+        "flat_count": 2,
+        "shaft_nominal_od_mm": shaft_od_mm,
+        "shaft_nominal_across_flats_mm": shaft_across_flats_mm,
+        "clearance_mm": clearance_mm,
+        "bore_od_mm": bore_od_mm,
+        "bore_r_mm": bore_r_mm,
+        "across_flats_mm": across_flats_mm,
+        "flat_half_mm": flat_half_mm,
+        "hub_od_mm": float(hub_od_mm),
+        "min_wall_mm": min_wall_mm,
+        "bore_length_mm": float(bore_length_mm),
+        "set_screw_pilot_d_mm": float(set_screw_pilot_d_mm),
+        "notes": (
+            f"Double-D bore Ø{bore_od_mm:.2f} mm clipped at |y| <= {flat_half_mm:.3f} mm "
+            f"({across_flats_mm:.2f} mm across flats) for 28BYJ-48 Ø5.0/3.0 mm shaft."
+        ),
+    }
+
+
+def bearing_608zz_seat_spec(
+    *,
+    material: str = "petg",
+    fit: str = "snug_press",
+    min_wall_mm: float = 2.4,
+) -> dict[str, Any]:
+    """Return FDM-safe 608ZZ (8×22×7 mm) hub socket & inner-ring pin dimensions.
+
+    Avoids cracking thin PETG/PLA hubs from negative-clearance Ø21.8 mm sockets
+    while maintaining a positive concentric seat and inner-ring shoulder (LSN-0039).
+    """
+    mat = material.strip().lower()
+    fit_norm = fit.strip().lower()
+    if fit_norm == "snug_press":
+        outer_clearance_mm = 0.16 if mat in ("petg", "asa", "abs") else 0.12
+    elif fit_norm == "slip":
+        outer_clearance_mm = 0.25
+    else:
+        raise ValueError(f"Unsupported fit '{fit}'; expected 'snug_press' or 'slip'")
+    if min_wall_mm < 2.4:
+        raise ValueError(f"min_wall_mm={min_wall_mm} violates MECH-GEAR-04 >= 2.4 mm floor")
+
+    bearing_od_mm = 22.0
+    bearing_id_mm = 8.0
+    bearing_width_mm = 7.0
+    bore_od_mm = round(bearing_od_mm + outer_clearance_mm, 3)
+    bore_r_mm = round(bore_od_mm / 2.0, 4)
+    min_hub_od_mm = round(bore_od_mm + 2.0 * min_wall_mm, 3)
+    recommended_hub_od_mm = round(max(min_hub_od_mm, bore_od_mm + 5.04), 2)
+    pin_od_mm = 7.80
+    pin_r_mm = 3.90
+    shoulder_od_mm = 11.40
+    shoulder_r_mm = 5.70
+    return {
+        "bearing": "608ZZ",
+        "material": mat,
+        "fit": fit_norm,
+        "bearing_nominal_mm": {"id": bearing_id_mm, "od": bearing_od_mm, "width": bearing_width_mm},
+        "outer_clearance_mm": outer_clearance_mm,
+        "bore_od_mm": bore_od_mm,
+        "bore_r_mm": bore_r_mm,
+        "bore_depth_mm": bearing_width_mm,
+        "min_wall_mm": float(min_wall_mm),
+        "min_hub_od_mm": min_hub_od_mm,
+        "recommended_hub_od_mm": recommended_hub_od_mm,
+        "recommended_hub_r_mm": round(recommended_hub_od_mm / 2.0, 3),
+        "pin_od_mm": pin_od_mm,
+        "pin_r_mm": pin_r_mm,
+        "shoulder_od_mm": shoulder_od_mm,
+        "shoulder_r_mm": shoulder_r_mm,
+    }

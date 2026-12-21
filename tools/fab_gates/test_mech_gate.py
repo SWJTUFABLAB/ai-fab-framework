@@ -1089,6 +1089,44 @@ class DrivetrainCouplingAndSnapDeadlockTests(unittest.TestCase):
         rep_ok = check_mech_spec(spec)
         self.assertEqual(rep_ok["status"], "PASS", rep_ok["failures"])
 
+    def test_continuous_gear_skipped_teeth_fails_mech_gear_06(self) -> None:
+        spec = pass_fixture()
+        spec["gear_pairs"][0]["skipped_teeth"] = [44, 45]
+        rep = check_mech_spec(spec)
+        self.assertEqual(rep["status"], "FAIL")
+        self.assertIn("MECH-GEAR-06", self._fail_rules(rep))
+
+        # Single skipped tooth warns instead of failing
+        spec["gear_pairs"][0]["skipped_teeth"] = [44]
+        rep_warn = check_mech_spec(spec)
+        self.assertEqual(rep_warn["status"], "WARN")
+
+        # Full teeth (or non-continuous sector gear) passes cleanly
+        spec["gear_pairs"][0]["skipped_teeth"] = []
+        rep_ok = check_mech_spec(spec)
+        self.assertEqual(rep_ok["status"], "PASS", rep_ok["failures"])
+
+    def test_28byj48_single_d_bore_rejected(self) -> None:
+        spec = pass_fixture()
+        spec["bearings_and_shafts"].append({
+            "name": "pinion_28byj48_motor_shaft",
+            "fit_type": "fdm_shaft_slide",
+            "nominal_d_mm": 5.0,
+            "hole_d_mm": 5.25,
+            "seat_wall_mm": 2.8,
+            "torque_coupling": "d_flat",
+            "bore_type": "single_d",
+            "flat_count": 1,
+        })
+        rep = check_mech_spec(spec)
+        self.assertEqual(rep["status"], "FAIL")
+        self.assertIn("MECH-COUPLE-01", self._fail_rules(rep))
+
+        spec["bearings_and_shafts"][-1]["bore_type"] = "double_d"
+        spec["bearings_and_shafts"][-1]["flat_count"] = 2
+        rep_ok = check_mech_spec(spec)
+        self.assertEqual(rep_ok["status"], "PASS", rep_ok["failures"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

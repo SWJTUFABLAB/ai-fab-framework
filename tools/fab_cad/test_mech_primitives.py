@@ -146,6 +146,22 @@ class TestMechPrimitivesM2(unittest.TestCase):
         self.assertEqual(len(horn["pin_screw_holes"]), 2)
         self.assertGreaterEqual(horn["min_gear_hub_thickness_mm"], 4.0)
 
+    def test_28byj48_double_d_bore_and_608zz_seat_specs(self) -> None:
+        dd = mp.stepper_28byj48_double_d_bore_spec(clearance_mm=0.25, hub_od_mm=11.0)
+        self.assertEqual(dd["flat_count"], 2)
+        self.assertAlmostEqual(dd["bore_od_mm"], 5.25, places=3)
+        self.assertAlmostEqual(dd["across_flats_mm"], 3.25, places=3)
+        self.assertAlmostEqual(dd["flat_half_mm"], 1.625, places=4)
+        self.assertGreaterEqual(dd["min_wall_mm"], 2.5)
+        with self.assertRaises(ValueError):
+            mp.stepper_28byj48_double_d_bore_spec(hub_od_mm=7.0)
+
+        b608 = mp.bearing_608zz_seat_spec(material="petg", fit="snug_press")
+        self.assertAlmostEqual(b608["bore_od_mm"], 22.16, places=2)
+        self.assertAlmostEqual(b608["bore_r_mm"], 11.08, places=2)
+        self.assertAlmostEqual(b608["pin_r_mm"], 3.90, places=2)
+        self.assertGreaterEqual(b608["recommended_hub_r_mm"], 13.5)
+
 
 if __name__ == "__main__":
     unittest.main()

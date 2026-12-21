@@ -4,6 +4,20 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.17.0] - 2026-12-21
+
+### Added
+- **Unified Hard-Gate KiCad & Slicer Integration (`tools/fab_gates/fab_check.py`)**:
+  - Wired `kicad_gate` directly into `fab_check.py` (auto-detecting `*.kicad_pcb` / `*.kicad_sch` with graceful `WARN` when `kicad-cli` is absent) and added optional `--slice-estimate` (calling `slicer_cli` with honest `slicer_cli` vs `geometry_fallback_e2` tagging and per-STL filament/time/layer/support aggregation).
+- **Cockpit & Manufacturing Plan Slice-Estimate Loop (`tools/fab_cockpit/build_cockpit.py`, `subpages.py`, `test_build_cockpit.py`)**:
+  - Section `06` of `index.html` and the `02` 3D print job sheet in `manufacturing.html` now auto-render `slice_estimates` from `fab-check-report.json` (total filament grams, print duration, material/infill/layer height, honest `slicer_cli` vs `geometry_fallback_e2` badge, per-STL breakdown with support alerts, and Light/Dark theme support; 100% backward-compatible when absent).
+- **`test24` Mechanical Hard-Gates & Parametric Primitives (`tools/fab_gates/mech_gate.py`, `tools/fab_cad/mech_primitives.py`)**:
+  - Added **`MECH-GEAR-06`** to reject `>= 2` consecutive skipped teeth on continuous 360° meshing gears (preventing loss-of-mesh jamming) and enhanced **`MECH-COUPLE-01`** to reject single-D bores on 28BYJ-48 Double-D stepper shafts.
+  - Added `stepper_28byj48_double_d_bore_spec()` (Ø5.25 mm + 3.25 mm across flats) and `bearing_608zz_seat_spec()` (Ø22.16 mm PETG snug fit + Ø7.80 mm pin + shoulder) parametric primitives with full unit tests.
+- **Empirical Lesson & Full-Stack Showcase (`LSN-0039`, `showcase/dosedial-6/`)**:
+  - Added `knowledge/lessons/LSN-0039-test24-gear-continuity-28byj48-double-d-and-608zz-petg-fit.md` capturing the `test24` blind-test audit and closed-loop CAD/BOM fixes.
+  - Published **DoseDial 6 (`showcase/dosedial-6/`)** — the first full-stack showcase combining 10 PETG STLs, a 2-layer KiCad 9 carrier PCB (0 DRC errors), XIAO ESP32-C3 firmware, 18-conductor 3D wiring, and the new `slice_estimates` cockpit/manufacturing view (`cockpit_gate` 13/13 PASS).
+
 ## [0.16.0] - 2026-12-20
 
 ### Added
