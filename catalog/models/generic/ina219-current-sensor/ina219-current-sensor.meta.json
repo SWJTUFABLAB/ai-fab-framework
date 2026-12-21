@@ -1,0 +1,131 @@
+{
+  "id": "ina219-current-sensor",
+  "vendor": "generic",
+  "category": "sensor",
+  "sku": "",
+  "display_name": "INA219 I2C Current & Power Sensor Module (25.5x22.3 mm)",
+  "source_step": "parametric_stdlib_builder",
+  "generator": "tools/fab_wiring/cots_glb_builder.py",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "bbox_zup_mm": [
+    25.5,
+    22.3,
+    11.2
+  ],
+  "bbox_gltf_xyz_mm": [
+    25.5,
+    11.2,
+    22.3
+  ],
+  "bounds_zup_min_mm": [
+    -12.75,
+    -11.15,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    12.75,
+    11.15,
+    11.2
+  ],
+  "glb_tris": 120,
+  "glb_size_kb": 12.64,
+  "materials": 5,
+  "ports": [
+    {
+      "id": "VCC",
+      "aliases": [
+        "3V3",
+        "5V",
+        "VDD"
+      ],
+      "pos_mm": [
+        -6.35,
+        -9.6,
+        4.0
+      ],
+      "axis": "+z",
+      "pin_axis": "+x",
+      "kind": "power"
+    },
+    {
+      "id": "GND",
+      "aliases": [
+        "GROUND"
+      ],
+      "pos_mm": [
+        -3.81,
+        -9.6,
+        4.0
+      ],
+      "axis": "+z",
+      "pin_axis": "+x",
+      "kind": "gnd"
+    },
+    {
+      "id": "SCL",
+      "aliases": [
+        "SCK",
+        "CLK"
+      ],
+      "pos_mm": [
+        -1.27,
+        -9.6,
+        4.0
+      ],
+      "axis": "+z",
+      "pin_axis": "+x",
+      "kind": "i2c"
+    },
+    {
+      "id": "SDA",
+      "aliases": [
+        "DATA"
+      ],
+      "pos_mm": [
+        1.27,
+        -9.6,
+        4.0
+      ],
+      "axis": "+z",
+      "pin_axis": "+x",
+      "kind": "i2c"
+    },
+    {
+      "id": "VIN_NEG",
+      "aliases": [
+        "VIN-",
+        "LOAD"
+      ],
+      "pos_mm": [
+        2.54,
+        11.1,
+        6.4
+      ],
+      "axis": "+y",
+      "kind": "power"
+    },
+    {
+      "id": "VIN_POS",
+      "aliases": [
+        "VIN+",
+        "SUPPLY"
+      ],
+      "pos_mm": [
+        -2.54,
+        11.1,
+        6.4
+      ],
+      "axis": "+y",
+      "kind": "power"
+    }
+  ],
+  "compliance": {
+    "status": "PASS",
+    "warnings": [],
+    "errors": [],
+    "calibration_source": "parametric_geometry_exact"
+  }
+}

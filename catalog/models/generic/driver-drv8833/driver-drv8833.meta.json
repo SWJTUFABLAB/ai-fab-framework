@@ -1,0 +1,180 @@
+{
+  "id": "driver-drv8833",
+  "vendor": "generic",
+  "category": "driver",
+  "sku": "",
+  "display_name": "DRV8833 Dual H-Bridge Motor Driver (18.5x16.0 mm)",
+  "source_step": "parametric_stdlib_builder",
+  "generator": "tools/fab_wiring/cots_glb_builder.py",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "bbox_zup_mm": [
+    18.5,
+    16.0,
+    3.2
+  ],
+  "bbox_gltf_xyz_mm": [
+    18.5,
+    3.2,
+    16.0
+  ],
+  "bounds_zup_min_mm": [
+    -9.25,
+    -8.0,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    9.25,
+    8.0,
+    3.2
+  ],
+  "glb_tris": 168,
+  "glb_size_kb": 15.02,
+  "materials": 3,
+  "ports": [
+    {
+      "id": "AIN1",
+      "aliases": [
+        "IN1"
+      ],
+      "pos_mm": [
+        -7.62,
+        -6.35,
+        3.2
+      ],
+      "axis": "+z",
+      "kind": "gpio"
+    },
+    {
+      "id": "AIN2",
+      "aliases": [
+        "IN2"
+      ],
+      "pos_mm": [
+        -7.62,
+        -3.81,
+        3.2
+      ],
+      "axis": "+z",
+      "kind": "gpio"
+    },
+    {
+      "id": "BIN1",
+      "aliases": [
+        "IN3"
+      ],
+      "pos_mm": [
+        -7.62,
+        -1.27,
+        3.2
+      ],
+      "axis": "+z",
+      "kind": "gpio"
+    },
+    {
+      "id": "BIN2",
+      "aliases": [
+        "IN4"
+      ],
+      "pos_mm": [
+        -7.62,
+        1.27,
+        3.2
+      ],
+      "axis": "+z",
+      "kind": "gpio"
+    },
+    {
+      "id": "GND",
+      "aliases": [
+        "GROUND"
+      ],
+      "pos_mm": [
+        -7.62,
+        3.81,
+        3.2
+      ],
+      "axis": "+z",
+      "kind": "gnd"
+    },
+    {
+      "id": "VM",
+      "aliases": [
+        "VCC",
+        "5V",
+        "VPWR"
+      ],
+      "pos_mm": [
+        -7.62,
+        6.35,
+        3.2
+      ],
+      "axis": "+z",
+      "kind": "power"
+    },
+    {
+      "id": "AOUT1",
+      "aliases": [
+        "AO1",
+        "M1A"
+      ],
+      "pos_mm": [
+        7.62,
+        -6.35,
+        3.2
+      ],
+      "axis": "+z",
+      "kind": "power"
+    },
+    {
+      "id": "AOUT2",
+      "aliases": [
+        "AO2",
+        "M1B"
+      ],
+      "pos_mm": [
+        7.62,
+        -3.81,
+        3.2
+      ],
+      "axis": "+z",
+      "kind": "power"
+    },
+    {
+      "id": "BOUT1",
+      "aliases": [
+        "BO1",
+        "M2A"
+      ],
+      "pos_mm": [
+        7.62,
+        -1.27,
+        3.2
+      ],
+      "axis": "+z",
+      "kind": "power"
+    },
+    {
+      "id": "BOUT2",
+      "aliases": [
+        "BO2",
+        "M2B"
+      ],
+      "pos_mm": [
+        7.62,
+        1.27,
+        3.2
+      ],
+      "axis": "+z",
+      "kind": "power"
+    }
+  ],
+  "compliance": {
+    "status": "PASS",
+    "warnings": [],
+    "errors": [],
+    "calibration_source": "parametric_geometry_exact"
+  }
+}

@@ -740,6 +740,144 @@ def build_bearing_608zz() -> tuple[GlbSceneBuilder, dict[str, Any]]:
     return sc, meta
 
 
+def build_ina219_current_sensor() -> tuple[GlbSceneBuilder, dict[str, Any]]:
+    """INA219 I2C High-Side Current/Power Sensor Breakout (25.5 x 22.3 x 11.2 mm w/ screw terminal)."""
+    sc = GlbSceneBuilder("ina219-current-sensor")
+    m_pcb = sc.material("INA219_PCB_Blue", "#1D4ED8", metallic=0.1, roughness=0.5)
+    m_ic = sc.material("INA219_IC_Black", "#0F172A", metallic=0.08, roughness=0.45)
+    m_shunt = sc.material("Shunt_R100_Dark", "#1E293B", metallic=0.25, roughness=0.4)
+    m_term = sc.material("ScrewTerm_Blue", "#0284C7", metallic=0.05, roughness=0.55)
+    m_gold = sc.material("Gold_Pin", "#D4AF37", metallic=0.9, roughness=0.22)
+
+    sc.add_box(m_pcb, 0.0, 0.0, 0.0, 25.5, 22.3, 1.6)
+    # 0.1 ohm 2512 shunt resistor + SOT23-8 INA219 IC
+    sc.add_box(m_shunt, 0.0, 3.0, 1.6, 6.4, 3.2, 0.9)
+    sc.add_box(m_ic, 0.0, -2.5, 1.6, 4.9, 3.9, 1.4)
+    # 2-pin 5.08 mm screw terminal on +Y edge (VIN+, VIN-)
+    sc.add_box(m_term, 0.0, 7.6, 1.6, 10.2, 7.0, 9.6)
+    # 6-pin 2.54 mm header on -Y edge (VCC, GND, SCL, SDA, VIN-, VIN+)
+    for i in range(6):
+        hx = -6.35 + i * 2.54
+        sc.add_box(m_gold, hx, -9.6, 1.6, 0.64, 0.64, 2.4)
+
+    meta = {
+        "id": "ina219-current-sensor",
+        "vendor": "generic",
+        "category": "sensor",
+        "sku": "",
+        "display_name": "INA219 I2C Current & Power Sensor Module (25.5x22.3 mm)",
+        "ports": [
+            {"id": "VCC", "aliases": ["3V3", "5V", "VDD"], "pos_mm": [-6.35, -9.6, 4.0], "axis": "+z", "pin_axis": "+x", "kind": "power"},
+            {"id": "GND", "aliases": ["GROUND"], "pos_mm": [-3.81, -9.6, 4.0], "axis": "+z", "pin_axis": "+x", "kind": "gnd"},
+            {"id": "SCL", "aliases": ["SCK", "CLK"], "pos_mm": [-1.27, -9.6, 4.0], "axis": "+z", "pin_axis": "+x", "kind": "i2c"},
+            {"id": "SDA", "aliases": ["DATA"], "pos_mm": [1.27, -9.6, 4.0], "axis": "+z", "pin_axis": "+x", "kind": "i2c"},
+            {"id": "VIN_NEG", "aliases": ["VIN-", "LOAD"], "pos_mm": [2.54, 11.1, 6.4], "axis": "+y", "kind": "power"},
+            {"id": "VIN_POS", "aliases": ["VIN+", "SUPPLY"], "pos_mm": [-2.54, 11.1, 6.4], "axis": "+y", "kind": "power"},
+        ],
+    }
+    return sc, meta
+
+
+def build_limit_switch_kw12() -> tuple[GlbSceneBuilder, dict[str, Any]]:
+    """KW12 / SS-5GL Micro Limit Switch with Hinge Lever (20.0 x 6.5 x 14.5 mm)."""
+    sc = GlbSceneBuilder("limit-switch-kw12")
+    m_body = sc.material("LimitSw_Body_Black", "#18181B", metallic=0.05, roughness=0.55)
+    m_lever = sc.material("LimitSw_Lever_Steel", "#CBD5E1", metallic=0.9, roughness=0.24)
+    m_pin = sc.material("LimitSw_Term_Silver", "#E2E8F0", metallic=0.92, roughness=0.2)
+    m_plunger = sc.material("LimitSw_Plunger_Red", "#DC2626", metallic=0.05, roughness=0.45)
+
+    # Main thermoset body sitting on terminals (z = 3.5..14.1)
+    sc.add_box(m_body, 0.0, 0.0, 3.5, 20.0, 6.5, 10.6)
+    # Red micro plunger + steel hinge lever on top (+Z)
+    sc.add_box(m_plunger, 4.5, 0.0, 14.1, 2.4, 2.4, 1.4)
+    sc.add_box(m_lever, 0.5, 0.0, 15.1, 18.0, 4.0, 0.5)
+    # 3 bottom solder tabs (COM, NO, NC)
+    for tx in (-6.5, 0.0, 6.5):
+        sc.add_box(m_pin, tx, 0.0, 0.0, 0.8, 3.2, 3.5)
+
+    meta = {
+        "id": "limit-switch-kw12",
+        "vendor": "generic",
+        "category": "switch",
+        "sku": "",
+        "display_name": "KW12 / SS-5GL Micro Limit Switch w/ Lever (20x6.5x15.6 mm)",
+        "ports": [
+            {"id": "COM", "aliases": ["C", "GND", "COMMON"], "pos_mm": [-6.5, 0.0, 0.5], "axis": "-z", "kind": "gnd"},
+            {"id": "NO", "aliases": ["SIG", "SW"], "pos_mm": [0.0, 0.0, 0.5], "axis": "-z", "kind": "gpio"},
+            {"id": "NC", "aliases": ["SIG_NC"], "pos_mm": [6.5, 0.0, 0.5], "axis": "-z", "kind": "gpio"},
+        ],
+    }
+    return sc, meta
+
+
+def build_driver_drv8833() -> tuple[GlbSceneBuilder, dict[str, Any]]:
+    """DRV8833 Dual H-Bridge Motor Driver Breakout (18.5 x 16.0 x 3.2 mm)."""
+    sc = GlbSceneBuilder("driver-drv8833")
+    m_pcb = sc.material("DRV8833_PCB_Black", "#1E293B", metallic=0.1, roughness=0.55)
+    m_ic = sc.material("DRV8833_IC_Dark", "#0F172A", metallic=0.08, roughness=0.45)
+    m_gold = sc.material("Gold_Pad", "#D4AF37", metallic=0.9, roughness=0.22)
+
+    sc.add_box(m_pcb, 0.0, 0.0, 0.0, 18.5, 16.0, 1.6)
+    sc.add_box(m_ic, 0.0, 0.0, 1.6, 5.0, 4.4, 1.1)
+    # 6 pins on -X (IN/VCC/GND) and 6 pins on +X (OUT/VM/GND)
+    for i in range(6):
+        py = -6.35 + i * 2.54
+        sc.add_box(m_gold, -7.62, py, 1.6, 0.64, 0.64, 1.6)
+        sc.add_box(m_gold, 7.62, py, 1.6, 0.64, 0.64, 1.6)
+
+    meta = {
+        "id": "driver-drv8833",
+        "vendor": "generic",
+        "category": "driver",
+        "sku": "",
+        "display_name": "DRV8833 Dual H-Bridge Motor Driver (18.5x16.0 mm)",
+        "ports": [
+            {"id": "AIN1", "aliases": ["IN1"], "pos_mm": [-7.62, -6.35, 3.2], "axis": "+z", "kind": "gpio"},
+            {"id": "AIN2", "aliases": ["IN2"], "pos_mm": [-7.62, -3.81, 3.2], "axis": "+z", "kind": "gpio"},
+            {"id": "BIN1", "aliases": ["IN3"], "pos_mm": [-7.62, -1.27, 3.2], "axis": "+z", "kind": "gpio"},
+            {"id": "BIN2", "aliases": ["IN4"], "pos_mm": [-7.62, 1.27, 3.2], "axis": "+z", "kind": "gpio"},
+            {"id": "GND", "aliases": ["GROUND"], "pos_mm": [-7.62, 3.81, 3.2], "axis": "+z", "kind": "gnd"},
+            {"id": "VM", "aliases": ["VCC", "5V", "VPWR"], "pos_mm": [-7.62, 6.35, 3.2], "axis": "+z", "kind": "power"},
+            {"id": "AOUT1", "aliases": ["AO1", "M1A"], "pos_mm": [7.62, -6.35, 3.2], "axis": "+z", "kind": "power"},
+            {"id": "AOUT2", "aliases": ["AO2", "M1B"], "pos_mm": [7.62, -3.81, 3.2], "axis": "+z", "kind": "power"},
+            {"id": "BOUT1", "aliases": ["BO1", "M2A"], "pos_mm": [7.62, -1.27, 3.2], "axis": "+z", "kind": "power"},
+            {"id": "BOUT2", "aliases": ["BO2", "M2B"], "pos_mm": [7.62, 1.27, 3.2], "axis": "+z", "kind": "power"},
+        ],
+    }
+    return sc, meta
+
+
+def build_buck_mp1584() -> tuple[GlbSceneBuilder, dict[str, Any]]:
+    """MP1584EN Mini 3A DC-DC Buck Converter Module (22.0 x 17.0 x 4.2 mm)."""
+    sc = GlbSceneBuilder("buck-mp1584")
+    m_pcb = sc.material("Buck_PCB_Green", "#15803D", metallic=0.1, roughness=0.5)
+    m_ind = sc.material("Inductor_Ferrite", "#334155", metallic=0.35, roughness=0.45)
+    m_pot = sc.material("TrimPot_Silver", "#CBD5E1", metallic=0.85, roughness=0.28)
+    m_gold = sc.material("Gold_Pad", "#D4AF37", metallic=0.9, roughness=0.22)
+
+    sc.add_box(m_pcb, 0.0, 0.0, 0.0, 22.0, 17.0, 1.6)
+    sc.add_box(m_ind, 1.5, 0.0, 1.6, 7.0, 7.0, 2.6)
+    sc.add_box(m_pot, -5.5, 3.5, 1.6, 3.2, 3.2, 1.8)
+    for px in (-9.2, 9.2):
+        for py in (-5.5, 5.5):
+            sc.add_cylinder_z(m_gold, px, py, 1.6, 1.2, 0.2, segments=12)
+
+    meta = {
+        "id": "buck-mp1584",
+        "vendor": "generic",
+        "category": "power",
+        "sku": "",
+        "display_name": "MP1584EN Mini 3A DC-DC Buck Converter (22x17x4.2 mm)",
+        "ports": [
+            {"id": "IN_POS", "aliases": ["IN+", "VIN", "VBAT"], "pos_mm": [-9.2, 5.5, 1.8], "axis": "+z", "kind": "power"},
+            {"id": "IN_NEG", "aliases": ["IN-", "GND_IN", "GND"], "pos_mm": [-9.2, -5.5, 1.8], "axis": "+z", "kind": "gnd"},
+            {"id": "OUT_POS", "aliases": ["OUT+", "VOUT", "5V"], "pos_mm": [9.2, 5.5, 1.8], "axis": "+z", "kind": "power"},
+            {"id": "OUT_NEG", "aliases": ["OUT-", "GND_OUT"], "pos_mm": [9.2, -5.5, 1.8], "axis": "+z", "kind": "gnd"},
+        ],
+    }
+    return sc, meta
+
+
 BUILDERS = {
     "ws2812b-3led-strip": build_ws2812b_3led_strip,
     "tact-switch-6x6": build_tact_switch_6x6,
@@ -754,6 +892,10 @@ BUILDERS = {
     "buzzer-active-12mm": build_buzzer_active_12mm,
     "usb-c-breakout-6pin": build_usb_c_breakout_6pin,
     "battery-holder-18650": build_battery_holder_18650,
+    "ina219-current-sensor": build_ina219_current_sensor,
+    "limit-switch-kw12": build_limit_switch_kw12,
+    "driver-drv8833": build_driver_drv8833,
+    "buck-mp1584": build_buck_mp1584,
 }
 
 

@@ -1,0 +1,86 @@
+{
+  "id": "limit-switch-kw12",
+  "vendor": "generic",
+  "category": "switch",
+  "sku": "",
+  "display_name": "KW12 / SS-5GL Micro Limit Switch w/ Lever (20x6.5x15.6 mm)",
+  "source_step": "parametric_stdlib_builder",
+  "generator": "tools/fab_wiring/cots_glb_builder.py",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "bbox_zup_mm": [
+    20.0,
+    6.5,
+    15.6
+  ],
+  "bbox_gltf_xyz_mm": [
+    20.0,
+    15.6,
+    6.5
+  ],
+  "bounds_zup_min_mm": [
+    -10.0,
+    -3.25,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    10.0,
+    3.25,
+    15.6
+  ],
+  "glb_tris": 72,
+  "glb_size_kb": 8.36,
+  "materials": 4,
+  "ports": [
+    {
+      "id": "COM",
+      "aliases": [
+        "C",
+        "GND",
+        "COMMON"
+      ],
+      "pos_mm": [
+        -6.5,
+        0.0,
+        0.5
+      ],
+      "axis": "-z",
+      "kind": "gnd"
+    },
+    {
+      "id": "NO",
+      "aliases": [
+        "SIG",
+        "SW"
+      ],
+      "pos_mm": [
+        0.0,
+        0.0,
+        0.5
+      ],
+      "axis": "-z",
+      "kind": "gpio"
+    },
+    {
+      "id": "NC",
+      "aliases": [
+        "SIG_NC"
+      ],
+      "pos_mm": [
+        6.5,
+        0.0,
+        0.5
+      ],
+      "axis": "-z",
+      "kind": "gpio"
+    }
+  ],
+  "compliance": {
+    "status": "PASS",
+    "warnings": [],
+    "errors": [],
+    "calibration_source": "parametric_geometry_exact"
+  }
+}

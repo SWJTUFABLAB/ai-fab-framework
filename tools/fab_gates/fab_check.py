@@ -2,22 +2,31 @@
 """Unified Cross-Domain Hardware Verification Gate Orchestrator & E3 Caliper Writeback (v0.15).
 
 Auto-discovers project artifacts inside a hardware project workspace and runs all
-applicable deterministic gates in a single command:
-  - dfm_gate       (design/exports/*.stl + optional print orientations from guide/manifest.json)
-  - mech_gate      (design/mech-spec.json + --stl-dir + --bom)
-  - firmware_gate  (firmware/ + cross-check against mech-spec.json & pinmap/wiring)
-  - pinmap_gate    (pinmap.yaml + optional wiring/firmware/cockpit cross-checks)
-  - wiring_gate    (wiring-manifest.json)
-  - laser_gate     (design/laser-spec.json)
-  - cockpit_gate   (guide/index.html or cockpit/index.html)
+applicable deterministic gates in a single command (up to 18 gates):
+  Core gates:
+  - dfm_gate             (design/exports/*.stl + print orientations from guide/manifest.json)
+  - mech_gate            (design/mech-spec.json + --stl-dir + --bom)
+  - firmware_gate        (firmware/ + cross-check against mech-spec.json & pinmap/wiring)
+  - pinmap_gate          (pinmap.yaml + optional wiring/firmware/cockpit cross-checks)
+  - wiring_gate          (wiring-manifest.json)
+  - laser_gate           (design/laser-spec.json)
+  - cots_clearance_gate  (guide/cockpit-manifest.json with cots_model context_volumes)
+  - assembly_gate        (design/assembly-spec.json)
+  - budget_gate          (bom.csv + design/exports/*.stl when budget-spec.json or weight budget present)
+  - cockpit_gate         (guide/index.html or cockpit/index.html)
+  - package_gate         (guide/index.html relative & subpage link audit)
+  Domain-pack gates (auto-triggered when design/<domain>-spec.json exists):
+  - power_gate, iot_gate, audio_gate, optics_gate, thermal_gate, outdoor_gate, cnc_gate
 
-Also supports E3 physical caliper measurement writeback (`--record-e3`), storing
-measured tolerances in `design/caliper-e3.json` so evidence level upgrades from
-`E2_calc` to `E3_measured` only when real physical measurements are recorded.
+Also supports:
+  - `--record-e3 feature=measured_mm[:nominal_mm]`: writes physical caliper measurements
+    into `design/caliper-e3.json` so evidence upgrades from `E2_calc` to `E3_measured`
+    only when real measurements are recorded and no gate fails.
+  - `--out report.json` and `--md-out report.md`: machine-readable JSON & Markdown summaries.
 
 Usage:
     python3 tools/fab_gates/fab_check.py <project_dir>
-    python3 tools/fab_gates/fab_check.py <project_dir> --out fab-check-report.json
+    python3 tools/fab_gates/fab_check.py <project_dir> --out fab-check-report.json --md-out fab-check-report.md
     python3 tools/fab_gates/fab_check.py <project_dir> --record-e3 bore_d5=5.12:5.0 --e3-printer "Bambu Lab A1"
 """
 
@@ -28,19 +37,40 @@ import datetime as _dt
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from tools.fab_gates.assembly_gate import run_assembly_gate
+from tools.fab_gates.audio_gate import check_audio_spec
+from tools.fab_gates.budget_gate import run_budget_gate
+from tools.fab_gates.cnc_gate import check_cnc_spec
 from tools.fab_gates.cockpit_gate import audit_cockpit_html
+from tools.fab_gates.cots_clearance_gate import run_gate as run_cots_clearance_gate
 from tools.fab_gates.dfm_gate import load_print_orientations, run_dfm_gate
 from tools.fab_gates.firmware_gate import run_firmware_gate
+from tools.fab_gates.iot_gate import check_iot_spec
 from tools.fab_gates.laser_gate import check_laser_spec
 from tools.fab_gates.mech_gate import check_mech_spec
+from tools.fab_gates.optics_gate import check_optics_spec
+from tools.fab_gates.outdoor_gate import check_outdoor_spec
+from tools.fab_gates.package_gate import check_html_links
 from tools.fab_gates.pinmap_gate import evaluate_pinmap
+from tools.fab_gates.power_gate import check_power_spec
+from tools.fab_gates.thermal_gate import check_thermal_spec
 from tools.fab_gates.wiring_gate import evaluate_wiring_manifest
+
+DOMAIN_SPEC_GATES: tuple[tuple[str, str, Callable[[dict[str, Any]], dict[str, Any]]], ...] = (
+    ("power_gate", "power-spec.json", check_power_spec),
+    ("iot_gate", "iot-spec.json", check_iot_spec),
+    ("audio_gate", "audio-spec.json", check_audio_spec),
+    ("optics_gate", "optics-spec.json", check_optics_spec),
+    ("thermal_gate", "thermal-spec.json", check_thermal_spec),
+    ("outdoor_gate", "outdoor-spec.json", check_outdoor_spec),
+    ("cnc_gate", "cnc-spec.json", check_cnc_spec),
+)
 
 
 def _first_existing(candidates: list[Path]) -> Path | None:
@@ -48,6 +78,17 @@ def _first_existing(candidates: list[Path]) -> Path | None:
         if p.is_file():
             return p
     return None
+
+
+def _manifest_has_cots_models(manifest_path: Path) -> bool:
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        for vol in data.get("context_volumes") or []:
+            if isinstance(vol, dict) and vol.get("shape") == "cots_model":
+                return True
+    except Exception:
+        return False
+    return False
 
 
 def discover_project_artifacts(project_dir: Path) -> dict[str, Any]:
@@ -64,9 +105,17 @@ def discover_project_artifacts(project_dir: Path) -> dict[str, Any]:
                 stl_files = found
                 break
 
+    cockpit_manifest = _first_existing([
+        root / "guide" / "cockpit-manifest.json",
+        root / "guide" / "manifest.json",
+        root / "cockpit" / "cockpit-manifest.json",
+        root / "cockpit" / "manifest.json",
+    ])
+
     print_orientations = _first_existing([
         root / "design" / "print-orientations.json",
         root / "guide" / "manifest.json",
+        root / "guide" / "cockpit-manifest.json",
         root / "cockpit" / "manifest.json",
     ])
 
@@ -75,10 +124,20 @@ def discover_project_artifacts(project_dir: Path) -> dict[str, Any]:
         root / "mech-spec.json",
     ])
 
+    assembly_spec = _first_existing([
+        root / "design" / "assembly-spec.json",
+        root / "assembly-spec.json",
+    ])
+
     bom_csv = _first_existing([
         root / "bom.csv",
         root / "design" / "bom.csv",
         root / "BOM.csv",
+    ])
+
+    budget_spec = _first_existing([
+        root / "design" / "budget-spec.json",
+        root / "budget-spec.json",
     ])
 
     firmware_dir = root / "firmware" if (root / "firmware").is_dir() else None
@@ -118,13 +177,22 @@ def discover_project_artifacts(project_dir: Path) -> dict[str, Any]:
         root / "caliper-e3.json",
     ])
 
+    domain_specs: dict[str, Path] = {}
+    for gate_name, filename, _fn in DOMAIN_SPEC_GATES:
+        found = _first_existing([root / "design" / filename, root / filename])
+        if found is not None:
+            domain_specs[gate_name] = found
+
     return {
         "project_dir": str(root),
         "stl_dir": stl_dir,
         "stl_files": stl_files,
+        "cockpit_manifest": cockpit_manifest,
         "print_orientations": print_orientations,
         "mech_spec": mech_spec,
+        "assembly_spec": assembly_spec,
         "bom_csv": bom_csv,
+        "budget_spec": budget_spec,
         "firmware_dir": firmware_dir if firmware_sources else None,
         "firmware_sources": firmware_sources,
         "pinmap": pinmap,
@@ -132,6 +200,7 @@ def discover_project_artifacts(project_dir: Path) -> dict[str, Any]:
         "laser_spec": laser_spec,
         "cockpit_html": cockpit_html,
         "caliper_e3": caliper_e3,
+        "domain_specs": domain_specs,
     }
 
 
@@ -148,14 +217,13 @@ def _parse_e3_entry(raw: str) -> dict[str, Any]:
         raise ValueError(f"Too many ':' in '{raw}'; expected 'feature=measured_mm[:nominal_mm]'.")
     measured = float(parts[0].strip())
     nominal = float(parts[1].strip()) if len(parts) == 2 and parts[1].strip() else None
-    rec: dict[str, Any] = {
+    return {
         "feature": feature,
         "measured_mm": round(measured, 4),
         "nominal_mm": round(nominal, 4) if nominal is not None else None,
         "delta_mm": round(measured - nominal, 4) if nominal is not None else None,
         "recorded_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
     }
-    return rec
 
 
 def record_e3_measurements(
@@ -207,7 +275,7 @@ def _normalize_gate_result(raw: dict[str, Any], default_status: str = "PASS") ->
     errors: list[str] = []
     warnings: list[str] = []
 
-    for key in ("errors", "failures", "failed_rules"):
+    for key in ("errors", "failures", "failed_rules", "broken_links"):
         val = raw.get(key)
         if isinstance(val, list):
             for item in val:
@@ -229,20 +297,20 @@ def _normalize_gate_result(raw: dict[str, Any], default_status: str = "PASS") ->
                 else:
                     warnings.append(str(item))
 
-    # Handle `results` list (used by mech_gate, laser_gate, etc.)
-    results_list = raw.get("results")
-    if isinstance(results_list, list):
-        for r in results_list:
-            if not isinstance(r, dict):
-                continue
-            st = str(r.get("status", "")).upper()
-            rid = r.get("rule_id") or r.get("rule") or ""
-            msg = r.get("message") or r.get("detail") or ""
-            line = f"[{rid}] {msg}".strip() if rid else str(msg)
-            if st == "FAIL" and line and line not in errors:
-                errors.append(line)
-            elif st == "WARN" and line and line not in warnings:
-                warnings.append(line)
+    for list_key in ("results", "checks"):
+        results_list = raw.get(list_key)
+        if isinstance(results_list, list):
+            for r in results_list:
+                if not isinstance(r, dict):
+                    continue
+                st = str(r.get("status", "")).upper()
+                rid = r.get("rule_id") or r.get("rule") or r.get("id") or ""
+                msg = r.get("message") or r.get("detail") or ""
+                line = f"[{rid}] {msg}".strip() if rid else str(msg)
+                if st == "FAIL" and line and line not in errors:
+                    errors.append(line)
+                elif st == "WARN" and line and line not in warnings:
+                    warnings.append(line)
 
     if raw_status in ("FAIL", "ERROR", "FAIL_STATIC", "FAIL_STALE_ARTIFACT"):
         status = "FAIL"
@@ -287,7 +355,6 @@ def run_fab_check(
             allow_supports=allow_supports,
             print_orientations=orientations,
         )
-        # Extract per-issue failures/warnings from dfm_gate output
         dfm_errors: list[str] = []
         dfm_warnings: list[str] = []
         if raw_dfm.get("open_edges", 0) > 0:
@@ -333,7 +400,39 @@ def run_fab_check(
             "stl_dir_checked": artifacts["stl_dir"] is not None,
         }
 
-    # 3. Firmware Gate (firmware/ + mech-spec + pinmap cross-check)
+    # 3. Assembly Gate (assembly-spec.json)
+    if artifacts["assembly_spec"] is not None:
+        asm_data = json.loads(artifacts["assembly_spec"].read_text(encoding="utf-8"))
+        raw_asm = run_assembly_gate(asm_data)
+        st, errs, warns = _normalize_gate_result(raw_asm)
+        gates["assembly_gate"] = {
+            "status": st,
+            "errors": errs,
+            "warnings": warns,
+        }
+
+    # 4. COTS 3D Real-Mesh Clearance Gate (cockpit-manifest.json with cots_model)
+    cockpit_manifest: Path | None = artifacts["cockpit_manifest"]
+    if cockpit_manifest is not None and _manifest_has_cots_models(cockpit_manifest):
+        raw_cots = run_cots_clearance_gate(cockpit_manifest)
+        st, errs, warns = _normalize_gate_result(raw_cots)
+        gates["cots_clearance_gate"] = {
+            "status": st,
+            "errors": errs,
+            "warnings": warns,
+        }
+
+    # 5. Budget Gate (only when explicit budget-spec.json is present)
+    if artifacts["budget_spec"] is not None:
+        raw_bud = run_budget_gate(project_dir)
+        st, errs, warns = _normalize_gate_result(raw_bud)
+        gates["budget_gate"] = {
+            "status": st,
+            "errors": errs,
+            "warnings": warns,
+        }
+
+    # 6. Firmware Gate (firmware/ + mech-spec + pinmap cross-check)
     if artifacts["firmware_dir"] is not None:
         raw_fw = run_firmware_gate(
             project_dir,
@@ -361,7 +460,7 @@ def run_fab_check(
             "source_count": raw_fw.get("source_count", 0),
         }
 
-    # 4. Pinmap Gate
+    # 7. Pinmap Gate
     if artifacts["pinmap"] is not None:
         raw_pm = evaluate_pinmap(
             artifacts["pinmap"],
@@ -376,7 +475,7 @@ def run_fab_check(
             "warnings": warns,
         }
 
-    # 5. Wiring Gate
+    # 8. Wiring Gate
     if artifacts["wiring_manifest"] is not None:
         wm_data = json.loads(artifacts["wiring_manifest"].read_text(encoding="utf-8"))
         raw_wm = evaluate_wiring_manifest(wm_data)
@@ -387,7 +486,7 @@ def run_fab_check(
             "warnings": warns,
         }
 
-    # 6. Laser Gate
+    # 9. Laser Gate
     if artifacts["laser_spec"] is not None:
         ls_data = json.loads(artifacts["laser_spec"].read_text(encoding="utf-8"))
         raw_ls = check_laser_spec(ls_data)
@@ -398,7 +497,20 @@ def run_fab_check(
             "warnings": warns,
         }
 
-    # 7. Cockpit Gate
+    # 10. Domain-Pack Spec Gates (power, iot, audio, optics, thermal, outdoor, cnc)
+    domain_fn_map = {name: fn for name, _fname, fn in DOMAIN_SPEC_GATES}
+    for gate_name, spec_path in artifacts["domain_specs"].items():
+        spec_data = json.loads(spec_path.read_text(encoding="utf-8"))
+        raw_dom = domain_fn_map[gate_name](spec_data)
+        st, errs, warns = _normalize_gate_result(raw_dom)
+        gates[gate_name] = {
+            "status": st,
+            "errors": errs,
+            "warnings": warns,
+            "spec_file": spec_path.name,
+        }
+
+    # 11. Cockpit & Package Link Gates
     if artifacts["cockpit_html"] is not None:
         raw_ck = audit_cockpit_html(artifacts["cockpit_html"])
         st, errs, warns = _normalize_gate_result(raw_ck)
@@ -406,6 +518,13 @@ def run_fab_check(
             "status": st,
             "errors": errs,
             "warnings": warns,
+        }
+        raw_pkg = check_html_links(artifacts["cockpit_html"])
+        st_p, errs_p, warns_p = _normalize_gate_result(raw_pkg)
+        gates["package_gate"] = {
+            "status": st_p,
+            "errors": errs_p,
+            "warnings": warns_p,
         }
 
     # Overall aggregation
@@ -456,6 +575,35 @@ def run_fab_check(
     }
 
 
+def render_markdown_report(report: dict[str, Any]) -> str:
+    """Render a compact Markdown verification table suitable for PRs or Cockpit docs."""
+    s = report["summary"]
+    lines = [
+        f"# Fab Check Report — {report['overall_status']} (`{report['evidence_level']}`)",
+        "",
+        f"- **Project**: `{report['project_dir']}`",
+        f"- **Gates Run**: {s['gates_run']} ({s['gates_passed']} PASS / {s['gates_warned']} WARN / {s['gates_failed']} FAIL)",
+        f"- **E3 Measurements**: {report['e3_measurements_count']}",
+        "",
+        "| Gate | Status | Errors | Warnings |",
+        "|---|---|---:|---:|",
+    ]
+    for name, g in report["gates"].items():
+        lines.append(f"| `{name}` | **{g['status']}** | {len(g['errors'])} | {len(g['warnings'])} |")
+
+    issues: list[str] = []
+    for name, g in report["gates"].items():
+        for e in g["errors"]:
+            issues.append(f"- **[FAIL] `{name}`**: {e}")
+        for w in g["warnings"]:
+            issues.append(f"- **[WARN] `{name}`**: {w}")
+    if issues:
+        lines.append("")
+        lines.append("## Findings")
+        lines.extend(issues)
+    return "\n".join(lines) + "\n"
+
+
 def _print_human_report(report: dict[str, Any]) -> None:
     s = report["summary"]
     print(
@@ -480,6 +628,7 @@ def main() -> int:
     parser.add_argument("--allow-supports", action="store_true", help="Pass --allow-supports to dfm_gate")
     parser.add_argument("--print-orientations", default=None, help="Explicit JSON file for dfm_gate print orientations")
     parser.add_argument("--out", default=None, help="Optional output path for fab-check-report.json")
+    parser.add_argument("--md-out", default=None, help="Optional output path for Markdown summary report")
     parser.add_argument("--json", action="store_true", help="Print JSON report to stdout")
     parser.add_argument(
         "--record-e3",
@@ -518,6 +667,11 @@ def main() -> int:
         out_p = Path(args.out)
         out_p.parent.mkdir(parents=True, exist_ok=True)
         out_p.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    if args.md_out:
+        md_p = Path(args.md_out)
+        md_p.parent.mkdir(parents=True, exist_ok=True)
+        md_p.write_text(render_markdown_report(report), encoding="utf-8")
 
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))

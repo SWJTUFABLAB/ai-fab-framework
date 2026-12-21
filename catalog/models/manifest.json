@@ -3,11 +3,11 @@
   "generated_by": "tools/fab_models/batch_convert.py",
   "coordinate_system": "glb: glTF 2.0 Y-Up bottom-center mm; ai-df Z-Up via (x, -z, y)",
   "summary": {
-    "total": 81,
-    "pass": 71,
+    "total": 85,
+    "pass": 75,
     "warn": 10,
     "fail": 0,
-    "total_glb_mb": 14.02
+    "total_glb_mb": 14.07
   },
   "models": [
     {
@@ -371,6 +371,29 @@
       "compliance_status": "PASS"
     },
     {
+      "id": "buck-mp1584",
+      "vendor": "generic",
+      "category": "power",
+      "sku": "",
+      "glb": "generic/buck-mp1584/buck-mp1584.glb",
+      "meta": "generic/buck-mp1584/buck-mp1584.meta.json",
+      "bbox_zup_mm": [
+        22.0,
+        17.0,
+        4.2
+      ],
+      "glb_size_kb": 20.2,
+      "glb_tris": 228,
+      "materials": 4,
+      "ports": [
+        "IN_POS",
+        "IN_NEG",
+        "OUT_POS",
+        "OUT_NEG"
+      ],
+      "compliance_status": "PASS"
+    },
+    {
       "id": "bus-servo-driver-board-xiao",
       "vendor": "seeed",
       "category": "shield",
@@ -444,6 +467,35 @@
       "materials": 8,
       "ports": [],
       "compliance_status": "WARN"
+    },
+    {
+      "id": "driver-drv8833",
+      "vendor": "generic",
+      "category": "driver",
+      "sku": "",
+      "glb": "generic/driver-drv8833/driver-drv8833.glb",
+      "meta": "generic/driver-drv8833/driver-drv8833.meta.json",
+      "bbox_zup_mm": [
+        18.5,
+        16.0,
+        3.2
+      ],
+      "glb_size_kb": 15.02,
+      "glb_tris": 168,
+      "materials": 3,
+      "ports": [
+        "AIN1",
+        "AIN2",
+        "BIN1",
+        "BIN2",
+        "GND",
+        "VM",
+        "AOUT1",
+        "AOUT2",
+        "BOUT1",
+        "BOUT2"
+      ],
+      "compliance_status": "PASS"
     },
     {
       "id": "epaper-breakout-board-xiao",
@@ -669,6 +721,31 @@
       "compliance_status": "WARN"
     },
     {
+      "id": "ina219-current-sensor",
+      "vendor": "generic",
+      "category": "sensor",
+      "sku": "",
+      "glb": "generic/ina219-current-sensor/ina219-current-sensor.glb",
+      "meta": "generic/ina219-current-sensor/ina219-current-sensor.meta.json",
+      "bbox_zup_mm": [
+        25.5,
+        22.3,
+        11.2
+      ],
+      "glb_size_kb": 12.64,
+      "glb_tris": 120,
+      "materials": 5,
+      "ports": [
+        "VCC",
+        "GND",
+        "SCL",
+        "SDA",
+        "VIN_NEG",
+        "VIN_POS"
+      ],
+      "compliance_status": "PASS"
+    },
+    {
       "id": "l76k-gnss-module-xiao",
       "vendor": "seeed",
       "category": "shield",
@@ -702,6 +779,28 @@
       "glb_tris": 7882,
       "materials": 8,
       "ports": [],
+      "compliance_status": "PASS"
+    },
+    {
+      "id": "limit-switch-kw12",
+      "vendor": "generic",
+      "category": "switch",
+      "sku": "",
+      "glb": "generic/limit-switch-kw12/limit-switch-kw12.glb",
+      "meta": "generic/limit-switch-kw12/limit-switch-kw12.meta.json",
+      "bbox_zup_mm": [
+        20.0,
+        6.5,
+        15.6
+      ],
+      "glb_size_kb": 8.36,
+      "glb_tris": 72,
+      "materials": 4,
+      "ports": [
+        "COM",
+        "NO",
+        "NC"
+      ],
       "compliance_status": "PASS"
     },
     {

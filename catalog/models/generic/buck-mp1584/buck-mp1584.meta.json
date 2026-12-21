@@ -1,0 +1,103 @@
+{
+  "id": "buck-mp1584",
+  "vendor": "generic",
+  "category": "power",
+  "sku": "",
+  "display_name": "MP1584EN Mini 3A DC-DC Buck Converter (22x17x4.2 mm)",
+  "source_step": "parametric_stdlib_builder",
+  "generator": "tools/fab_wiring/cots_glb_builder.py",
+  "coordinate_system": {
+    "glb": "gltf_y_up_bottom_center_mm",
+    "envelope_stl": "aidf_z_up_bottom_center_mm"
+  },
+  "bbox_zup_mm": [
+    22.0,
+    17.0,
+    4.2
+  ],
+  "bbox_gltf_xyz_mm": [
+    22.0,
+    4.2,
+    17.0
+  ],
+  "bounds_zup_min_mm": [
+    -11.0,
+    -8.5,
+    0.0
+  ],
+  "bounds_zup_max_mm": [
+    11.0,
+    8.5,
+    4.2
+  ],
+  "glb_tris": 228,
+  "glb_size_kb": 20.2,
+  "materials": 4,
+  "ports": [
+    {
+      "id": "IN_POS",
+      "aliases": [
+        "IN+",
+        "VIN",
+        "VBAT"
+      ],
+      "pos_mm": [
+        -9.2,
+        5.5,
+        1.8
+      ],
+      "axis": "+z",
+      "kind": "power"
+    },
+    {
+      "id": "IN_NEG",
+      "aliases": [
+        "IN-",
+        "GND_IN",
+        "GND"
+      ],
+      "pos_mm": [
+        -9.2,
+        -5.5,
+        1.8
+      ],
+      "axis": "+z",
+      "kind": "gnd"
+    },
+    {
+      "id": "OUT_POS",
+      "aliases": [
+        "OUT+",
+        "VOUT",
+        "5V"
+      ],
+      "pos_mm": [
+        9.2,
+        5.5,
+        1.8
+      ],
+      "axis": "+z",
+      "kind": "power"
+    },
+    {
+      "id": "OUT_NEG",
+      "aliases": [
+        "OUT-",
+        "GND_OUT"
+      ],
+      "pos_mm": [
+        9.2,
+        -5.5,
+        1.8
+      ],
+      "axis": "+z",
+      "kind": "gnd"
+    }
+  ],
+  "compliance": {
+    "status": "PASS",
+    "warnings": [],
+    "errors": [],
+    "calibration_source": "parametric_geometry_exact"
+  }
+}

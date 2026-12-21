@@ -299,7 +299,9 @@ def run_diagnostics(profile: str | None = None) -> dict[str, Any]:
             "READY (runtime stdlib + trimesh ingestion)" if has_trimesh
             else "RUNTIME_READY (install trimesh/cadquery for new STEP ingestion)"
         ),
-        "dfm_gate (2-Manifold STL & Z-Buffer PNG)": "READY" if py_ok else "BLOCKED",
+        "dfm_gate (2-Manifold STL, Print Orientations & Z-Buffer PNG)": "READY" if py_ok else "BLOCKED",
+        "fab_cad (enclosure_primitives + mech_primitives + laser_primitives)": "READY" if py_ok else "BLOCKED",
+        "fab_check (Unified 18-Gate Orchestrator & E3 Caliper Writeback)": "READY" if py_ok else "BLOCKED",
         "cots_clearance_gate (Real-Mesh GLB Collision, Port Corridor & Insertion)": (
             "READY" if (py_ok and cots_3d_count > 0) else "BLOCKED"
         ),

@@ -209,6 +209,22 @@ class TestFabCheck(unittest.TestCase):
             by_feat = {m["feature"]: m for m in data["measurements"]}
             self.assertAlmostEqual(by_feat["bore_d5"]["measured_mm"], 5.10, places=3)
 
+    def test_domain_spec_discovery_and_markdown_render(self) -> None:
+        from tools.fab_gates.fab_check import render_markdown_report
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "design").mkdir(parents=True)
+            # Minimal thermal-spec.json that triggers thermal_gate
+            (root / "design" / "thermal-spec.json").write_text(
+                json.dumps({"total_power_w": 0.5, "ambient_c": 25.0, "max_surface_c": 45.0}),
+                encoding="utf-8",
+            )
+            res = run_fab_check(root)
+            self.assertIn("thermal_gate", res["gates"])
+            md = render_markdown_report(res)
+            self.assertIn("# Fab Check Report", md)
+            self.assertIn("`thermal_gate`", md)
+
 
 if __name__ == "__main__":
     unittest.main()
