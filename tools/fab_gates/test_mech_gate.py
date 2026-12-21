@@ -1127,6 +1127,34 @@ class DrivetrainCouplingAndSnapDeadlockTests(unittest.TestCase):
         rep_ok = check_mech_spec(spec)
         self.assertEqual(rep_ok["status"], "PASS", rep_ok["failures"])
 
+    def test_bom_fastener_clearance_qty_and_set_screw_crosscheck(self) -> None:
+        import tempfile
+        spec = pass_fixture()
+        spec["fasteners"] = [
+            {"name": "motor_clamp", "thread": "M3", "qty": 2, "clearance_hole_d_mm": 2.7},
+            {"name": "pinion_lock", "thread": "M3", "qty": 2, "kind": "set_screw"},
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            bom = Path(td) / "bom.csv"
+            bom.write_text("item,qty,notes\nM3x8 screw,2,cover only\n", encoding="utf-8")
+            rep = check_mech_spec(spec, bom_path=bom)
+            self.assertEqual(rep["status"], "FAIL")
+            self.assertIn("MECH-BOM-01", self._fail_rules(rep))
+            joined = " ".join(rep["failures"])
+            self.assertIn("too small for M3", joined)
+            self.assertIn("set_screw", joined)
+            self.assertIn("only lists 2x", joined)
+
+            # Fix clearance hole, thread, and BOM quantities -> PASS
+            spec["fasteners"][0]["thread"] = "M2.5"
+            spec["fasteners"][0]["clearance_hole_d_mm"] = 2.8
+            bom.write_text(
+                "item,qty,notes\nINA219 current sensor,1,stall protection\nM2.5x10 screw,2,motor clamp\nM3x4 紧定顶丝,2,pinion and knob\n",
+                encoding="utf-8",
+            )
+            rep_ok = check_mech_spec(spec, bom_path=bom)
+            self.assertEqual(rep_ok["status"], "PASS", rep_ok["failures"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -973,6 +973,9 @@ def _check_bom_crosscheck(
     failures: list[str],
     warnings: list[str],
     evaluated: set[str],
+    *,  # optional CAD fastener & bearing cross-checks (MECH-BOM-01)
+    fasteners: list[Any] | None = None,
+    bearings: list[Any] | None = None,
 ) -> dict[str, Any]:
     res: dict[str, Any] = {"bom_path": str(bom_path), "checked": False, "row_count": 0}
     if not bom_path.is_file():
@@ -1018,6 +1021,79 @@ def _check_bom_crosscheck(
                 _name(raw, "cable_passages[" + str(idx) + "]") + ": declares slip_ring=true but bom.csv has no slip ring.",
                 "E1_datasheet",
             )
+
+    # MECH-BOM-01: CAD fastener clearance & BOM quantity / set-screw cross-check (LSN-0039)
+    import re as _re
+    set_screw_tokens = ("set screw", "set-screw", "grub screw", "顶丝", "紧定")
+    has_set_screw_bom = any(tok in blob for tok in set_screw_tokens)
+    res["has_set_screw_bom"] = has_set_screw_bom
+
+    for idx, raw in enumerate(bearings or []):
+        if not isinstance(raw, dict):
+            continue
+        tc = str(raw.get("torque_coupling", "")).strip().lower()
+        if tc == "set_screw" and not has_set_screw_bom:
+            evaluated.add("MECH-BOM-01")
+            _fail(
+                failures, "MECH-BOM-01",
+                _name(raw, "bearings_and_shafts[" + str(idx) + "]") + ": declares torque_coupling='set_screw' "
+                "but bom.csv lists no set screw / grub screw / 顶丝.",
+                "E1_datasheet",
+            )
+
+    if isinstance(fasteners, list) and fasteners:
+        evaluated.add("MECH-BOM-01")
+        # Aggregate BOM quantities by metric thread size (e.g. m2, m2.5, m3, m4, m5)
+        bom_qty_by_thread: dict[str, int] = {}
+        thread_re = _re.compile(r"\b(m\d+(?:\.\d+)?)(?=\b|[x×\s\-])", _re.IGNORECASE)
+        for r in rows:
+            row_txt = " ".join(str(r.get(k, "")) for k in ("item", "name", "part", "notes", "description"))
+            m_th = thread_re.search(row_txt)
+            if not m_th:
+                continue
+            th_key = m_th.group(1).lower()
+            try:
+                q_val = int(float(str(r.get("qty", r.get("quantity", "1"))).strip() or "1"))
+            except ValueError:
+                q_val = 1
+            bom_qty_by_thread[th_key] = bom_qty_by_thread.get(th_key, 0) + max(q_val, 0)
+        res["bom_fastener_qty_by_thread"] = bom_qty_by_thread
+
+        req_by_thread: dict[str, int] = {}
+        for idx, f in enumerate(fasteners):
+            if not isinstance(f, dict):
+                continue
+            flabel = _name(f, "fasteners[" + str(idx) + "]")
+            th_raw = str(f.get("thread", "")).strip().lower()
+            m_th = thread_re.search(th_raw)
+            th_key = m_th.group(1).lower() if m_th else ""
+            qty_req = int(f.get("qty", 1) or 1)
+            if th_key:
+                req_by_thread[th_key] = req_by_thread.get(th_key, 0) + max(qty_req, 0)
+                nom_d = float(th_key[1:])
+                clr_d = _as_float(f.get("clearance_hole_d_mm"))
+                if clr_d is not None and clr_d < nom_d + 0.10 - EPS:
+                    _fail(
+                        failures, "MECH-BOM-01",
+                        flabel + f": clearance_hole_d_mm={_fmt(clr_d, 2)} mm is too small for {th_key.upper()} "
+                        f"(nominal Ø{_fmt(nom_d, 1)} mm; require >= {_fmt(nom_d + 0.10, 2)} mm).",
+                        "E2_calc",
+                    )
+            fkind = str(f.get("kind", "")).strip().lower()
+            if fkind in ("set_screw", "grub_screw") and not has_set_screw_bom:
+                _fail(
+                    failures, "MECH-BOM-01",
+                    flabel + ": CAD fastener requires set_screw/grub_screw but bom.csv has no set screw / 顶丝 entry.",
+                    "E1_datasheet",
+                )
+        for th_key, req_q in req_by_thread.items():
+            bom_q = bom_qty_by_thread.get(th_key, 0)
+            if bom_q < req_q:
+                _fail(
+                    failures, "MECH-BOM-01",
+                    f"CAD fasteners require {req_q}x {th_key.upper()} screw(s) but bom.csv only lists {bom_q}x.",
+                    "E1_datasheet",
+                )
     return res
 
 
@@ -1752,7 +1828,11 @@ def check_mech_spec(
     )
 
     if bom_path is not None:
-        metrics["bom_crosscheck"] = _check_bom_crosscheck(actuators, sweeps, bom_path, failures, warnings, evaluated)
+        fasteners_list = spec.get("fasteners") if isinstance(spec.get("fasteners"), list) else []
+        metrics["bom_crosscheck"] = _check_bom_crosscheck(
+            actuators, sweeps, bom_path, failures, warnings, evaluated,
+            fasteners=fasteners_list, bearings=bearings,
+        )
 
     if stl_dir is not None:
         if kin_payload is None:
