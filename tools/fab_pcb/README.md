@@ -49,6 +49,7 @@ Optional flags:
 | `TACT_6X6` | 6×6 mm 4-pin tactile push switch |
 | `GROVE_4P_2MM` | 4-pin 2.0 mm pitch Grove / HY2.0 connector |
 | `JST_PH_<N>P` | N-pin 2.0 mm pitch JST-PH header (e.g. `JST_PH_2P`, `JST_PH_4P`) |
+| `JST_XH_<N>P` | N-pin 2.54 mm pitch JST-XH header (e.g. `JST_XH_5P` for 28BYJ-48 stepper) |
 | `HDR_1X<N>` | N-pin 2.54 mm pitch pin header (e.g. `HDR_1X4`, `HDR_1X6`) |
 | `SCREW_TERM_2P` | 2-pin 5.08 mm screw terminal |
 | `TEST_POINT` | 1.2 mm SMD test pad |

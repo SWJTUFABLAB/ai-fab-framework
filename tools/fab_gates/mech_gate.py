@@ -654,6 +654,27 @@ def _check_bearings(
                         label + ": slide-fit diametral clearance " + _fmt(clearance)
                         + " mm > 0.40 mm (0.20 mm per side); shaft will wobble.",
                     )
+        elif fit == "fdm_bearing_seat":
+            wall = _num(item, "housing_wall_mm", label, rule, failures, strictly_positive=True)
+            if wall is not None and wall < SEAT_WALL_MIN_MM - EPS:
+                _fail(failures, rule, label + ": bearing seat wall " + _fmt(wall, 2) + " mm < 2.4 mm; FDM seat may crack.")
+            if nominal is not None and hole is not None:
+                clearance = hole - nominal
+                rep["seat_clearance_mm"] = round(clearance, 5)
+                if clearance < PRESS_ALLOWANCE_BAND[0] - EPS:
+                    _fail(
+                        failures, rule,
+                        label + ": FDM bearing seat clearance " + _fmt(clearance)
+                        + " mm < +0.05 mm (hole " + _fmt(hole, 2) + " vs OD " + _fmt(nominal, 2)
+                        + " mm); negative/zero clearance in FDM shrinks tight and cracks PETG/PLA housings "
+                        "(use bearing_608zz_seat_spec, e.g. +0.16..+0.20 mm).",
+                    )
+                elif clearance > PRESS_ALLOWANCE_BAND[1] + EPS:
+                    _fail(
+                        failures, rule,
+                        label + ": FDM bearing seat clearance " + _fmt(clearance)
+                        + " mm > +0.25 mm; bearing outer ring will spin loose.",
+                    )
         elif fit == "bearing_press":
             wall = _num(item, "housing_wall_mm", label, rule, failures, strictly_positive=True)
             if wall is not None and wall < SEAT_WALL_MIN_MM - EPS:
@@ -673,8 +694,17 @@ def _check_bearings(
                         label + ": press allowance " + _fmt(allowance)
                         + " mm > 0.25 mm; insertion will crack the FDM housing.",
                     )
+                else:
+                    mat_blob = (str(item.get("material", "")) + " " + str(item.get("note", ""))).lower()
+                    if any(tok in mat_blob for tok in ("petg", "pla", "abs", "asa", "fdm", "3d")):
+                        _warn(
+                            warnings, rule,
+                            label + ": bearing_press uses negative clearance (" + _fmt(hole, 2) + " < "
+                            + _fmt(nominal, 2) + " mm) in FDM plastic; this shrinks tight and risks cracking "
+                            "— prefer fit_type='fdm_bearing_seat' (+0.16..+0.20 mm via bearing_608zz_seat_spec).",
+                        )
         else:
-            _fail(failures, rule, label + ".fit_type must be fdm_shaft_slide/bearing_press.", "E1_datasheet")
+            _fail(failures, rule, label + ".fit_type must be fdm_shaft_slide/fdm_bearing_seat/bearing_press.", "E1_datasheet")
     return reports
 
 
@@ -1080,12 +1110,24 @@ def _check_bom_crosscheck(
                         "E2_calc",
                     )
             fkind = str(f.get("kind", "")).strip().lower()
-            if fkind in ("set_screw", "grub_screw") and not has_set_screw_bom:
-                _fail(
-                    failures, "MECH-BOM-01",
-                    flabel + ": CAD fastener requires set_screw/grub_screw but bom.csv has no set screw / 顶丝 entry.",
-                    "E1_datasheet",
-                )
+            if fkind in ("set_screw", "grub_screw"):
+                if not has_set_screw_bom:
+                    _fail(
+                        failures, "MECH-BOM-01",
+                        flabel + ": CAD fastener requires set_screw/grub_screw but bom.csv has no set screw / 顶丝 entry.",
+                        "E1_datasheet",
+                    )
+                hub_t = _as_float(f.get("hub_thickness_mm") or f.get("part_thickness_mm"))
+                if th_key and hub_t is not None:
+                    nom_d = float(th_key[1:])
+                    min_hub_t = nom_d + 1.5
+                    if hub_t < min_hub_t - EPS:
+                        _fail(
+                            failures, "MECH-BOM-01",
+                            flabel + f": radial {th_key.upper()} set screw requires hub/part thickness >= "
+                            f"{_fmt(min_hub_t, 1)} mm (got {_fmt(hub_t, 2)} mm); screw pilot will punch through walls.",
+                            "E2_calc",
+                        )
         for th_key, req_q in req_by_thread.items():
             bom_q = bom_qty_by_thread.get(th_key, 0)
             if bom_q < req_q:

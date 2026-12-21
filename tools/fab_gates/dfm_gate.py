@@ -695,6 +695,19 @@ def run_dfm_gate(
                     "protrusion_mm": round(f["max_radius_xy_mm"] - max_radius_mm, 2),
                 })
 
+    extreme_overhang_parts = []
+    for p in unsupported_flat_overhang_parts:
+        fname_l = p["file"].lower()
+        is_gear_part = any(tok in fname_l for tok in ("gear", "pinion", "rack", "sprocket"))
+        max_a = p["max_island_area_mm2"]
+        if max_a >= 1500.0 or (is_gear_part and max_a >= 500.0):
+            extreme_overhang_parts.append({
+                "file": p["file"],
+                "max_island_area_mm2": max_a,
+                "is_gear_part": is_gear_part,
+                "reason": "gear_overhang_ge_500mm2" if (is_gear_part and max_a >= 500.0) else "extreme_island_ge_1500mm2",
+            })
+
     if (
         total_open > 0
         or bad_normals
@@ -702,6 +715,7 @@ def run_dfm_gate(
         or (disconnected_parts and not allow_multi_body)
         or (unsupported_flat_overhang_parts and not allow_supports)
         or (cantilever_overhang_rib_parts and not allow_supports)
+        or (extreme_overhang_parts and allow_supports)
     ):
         status = "FAIL"
     elif total_over2 > 0:
@@ -710,6 +724,17 @@ def run_dfm_gate(
         status = "PASS"
 
     hints: list[str] = []
+    if extreme_overhang_parts and allow_supports:
+        ex_items = [
+            f"{p['file']} (max={p['max_island_area_mm2']} mm2, {p['reason']})"
+            for p in extreme_overhang_parts
+        ]
+        hints.append(
+            f"EXTREME_FLAT_OVERHANG [FAIL]: {'; '.join(ex_items)}. Even with `--allow-supports`, "
+            "giant horizontal overhangs (>=1500 mm2) or gear/pinion flat overhangs (>=500 mm2) ruin "
+            "tooth accuracy and trap dense supports; split multi-wall frames or separate gears from long shafts "
+            "so they print flat without supports."
+        )
     if unsupported_flat_overhang_parts and not allow_supports:
         fo_items = []
         for p in unsupported_flat_overhang_parts:

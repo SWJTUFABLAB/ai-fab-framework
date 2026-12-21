@@ -133,6 +133,45 @@ class TestKiCadGate(unittest.TestCase):
             good = kg.check_pcb_bom_footprint_parity(pcb)
             self.assertEqual(good["status"], "PASS", good["mismatches"])
 
+    def test_pcb_bom_footprint_parity_catches_connector_pitch_mismatch_and_jst_xh(self) -> None:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fab_pcb"))
+        import footprints as fp_lib
+        xh = fp_lib.get_footprint_def("JST_XH_5P")
+        self.assertEqual(xh.fp_id, "FabPCB:JST_XH_5P")
+        self.assertEqual(len(xh.pads), 5)
+        self.assertAlmostEqual(xh.pads[1].lx - xh.pads[0].lx, 2.54, places=2)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            pcb_dir = root / "electronics" / "pcb"
+            pcb_dir.mkdir(parents=True)
+            pcb = pcb_dir / "carrier.kicad_pcb"
+            pcb.write_text("(kicad_pcb (version 20240108))\n", encoding="utf-8")
+            (pcb_dir / "carrier-jlcpcb-bom.csv").write_text(
+                "Comment,Designator,Footprint,LCSC Part #\n"
+                "28BYJ48_COIL,J4,JST_PH_5P,\n"
+                "SCD41_I2C,J2,PinHeader_1x4_P2.54mm,\n",
+                encoding="utf-8",
+            )
+            (root / "bom.csv").write_text(
+                "item,qty,notes\n"
+                "28BYJ-48 stepper,1,J4 XH-5P motor plug\n"
+                "SCD41 CO2 (PH2.0-4P),1,J2 I2C sensor\n",
+                encoding="utf-8",
+            )
+            bad = kg.check_pcb_bom_footprint_parity(pcb)
+            self.assertEqual(bad["status"], "FAIL")
+            self.assertEqual(len(bad["mismatches"]), 2)
+
+            (pcb_dir / "carrier-jlcpcb-bom.csv").write_text(
+                "Comment,Designator,Footprint,LCSC Part #\n"
+                "28BYJ48_COIL,J4,JST_XH_5P,\n"
+                "SCD41_I2C,J2,Grove_HY2.0_4P,\n",
+                encoding="utf-8",
+            )
+            good = kg.check_pcb_bom_footprint_parity(pcb)
+            self.assertEqual(good["status"], "PASS", good["mismatches"])
+
 
 if __name__ == "__main__":
     unittest.main()

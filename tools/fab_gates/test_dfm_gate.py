@@ -164,6 +164,15 @@ class TestDfmFlatOverhangGate(unittest.TestCase):
                 {"floating_boss_rib.stl": (0.0, -90.0, 0.0)},
             )
 
+    def test_extreme_overhang_fails_even_with_allow_supports(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            # Gear part with 30x25 = 750 mm2 elevated overhang (>=500 mm2 for gear) -> FAIL even with allow_supports
+            tris = _box_tris(0, 0, 0, 40, 40, 2) + _box_tris(5, 5, 10, 35, 30, 14)
+            p = _write_stl(Path(td) / "output_shaft_gear.stl", tris)
+            res = dfm_gate.run_dfm_gate([p], allow_multi_body=True, allow_supports=True)
+            self.assertEqual(res["status"], "FAIL")
+            self.assertTrue(any("EXTREME_FLAT_OVERHANG" in h for h in res["mechanical_checklist_hints"]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -219,6 +219,21 @@ def get_footprint_def(fp_type: str, custom_spec: dict[str, Any] | None = None) -
             pads, _rect_silk(bw, bh), (pads[0].lx, -bh / 2.0 - 0.8), (0.0, -(bh / 2.0 + 1.6)),
         )
 
+    m_xh = re.match(r"^(?:JST_)?XH_(\d+)P?$", key)
+    if m_xh:
+        n = int(m_xh.group(1))
+        pitch = 2.54
+        pads = [
+            PadSpec(str(i + 1), round((i - (n - 1) / 2.0) * pitch, 2), 0.0, 1.65, 1.65, "thru_hole", "circle", 1.0)
+            for i in range(n)
+        ]
+        bw = (n - 1) * pitch + 4.9
+        bh = 5.75
+        return FootprintDef(
+            f"FabPCB:JST_XH_{n}P", bw, bh, bw + 0.8, bh + 0.8,
+            pads, _rect_silk(bw, bh), (pads[0].lx, -bh / 2.0 - 0.8), (0.0, -(bh / 2.0 + 1.6)),
+        )
+
     m_hdr = re.match(r"^HDR_1X(\d+)$", key)
     if m_hdr:
         n = int(m_hdr.group(1))
@@ -254,7 +269,7 @@ def get_footprint_def(fp_type: str, custom_spec: dict[str, Any] | None = None) -
     raise ValueError(
         f"Unknown footprint type '{fp_type}'. Supported: XIAO_DIP14, SMD_0805, SMD_0603, SMD_1206, "
         "SOD_123, SOT23_3, WS2812B_5050, EC11_ENCODER, TACT_6X6, GROVE_4P_2MM, JST_PH_<N>P, "
-        "HDR_1X<N>, SCREW_TERM_2P, TEST_POINT, MOUNT_M2, MOUNT_M2P5, MOUNT_M3, or CUSTOM."
+        "JST_XH_<N>P, HDR_1X<N>, SCREW_TERM_2P, TEST_POINT, MOUNT_M2, MOUNT_M2P5, MOUNT_M3, or CUSTOM."
     )
 
 

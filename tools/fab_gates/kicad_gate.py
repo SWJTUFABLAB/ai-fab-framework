@@ -165,7 +165,7 @@ def check_layer_routing_and_pileup(pcb_path: Path) -> dict[str, Any]:
 
 
 def _extract_pkg_tokens(text: str) -> dict[str, set[str]]:
-    """Extract normalized SMD passive and IC package tokens grouped by family."""
+    """Extract normalized SMD passive, IC package, and connector series/pitch tokens."""
     t = text.upper()
     smd_sizes = set(re.findall(r"(?<![0-9])(0402|0603|0805|1206|1210)(?![0-9])", t))
     ic_pkgs: set[str] = set()
@@ -174,14 +174,23 @@ def _extract_pkg_tokens(text: str) -> dict[str, set[str]]:
         ic_pkgs.add(f"{norm_fam}-{pins}")
     for fam, num in re.findall(r"(?<![A-Z0-9])(SOT|SOD)[-_\s]?(23|89|223|123|323)(?![0-9])", t):
         ic_pkgs.add(f"{fam}-{num}")
-    return {"smd": smd_sizes, "ic": ic_pkgs}
+
+    conn_series: set[str] = set()
+    if re.search(r"(?<![A-Z0-9])(?:JST[-_\s]?)?XH[-_\s]?(?:\d+P?|2\.54)", t):
+        conn_series.add("XH-2.54")
+    if re.search(r"(?<![A-Z0-9])(?:JST[-_\s]?PH|PH[-_]?2\.0|HY[-_]?2\.0|GROVE)(?![A-Z])", t):
+        conn_series.add("PH-2.0")
+    if re.search(r"(?<![A-Z0-9])(?:PINHEADER|HDR[-_\s]?1X\d+|DUPONT|排针)", t):
+        conn_series.add("HDR-2.54")
+
+    return {"smd": smd_sizes, "ic": ic_pkgs, "conn": conn_series}
 
 
 def check_pcb_bom_footprint_parity(
     pcb_path: Path,
     project_bom_path: Path | None = None,
 ) -> dict[str, Any]:
-    """PCB-BOM-01: Cross-check PCB JLCPCB BOM footprints against project bom.csv (pure Python)."""
+    """PCB-BOM-01: Cross-check PCB JLCPCB BOM footprints (IC/SMD/connectors) against project bom.csv."""
     import csv as _csv
 
     pcb_dir = pcb_path.parent
@@ -224,7 +233,7 @@ def check_pcb_bom_footprint_parity(
         des_raw = str(pr.get("Designator", pr.get("designator", ""))).strip()
         comment = str(pr.get("Comment", pr.get("comment", ""))).strip()
         pcb_pkgs = _extract_pkg_tokens(fp)
-        if not pcb_pkgs["smd"] and not pcb_pkgs["ic"]:
+        if not pcb_pkgs["smd"] and not pcb_pkgs["ic"] and not pcb_pkgs["conn"]:
             continue
         checked += 1
         des_list = [d.strip() for d in re.split(r"[,;\s]+", des_raw) if d.strip()]
@@ -248,6 +257,12 @@ def check_pcb_bom_footprint_parity(
                 mismatches.append(
                     f"PCB-BOM-01 [{des_raw or comment}]: PCB footprint '{fp}' uses package "
                     f"{sorted(pcb_pkgs['ic'])} but bom.csv specifies {sorted(bom_pkgs['ic'])}."
+                )
+            if pcb_pkgs["conn"] and bom_pkgs["conn"] and pcb_pkgs["conn"].isdisjoint(bom_pkgs["conn"]):
+                mismatches.append(
+                    f"PCB-BOM-01 [{des_raw or comment}]: PCB footprint '{fp}' uses connector "
+                    f"{sorted(pcb_pkgs['conn'])} but bom.csv specifies {sorted(bom_pkgs['conn'])} "
+                    "(connector series/pitch mismatch, e.g. XH 2.54mm vs PH 2.0mm)."
                 )
 
     return {

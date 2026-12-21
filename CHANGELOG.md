@@ -4,6 +4,15 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.17.2] - 2026-12-21
+
+### Fixed & Added (AeroDial test25 Root-Cause Pipeline Hardening)
+- **Catalog (`bearing-608zz-deep-groove.yaml`)**: Corrected FDM 608ZZ bearing seat tolerance from negative interference (`OD - 0.05~0.25 mm`) to positive FDM clearance (`OD + 0.16~0.20 mm`, e.g., `Ø22.16 mm` for PETG via `bearing_608zz_seat_spec`).
+- **PCB Footprints (`tools/fab_pcb/footprints.py`)**: Added native `JST_XH_<N>P` (2.54 mm pitch, 1.0 mm drill) footprint so 28BYJ-48 `XH-5P` harnesses no longer fall back to incompatible 2.0 mm `JST_PH_5P`.
+- **Gate (`PCB-BOM-01` in `kicad_gate.py`)**: Extended footprint parity check to validate connector series & pitch (`XH-2.54` vs `PH-2.0`/`HY2.0`/`Grove` vs `HDR-2.54` pin headers).
+- **Gate (`MECH-GEAR-04` & `MECH-BOM-01` in `mech_gate.py`)**: Added first-class `fdm_bearing_seat` positive-clearance fit type, FDM plastic negative-clearance warning on `bearing_press`, and radial set-screw minimum hub thickness validation (`>= nom_d + 1.5 mm`).
+- **Gate (`EXTREME_FLAT_OVERHANG` in `dfm_gate.py`)**: Blocked `--allow-supports` from downgrading giant overhangs (`>= 1500 mm2`) or gear/pinion overhangs (`>= 500 mm2`), enforcing split/flat-print geometry.
+
 ## [0.17.1] - 2026-12-21
 
 ### Added

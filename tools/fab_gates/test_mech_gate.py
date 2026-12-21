@@ -1155,6 +1155,32 @@ class DrivetrainCouplingAndSnapDeadlockTests(unittest.TestCase):
             rep_ok = check_mech_spec(spec, bom_path=bom)
             self.assertEqual(rep_ok["status"], "PASS", rep_ok["failures"])
 
+    def test_fdm_bearing_seat_and_set_screw_hub_thickness(self) -> None:
+        spec = pass_fixture()
+        spec["bearings_and_shafts"][0] = {
+            "name": "yaw_608_petg",
+            "fit_type": "fdm_bearing_seat",
+            "nominal_d_mm": 22.0,
+            "hole_d_mm": 21.85,
+            "housing_wall_mm": 3.0,
+        }
+        spec["fasteners"] = [
+            {"name": "pointer_hub_lock", "thread": "M3", "qty": 1, "kind": "set_screw", "hub_thickness_mm": 2.0},
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            bom = Path(td) / "bom.csv"
+            bom.write_text("item,qty,notes\nINA219 current sensor,1,stall\nM3x4 顶丝,2,set screw\n", encoding="utf-8")
+            rep_bad = check_mech_spec(spec, bom_path=bom)
+            self.assertEqual(rep_bad["status"], "FAIL")
+            self.assertIn("MECH-GEAR-04", self._fail_rules(rep_bad))
+            self.assertIn("MECH-BOM-01", self._fail_rules(rep_bad))
+
+            # Fix bore to +0.16 mm (22.16 mm) and pointer hub thickness to 5.5 mm -> PASS
+            spec["bearings_and_shafts"][0]["hole_d_mm"] = 22.16
+            spec["fasteners"][0]["hub_thickness_mm"] = 5.5
+            rep_ok = check_mech_spec(spec, bom_path=bom)
+            self.assertEqual(rep_ok["status"], "PASS", rep_ok["failures"] + rep_ok["warnings"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

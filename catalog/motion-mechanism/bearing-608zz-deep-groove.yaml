@@ -9,12 +9,12 @@ envelope_mm:
   outer_diameter: 22.0
   width: 7.0
   fillet_radius_min: 0.3
-  notes: "铬钢单列深沟球轴承，双面金属防尘盖（ZZ）；ID8 × OD22 × W7mm。FDM 轴承座孔 = OD − 0.05~0.25mm（压配过盈），外圈壁厚 ≥2.4mm。"
+  notes: "铬钢单列深沟球轴承，双面金属防尘盖（ZZ）；ID8 × OD22 × W7mm。FDM 轴承座孔应留正间隙 = OD + 0.16~0.20mm（PETG 推荐 Ø22.16mm / PLA 推荐 Ø22.20mm，直接调用 tools/fab_cad/mech_primitives.py 的 bearing_608zz_seat_spec），外圈壁厚 ≥2.4mm；禁止在冷态 FDM 塑料座上做负过盈（如 21.85mm），否则内孔收缩后会撑裂轴承座。"
 mounting_holes:
   pitch_mm: 0.0
   diameter_mm: 0.0
-  recommended_screw: "none（压配/滑配嵌入轴承座，另加轴向止口或压盖）"
-  notes: "无安装孔；靠轴承座外圈压配 + 轴向止口定位。冷压过盈建议 ≤0.15mm，更大过盈需加热打印件或改滑配 + 压盖。"
+  recommended_screw: "none（FDM 正间隙 snug_press 嵌入轴承座 + 轴向止口或压盖）"
+  notes: "无安装孔；FDM 塑料件用 fit_type='fdm_bearing_seat'（座孔 Ø22.16–22.20mm）+ 轴向止口/压盖定位；仅 CNC 金属件或加热扩孔场景才使用负过盈。"
 connector_keepout:
   type: "none"
   orientation: "n/a"
