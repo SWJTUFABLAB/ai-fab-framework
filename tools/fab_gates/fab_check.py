@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Unified Cross-Domain Hardware Verification Gate Orchestrator & E3 Caliper Writeback (v0.15).
+"""Unified Cross-Domain Hardware Verification Gate Orchestrator & E3 Caliper Writeback (v0.16).
 
 Auto-discovers project artifacts inside a hardware project workspace and runs all
-applicable deterministic gates in a single command (up to 18 gates):
+applicable deterministic gates in a single command (up to 19 gates):
   Core gates:
   - dfm_gate             (design/exports/*.stl + print orientations from guide/manifest.json)
   - mech_gate            (design/mech-spec.json + --stl-dir + --bom)
@@ -10,6 +10,7 @@ applicable deterministic gates in a single command (up to 18 gates):
   - pinmap_gate          (pinmap.yaml + optional wiring/firmware/cockpit cross-checks)
   - wiring_gate          (wiring-manifest.json)
   - laser_gate           (design/laser-spec.json)
+  - kicad_gate           (*.kicad_pcb DRC + *.kicad_sch ERC, read-only refill_zones=False)
   - cots_clearance_gate  (guide/cockpit-manifest.json with cots_model context_volumes)
   - assembly_gate        (design/assembly-spec.json)
   - budget_gate          (bom.csv + design/exports/*.stl when budget-spec.json or weight budget present)
@@ -19,6 +20,8 @@ applicable deterministic gates in a single command (up to 18 gates):
   - power_gate, iot_gate, audio_gate, optics_gate, thermal_gate, outdoor_gate, cnc_gate
 
 Also supports:
+  - `--slice-estimate`: estimates per-STL filament weight & print time via slicer_cli
+    (or honest `geometry_fallback_e2` when no local slicer CLI is installed).
   - `--record-e3 feature=measured_mm[:nominal_mm]`: writes physical caliper measurements
     into `design/caliper-e3.json` so evidence upgrades from `E2_calc` to `E3_measured`
     only when real measurements are recorded and no gate fails.
@@ -26,7 +29,7 @@ Also supports:
 
 Usage:
     python3 tools/fab_gates/fab_check.py <project_dir>
-    python3 tools/fab_gates/fab_check.py <project_dir> --out fab-check-report.json --md-out fab-check-report.md
+    python3 tools/fab_gates/fab_check.py <project_dir> --slice-estimate --out fab-check-report.json --md-out fab-check-report.md
     python3 tools/fab_gates/fab_check.py <project_dir> --record-e3 bore_d5=5.12:5.0 --e3-printer "Bambu Lab A1"
 """
 
@@ -43,6 +46,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from tools.adapters.slicer_cli.bridge import SlicerBridge, probe_slicer_cli
 from tools.fab_gates.assembly_gate import run_assembly_gate
 from tools.fab_gates.audio_gate import check_audio_spec
 from tools.fab_gates.budget_gate import run_budget_gate
@@ -52,6 +56,7 @@ from tools.fab_gates.cots_clearance_gate import run_gate as run_cots_clearance_g
 from tools.fab_gates.dfm_gate import load_print_orientations, run_dfm_gate
 from tools.fab_gates.firmware_gate import run_firmware_gate
 from tools.fab_gates.iot_gate import check_iot_spec
+from tools.fab_gates.kicad_gate import run_kicad_gate, run_schematic_gate
 from tools.fab_gates.laser_gate import check_laser_spec
 from tools.fab_gates.mech_gate import check_mech_spec
 from tools.fab_gates.optics_gate import check_optics_spec
@@ -182,6 +187,29 @@ def discover_project_artifacts(project_dir: Path) -> dict[str, Any]:
         root / "caliper-e3.json",
     ])
 
+    kicad_pcbs: list[Path] = []
+    kicad_schs: list[Path] = []
+    seen_kicad: set[Path] = set()
+    for cand_dir in (
+        root / "electronics" / "pcb",
+        root / "electronics" / "sch",
+        root / "electronics",
+        root / "pcb",
+        root,
+    ):
+        if not cand_dir.is_dir():
+            continue
+        for p in sorted(cand_dir.glob("*.kicad_pcb")):
+            rp = p.resolve()
+            if "backup" not in str(p).lower() and rp not in seen_kicad:
+                seen_kicad.add(rp)
+                kicad_pcbs.append(p)
+        for p in sorted(cand_dir.glob("*.kicad_sch")):
+            rp = p.resolve()
+            if "backup" not in str(p).lower() and rp not in seen_kicad:
+                seen_kicad.add(rp)
+                kicad_schs.append(p)
+
     domain_specs: dict[str, Path] = {}
     for gate_name, filename, _fn in DOMAIN_SPEC_GATES:
         found = _first_existing([root / "design" / filename, root / filename])
@@ -203,6 +231,8 @@ def discover_project_artifacts(project_dir: Path) -> dict[str, Any]:
         "pinmap": pinmap,
         "wiring_manifest": wiring_manifest,
         "laser_spec": laser_spec,
+        "kicad_pcbs": kicad_pcbs,
+        "kicad_schs": kicad_schs,
         "cockpit_html": cockpit_html,
         "caliper_e3": caliper_e3,
         "domain_specs": domain_specs,
@@ -338,6 +368,10 @@ def run_fab_check(
     *,
     allow_supports: bool = False,
     print_orientations_path: Path | None = None,
+    slice_estimate: bool = False,
+    slice_material: str = "petg",
+    slice_infill_pct: int = 15,
+    slice_layer_height_mm: float = 0.2,
 ) -> dict[str, Any]:
     """Run all applicable deterministic gates across a hardware project workspace."""
     artifacts = discover_project_artifacts(project_dir)
@@ -533,6 +567,122 @@ def run_fab_check(
             "warnings": warns_p,
         }
 
+    # 12. KiCad PCB DRC & Schematic ERC Gate (strictly read-only: refill_zones=False)
+    kicad_pcbs: list[Path] = artifacts["kicad_pcbs"]
+    kicad_schs: list[Path] = artifacts["kicad_schs"]
+    if kicad_pcbs or kicad_schs:
+        kc_errors: list[str] = []
+        kc_warnings: list[str] = []
+        kc_files: list[dict[str, Any]] = []
+        for pcb_path in kicad_pcbs:
+            raw_pcb = run_kicad_gate(pcb_path, refill_zones=False)
+            st_pcb = str(raw_pcb.get("status", "")).upper()
+            kc_files.append({
+                "file": pcb_path.name,
+                "type": "pcb",
+                "status": st_pcb,
+                "errors": int(raw_pcb.get("errors", 0) or 0),
+                "unconnected": int(raw_pcb.get("unconnected", 0) or 0),
+                "drill_hazards": int(raw_pcb.get("drill_hazards", 0) or 0),
+            })
+            if st_pcb == "FAIL":
+                if raw_pcb.get("error"):
+                    kc_errors.append(f"{pcb_path.name}: {raw_pcb['error']}")
+                else:
+                    detail_parts: list[str] = []
+                    for k in ("errors", "unconnected", "drill_hazards"):
+                        v = int(raw_pcb.get(k, 0) or 0)
+                        if v > 0:
+                            detail_parts.append(f"{k}={v}")
+                    ta = raw_pcb.get("trace_angles")
+                    if isinstance(ta, dict) and str(ta.get("status", "")).upper() == "FAIL":
+                        detail_parts.append(
+                            f"trace_angles(non45={ta.get('non_45_count', 0)},zigzags={ta.get('staircase_zigzags', 0)})"
+                        )
+                    suffix = f" ({', '.join(detail_parts)})" if detail_parts else ""
+                    kc_errors.append(f"{pcb_path.name}: PCB DRC failed{suffix}.")
+            elif st_pcb == "SKIPPED_NO_KICAD":
+                kc_warnings.append(f"{pcb_path.name}: kicad-cli not installed; PCB DRC skipped.")
+            if int(raw_pcb.get("silk_overlaps", 0) or 0) > 0:
+                kc_warnings.append(f"{pcb_path.name}: silk_overlaps={raw_pcb['silk_overlaps']}")
+            if int(raw_pcb.get("silk_over_copper", 0) or 0) > 0:
+                kc_warnings.append(f"{pcb_path.name}: silk_over_copper={raw_pcb['silk_over_copper']}")
+
+        for sch_path in kicad_schs:
+            raw_sch = run_schematic_gate(sch_path)
+            st_sch = str(raw_sch.get("status", "")).upper()
+            kc_files.append({
+                "file": sch_path.name,
+                "type": "sch",
+                "status": st_sch,
+                "errors": int(raw_sch.get("errors", 0) or 0),
+                "warnings": int(raw_sch.get("warnings", 0) or 0),
+            })
+            if st_sch == "FAIL":
+                if raw_sch.get("error"):
+                    kc_errors.append(f"{sch_path.name}: {raw_sch['error']}")
+                else:
+                    kc_errors.append(
+                        f"{sch_path.name}: Schematic ERC failed (errors={int(raw_sch.get('errors', 0) or 0)})."
+                    )
+            elif st_sch == "SKIPPED_NO_KICAD":
+                kc_warnings.append(f"{sch_path.name}: kicad-cli not installed; schematic ERC skipped.")
+            elif int(raw_sch.get("warnings", 0) or 0) > 0:
+                kc_warnings.append(f"{sch_path.name}: Schematic ERC warnings={raw_sch['warnings']}")
+
+        kc_status = "FAIL" if kc_errors else ("WARN" if kc_warnings else "PASS")
+        gates["kicad_gate"] = {
+            "status": kc_status,
+            "errors": kc_errors,
+            "warnings": kc_warnings,
+            "pcb_count": len(kicad_pcbs),
+            "sch_count": len(kicad_schs),
+            "files": kc_files,
+        }
+
+    # Optional Slicer CLI / E2 geometry fallback estimation
+    slice_estimates: dict[str, Any] | None = None
+    if slice_estimate and stl_files:
+        probe = probe_slicer_cli()
+        bridge = SlicerBridge(binary=probe.binary, flavor=probe.flavor)
+        parts_est: list[dict[str, Any]] = []
+        for stl_path in stl_files:
+            sr = bridge.slice_estimate(
+                stl_path,
+                material=slice_material,
+                layer_height_mm=slice_layer_height_mm,
+                infill_pct=slice_infill_pct,
+                allow_geometry_fallback=True,
+            )
+            m = sr.metrics
+            parts_est.append({
+                "file": stl_path.name,
+                "source": sr.source,
+                "filament_g": round(float(m.filament_used_g or 0.0), 2),
+                "time_sec": int(m.estimated_time_sec or 0),
+                "time_str": m.estimated_time_str or "n/a",
+                "layer_count": int(m.layer_count or 0),
+                "support_detected": bool(m.support_detected),
+            })
+        total_filament_g = round(sum(p["filament_g"] for p in parts_est), 2)
+        total_time_sec = sum(p["time_sec"] for p in parts_est)
+        hrs, rem = divmod(total_time_sec, 3600)
+        mins = rem // 60
+        total_time_str = f"{hrs}h {mins}m" if hrs > 0 else f"{mins}m"
+        sources = {p["source"] for p in parts_est}
+        agg_source = next(iter(sources)) if len(sources) == 1 else "mixed"
+        slice_estimates = {
+            "source": agg_source,
+            "slicer_flavor": probe.flavor,
+            "material": slice_material,
+            "infill_pct": slice_infill_pct,
+            "layer_height_mm": slice_layer_height_mm,
+            "total_filament_g": total_filament_g,
+            "total_time_sec": total_time_sec,
+            "total_time_str": total_time_str,
+            "parts": parts_est,
+        }
+
     # Overall aggregation
     passed = sum(1 for g in gates.values() if g["status"] == "PASS")
     warned = sum(1 for g in gates.values() if g["status"] == "WARN")
@@ -563,7 +713,7 @@ def run_fab_check(
 
     evidence_level = "E3_measured" if (e3_count > 0 and overall != "FAIL") else "E2_calc"
 
-    return {
+    result: dict[str, Any] = {
         "schema": "fab-check-report/v1",
         "project_dir": artifacts["project_dir"],
         "overall_status": overall,
@@ -579,6 +729,9 @@ def run_fab_check(
         },
         "gates": gates,
     }
+    if slice_estimates is not None:
+        result["slice_estimates"] = slice_estimates
+    return result
 
 
 def render_markdown_report(report: dict[str, Any]) -> str:
@@ -596,6 +749,24 @@ def render_markdown_report(report: dict[str, Any]) -> str:
     ]
     for name, g in report["gates"].items():
         lines.append(f"| `{name}` | **{g['status']}** | {len(g['errors'])} | {len(g['warnings'])} |")
+
+    se = report.get("slice_estimates")
+    if isinstance(se, dict) and se.get("parts"):
+        lines.append("")
+        lines.append(
+            f"## Slice Estimates (`{se['source']}` · {str(se['material']).upper()} · "
+            f"{se['infill_pct']}% infill · {se['layer_height_mm']}mm)"
+        )
+        lines.append("")
+        lines.append("| Part | Filament (g) | Est. Time | Layers | Source |")
+        lines.append("|---|---:|---|---:|---|")
+        for p in se["parts"]:
+            lines.append(
+                f"| `{p['file']}` | {p['filament_g']:.2f} | {p['time_str']} | {p['layer_count']} | `{p['source']}` |"
+            )
+        lines.append(
+            f"| **Total** | **{se['total_filament_g']:.2f}** | **{se['total_time_str']}** | — | `{se['source']}` |"
+        )
 
     issues: list[str] = []
     for name, g in report["gates"].items():
@@ -624,6 +795,12 @@ def _print_human_report(report: dict[str, Any]) -> None:
             print(f"         ✗ {e}")
         for w in g["warnings"][:5]:
             print(f"         ! {w}")
+    se = report.get("slice_estimates")
+    if isinstance(se, dict):
+        print(
+            f"  [SLICE] {se['total_filament_g']:.2f}g, {se['total_time_str']} "
+            f"({se['source']}, {se['material']}, {se['infill_pct']}% infill, {len(se.get('parts', []))} parts)"
+        )
 
 
 def main() -> int:
@@ -633,6 +810,10 @@ def main() -> int:
     parser.add_argument("project_dir", help="Path to hardware project workspace directory")
     parser.add_argument("--allow-supports", action="store_true", help="Pass --allow-supports to dfm_gate")
     parser.add_argument("--print-orientations", default=None, help="Explicit JSON file for dfm_gate print orientations")
+    parser.add_argument("--slice-estimate", action="store_true", help="Estimate per-STL filament weight & print time via slicer_cli")
+    parser.add_argument("--slice-material", default="petg", help="Material for --slice-estimate (default: petg)")
+    parser.add_argument("--slice-infill", type=int, default=15, help="Infill percentage for --slice-estimate (default: 15)")
+    parser.add_argument("--slice-layer-height", type=float, default=0.2, help="Layer height in mm for --slice-estimate (default: 0.2)")
     parser.add_argument("--out", default=None, help="Optional output path for fab-check-report.json")
     parser.add_argument("--md-out", default=None, help="Optional output path for Markdown summary report")
     parser.add_argument("--json", action="store_true", help="Print JSON report to stdout")
@@ -667,6 +848,10 @@ def main() -> int:
         proj,
         allow_supports=args.allow_supports,
         print_orientations_path=Path(args.print_orientations) if args.print_orientations else None,
+        slice_estimate=args.slice_estimate,
+        slice_material=args.slice_material,
+        slice_infill_pct=args.slice_infill,
+        slice_layer_height_mm=args.slice_layer_height,
     )
 
     if args.out:

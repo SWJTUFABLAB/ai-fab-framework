@@ -225,6 +225,63 @@ class TestFabCheck(unittest.TestCase):
             self.assertIn("# Fab Check Report", md)
             self.assertIn("`thermal_gate`", md)
 
+    def test_kicad_gate_auto_discovery_and_pass_fail(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            pcb_dir = root / "electronics" / "pcb"
+            pcb_dir.mkdir(parents=True)
+            (pcb_dir / "carrier.kicad_pcb").write_text("(kicad_pcb (version 20241229))\n", encoding="utf-8")
+            (pcb_dir / "carrier.kicad_sch").write_text("(kicad_sch (version 20250114))\n", encoding="utf-8")
+
+            with (
+                mock.patch(
+                    "tools.fab_gates.fab_check.run_kicad_gate",
+                    return_value={"status": "PASS", "errors": 0, "unconnected": 0, "drill_hazards": 0, "silk_overlaps": 0, "silk_over_copper": 0},
+                ),
+                mock.patch(
+                    "tools.fab_gates.fab_check.run_schematic_gate",
+                    return_value={"status": "PASS", "errors": 0, "warnings": 0},
+                ),
+            ):
+                res = run_fab_check(root)
+            self.assertIn("kicad_gate", res["gates"])
+            self.assertEqual(res["gates"]["kicad_gate"]["status"], "PASS")
+            self.assertEqual(res["gates"]["kicad_gate"]["pcb_count"], 1)
+            self.assertEqual(res["gates"]["kicad_gate"]["sch_count"], 1)
+
+            with (
+                mock.patch(
+                    "tools.fab_gates.fab_check.run_kicad_gate",
+                    return_value={"status": "FAIL", "errors": 2, "unconnected": 1, "drill_hazards": 0, "trace_angles": {"status": "PASS"}},
+                ),
+                mock.patch(
+                    "tools.fab_gates.fab_check.run_schematic_gate",
+                    return_value={"status": "SKIPPED_NO_KICAD"},
+                ),
+            ):
+                res_fail = run_fab_check(root)
+            self.assertEqual(res_fail["overall_status"], "FAIL")
+            self.assertEqual(res_fail["gates"]["kicad_gate"]["status"], "FAIL")
+            self.assertTrue(res_fail["gates"]["kicad_gate"]["errors"])
+            self.assertTrue(res_fail["gates"]["kicad_gate"]["warnings"])
+
+    def test_slice_estimate_geometry_fallback_and_markdown(self) -> None:
+        from tools.fab_gates.fab_check import render_markdown_report
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "design" / "exports").mkdir(parents=True)
+            _write_watertight_cube_stl(root / "design" / "exports" / "box.stl", size=20.0)
+            with mock.patch("tools.fab_gates.fab_check.probe_slicer_cli") as m_probe:
+                m_probe.return_value = mock.Mock(available=False, binary=None, flavor="none")
+                res = run_fab_check(root, slice_estimate=True, slice_material="petg", slice_infill_pct=20)
+            self.assertIn("slice_estimates", res)
+            se = res["slice_estimates"]
+            self.assertEqual(se["source"], "geometry_fallback_e2")
+            self.assertAlmostEqual(se["total_filament_g"], 4.88, places=2)
+            md = render_markdown_report(res)
+            self.assertIn("## Slice Estimates", md)
+            self.assertIn("`box.stl`", md)
+
 
 if __name__ == "__main__":
     unittest.main()
