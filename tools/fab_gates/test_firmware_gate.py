@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from tools.fab_gates.firmware_gate import (
+    check_firmware_static_bugs,
     check_mech_firmware_consistency,
     check_pinmap_firmware_consistency,
     run_firmware_gate,
@@ -257,6 +258,60 @@ class TestRunFirmwareGateIntegration(unittest.TestCase):
                     self.assertEqual(res["status"], "PASS_SIL_HOST")
                 else:
                     self.assertEqual(res["status"], "SKIPPED_NO_TOOLCHAIN")
+
+
+class TestFirmwareStaticAndStrokeRules(unittest.TestCase):
+    def test_esp32servo_class_typo_fails_fw_lib_01(self) -> None:
+        bad = "#include <ESP32Servo.h>\nstatic ESP32Servo lidServo;\nvoid setup(){}\nvoid loop(){}\n"
+        res = check_firmware_static_bugs(bad)
+        self.assertEqual(res["status"], "FAIL")
+        self.assertTrue(any("FW-LIB-01" in e for e in res["errors"]))
+
+        good = "#include <ESP32Servo.h>\nstatic Servo lidServo;\nvoid setup(){}\nvoid loop(){}\n"
+        self.assertEqual(check_firmware_static_bugs(good)["status"], "PASS")
+
+    def test_button_double_inversion_fails_fw_btn_01(self) -> None:
+        bad = """
+        class ButtonTracker {
+          void begin(bool rawLevel) { pressed_ = !rawLevel; }
+        };
+        void setup() { button.begin(digitalRead(PIN_BTN) == LOW); }
+        """
+        res = check_firmware_static_bugs(bad)
+        self.assertEqual(res["status"], "FAIL")
+        self.assertTrue(any("FW-BTN-01" in e for e in res["errors"]))
+
+        good = """
+        class ButtonTracker {
+          void begin(bool rawLevel) { pressed_ = !rawLevel; }
+        };
+        void setup() { button.begin(digitalRead(PIN_BTN)); }
+        """
+        self.assertEqual(check_firmware_static_bugs(good)["status"], "PASS")
+
+    def test_firmware_stroke_ratio_shortfall_fails_fw_mech_03(self) -> None:
+        spec = {
+            "actuators": [{
+                "name": "lid_mg90s",
+                "type": "servo",
+                "phys_min_deg": 0.0,
+                "phys_max_deg": 180.0,
+                "work_min_deg": 5.0,
+                "work_max_deg": 140.0,
+                "stall_protection": "soft_limit",
+            }],
+            "kinematics": {
+                "joints": [{"id": "lid_hinge", "range": [0.0, 90.0]}],
+                "couplings": [{"driver_joint": "servo_drive", "driven_joint": "lid_hinge", "ratio": 24.0 / 36.0}],
+            },
+        }
+        short_src = "#define SERVO_MIN_DEG 5\n#define SERVO_MAX_DEG 135\nvoid loop(){ int x = constrain(90, 5, 135); }"
+        res = check_mech_firmware_consistency(short_src, spec)
+        self.assertEqual(res["status"], "FAIL")
+        self.assertTrue(any("FW-MECH-03" in e for e in res["errors"]))
+
+        ok_src = "#define SERVO_MIN_DEG 5\n#define SERVO_MAX_DEG 140\nvoid loop(){ int x = constrain(90, 5, 140); }"
+        self.assertEqual(check_mech_firmware_consistency(ok_src, spec)["status"], "PASS")
 
 
 if __name__ == "__main__":

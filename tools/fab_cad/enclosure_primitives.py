@@ -188,11 +188,15 @@ def snap_fit_clip_spec(
     width_mm: float = 6.0,
     undercut_mm: float = 0.9,
     material: str = "PLA",
+    bidirectional_release: bool = False,
+    release_bevel_deg: float = 90.0,
 ) -> dict[str, Any]:
-    """Validate and size a rectangular cantilever snap-fit clip (IOT-ENCL-04).
+    """Validate and size a rectangular cantilever snap-fit clip (IOT-ENCL-04 / MECH-SNAP-01).
 
     Max root bending strain for a constant-section cantilever:
         eps_max = 1.5 * thickness * undercut / length^2
+    Set `bidirectional_release=True` (with `release_bevel_deg <= 60`) for motorized lids
+    so the hook underside cams out instead of deadlocking at 90 deg.
     """
     if length_mm <= 0 or thickness_mm <= 0 or width_mm <= 0 or undercut_mm <= 0:
         raise ValueError("All snap-fit dimensions must be strictly positive.")
@@ -200,6 +204,10 @@ def snap_fit_clip_spec(
     allowable = SNAP_ALLOWABLE_STRAIN.get(mat, 0.020)
     l_over_t = length_mm / thickness_mm
     eps_max = 1.5 * thickness_mm * undercut_mm / (length_mm * length_mm)
+    eff_release_deg = float(release_bevel_deg)
+    if bidirectional_release and eff_release_deg >= 89.0:
+        eff_release_deg = 45.0
+    motorized_safe = bool(bidirectional_release and 15.0 <= eff_release_deg <= 60.0)
     rule_ok = (l_over_t >= 5.0) and (0.6 <= undercut_mm <= 1.2) and (eps_max <= allowable)
     warnings: list[str] = []
     if l_over_t < 5.0:
@@ -208,6 +216,10 @@ def snap_fit_clip_spec(
         warnings.append(f"undercut {undercut_mm:.2f} mm outside IOT-ENCL-04 [0.6, 1.2] mm.")
     if eps_max > allowable:
         warnings.append(f"Max strain {eps_max * 100:.2f}% exceeds {mat} allowable {allowable * 100:.2f}%.")
+    if bidirectional_release and not motorized_safe:
+        warnings.append(
+            f"MECH-SNAP-01: release_bevel_deg={eff_release_deg:.1f}° outside [15, 60]° for motorized cam-out release."
+        )
     return {
         "evidence": "E2_calc",
         "material": mat,
@@ -218,6 +230,9 @@ def snap_fit_clip_spec(
         "l_over_t": round(l_over_t, 3),
         "max_strain_pct": round(eps_max * 100.0, 3),
         "allowable_strain_pct": round(allowable * 100.0, 3),
+        "bidirectional_release": bool(bidirectional_release),
+        "release_bevel_deg": round(eff_release_deg, 2),
+        "motorized_lid_safe": motorized_safe,
         "iot_encl_04_pass": rule_ok,
         "warnings": warnings,
     }

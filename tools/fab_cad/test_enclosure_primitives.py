@@ -62,6 +62,14 @@ class TestEnclosureSpecs(unittest.TestCase):
         self.assertFalse(bad["iot_encl_04_pass"])
         self.assertTrue(bad["warnings"])
 
+        bidir = ep.snap_fit_clip_spec(
+            length_mm=14.0, thickness_mm=1.6, width_mm=6.0, undercut_mm=0.8,
+            material="PETG", bidirectional_release=True, release_bevel_deg=45.0,
+        )
+        self.assertTrue(bidir["motorized_lid_safe"])
+        self.assertEqual(bidir["release_bevel_deg"], 45.0)
+        self.assertEqual(bidir["warnings"], [])
+
     def test_wall_cutout_spec_usb_c_and_oled(self) -> None:
         u = ep.wall_cutout_spec("usb_c", wall_mm=2.0)
         self.assertGreaterEqual(u["width_mm"], 14.0)

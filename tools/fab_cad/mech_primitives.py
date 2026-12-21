@@ -424,16 +424,21 @@ def servo_mount_pocket_spec(
     clearance_mm: float = 0.3,
     wall_mm: float = 2.5,
     wire_slot_w_mm: float = 4.5,
+    orientation: str = "vertical_z",
 ) -> dict[str, Any]:
-    """Drop-in servo pocket: window, screw-ear holes and wire exit slot.
+    """Drop-in servo pocket: window, screw-ear holes, shaft axis & wire exit slot.
 
-    Coordinates are relative to the servo body center; +x points toward the
-    output-shaft end. Tabs rest on the pocket rim; screws drive into the
-    printed bosses (or nuts), minimum 2 screws per MECH-TORQ-05.
+    Supported orientations:
+      - 'vertical_z': standard upright drop-in, output spline points +Z.
+      - 'horizontal_x': side-mounted servo, output spline points +X (pocket X holds body_h!).
+      - 'horizontal_y': side-mounted servo, output spline points +Y (pocket Y holds body_h!).
     """
     key = str(servo_type).lower()
     if key not in SERVO_TABLE:
         raise ValueError("servo_type must be one of: " + ", ".join(sorted(SERVO_TABLE)))
+    ori = str(orientation).strip().lower()
+    if ori not in ("vertical_z", "horizontal_x", "horizontal_y"):
+        raise ValueError("orientation must be 'vertical_z', 'horizontal_x', or 'horizontal_y'")
     try:
         clearance = float(clearance_mm)
     except (TypeError, ValueError):
@@ -451,16 +456,35 @@ def servo_mount_pocket_spec(
     hs = t["hole_spacing_mm"]
     shaft_x = t["body_l_mm"] / 2.0 - t["shaft_offset_from_end_mm"]
 
+    if ori == "vertical_z":
+        shaft_axis = [0.0, 0.0, 1.0]
+        pocket_xyz = [round(pocket_l, 4), round(pocket_w, 4), round(pocket_depth, 4)]
+    elif ori == "horizontal_x":
+        shaft_axis = [1.0, 0.0, 0.0]
+        pocket_xyz = [round(pocket_depth, 4), round(pocket_l, 4), round(pocket_w, 4)]
+    else:
+        shaft_axis = [0.0, 1.0, 0.0]
+        pocket_xyz = [round(pocket_l, 4), round(pocket_depth, 4), round(pocket_w, 4)]
+
+    spline_protrusion_mm = 4.0 if key in ("mg90s", "es08a") else 6.0
+
     warnings: list[str] = []
     if wall < 2.0:
         warnings.append("MECH-TORQ-05: mount wall < 2.0 mm fails the FDM mount-ear red line")
     if slot_w < 4.0:
         warnings.append("wire slot narrower than 4.0 mm may chafe a 3-wire servo lead")
+    if ori != "vertical_z" and wall >= spline_protrusion_mm - 0.5:
+        warnings.append(
+            f"MECH-COUPLE-01: side-mounted shaft protrusion (~{spline_protrusion_mm:.1f} mm) is tight against wall={wall:.1f} mm; "
+            "recess the servo gearcase flush with the outer wall or use a servo horn recess."
+        )
 
     return {
         "kind": "servo_mount_pocket",
         "evidence_level": "E1_wiki_only",
         "servo_type": key,
+        "orientation": ori,
+        "shaft_axis": shaft_axis,
         "body_mm": [t["body_l_mm"], t["body_w_mm"], t["body_h_mm"]],
         "clearance_mm": clearance,
         "wall_mm": wall,
@@ -468,6 +492,7 @@ def servo_mount_pocket_spec(
             "length_mm": round(pocket_l, 4),
             "width_mm": round(pocket_w, 4),
             "depth_mm": round(pocket_depth, 4),
+            "xyz_mm": pocket_xyz,
             "corner_radius_mm": 0.6,
         },
         "outer_block_mm": [
@@ -485,6 +510,7 @@ def servo_mount_pocket_spec(
         "min_screw_count": 2,
         "shaft_center_mm": [round(shaft_x, 4), 0.0],
         "spline_teeth": t["spline_teeth"],
+        "spline_protrusion_mm": spline_protrusion_mm,
         "wire_slot": {
             "width_mm": slot_w,
             "depth_mm": round(wall + 1.5, 4),
@@ -493,6 +519,105 @@ def servo_mount_pocket_spec(
         },
         "gate_hints": {"rule": "MECH-TORQ-05", "wall_ok": wall >= 2.0 - EPS},
         "warnings": warnings,
+    }
+
+
+SERVO_HORN_TABLE: dict[str, dict[str, float]] = {
+    "mg90s": {
+        "spline_od_mm": 4.9,
+        "hub_od_mm": 7.2,
+        "arm_length_mm": 14.5,
+        "arm_root_w_mm": 5.6,
+        "arm_tip_w_mm": 3.8,
+        "horn_thickness_mm": 1.8,
+        "center_screw_bore_mm": 2.4,
+        "pin_hole_d_mm": 1.75,
+        "pin_radii_mm_1": 7.0,
+        "pin_radii_mm_2": 11.0,
+    },
+    "es08a": {
+        "spline_od_mm": 4.9,
+        "hub_od_mm": 7.0,
+        "arm_length_mm": 14.0,
+        "arm_root_w_mm": 5.4,
+        "arm_tip_w_mm": 3.6,
+        "horn_thickness_mm": 1.7,
+        "center_screw_bore_mm": 2.4,
+        "pin_hole_d_mm": 1.75,
+        "pin_radii_mm_1": 6.5,
+        "pin_radii_mm_2": 10.5,
+    },
+    "mg996r": {
+        "spline_od_mm": 5.9,
+        "hub_od_mm": 9.2,
+        "arm_length_mm": 20.0,
+        "arm_root_w_mm": 7.6,
+        "arm_tip_w_mm": 5.2,
+        "horn_thickness_mm": 2.4,
+        "center_screw_bore_mm": 3.4,
+        "pin_hole_d_mm": 2.2,
+        "pin_radii_mm_1": 10.0,
+        "pin_radii_mm_2": 15.0,
+    },
+}
+
+
+def servo_horn_pocket_spec(
+    servo_type: str = "mg90s",
+    horn_style: str = "single_arm",
+    clearance_mm: float = 0.25,
+    depth_mm: float | None = None,
+) -> dict[str, Any]:
+    """Recessed factory servo-horn pocket for FDM gears/arms (replaces slipping round bores).
+
+    Drops the factory plastic horn flush into the gear/arm hub and locks torque with
+    the center spline screw + 2 self-tapping pin screws along the horn arm(s).
+    """
+    key = str(servo_type).lower()
+    if key not in SERVO_HORN_TABLE:
+        raise ValueError("servo_type must be one of: " + ", ".join(sorted(SERVO_HORN_TABLE)))
+    style = str(horn_style).strip().lower()
+    if style not in ("single_arm", "double_arm"):
+        raise ValueError("horn_style must be 'single_arm' or 'double_arm'")
+    clr = float(clearance_mm)
+    if not math.isfinite(clr) or clr < 0.0 or clr > 1.0:
+        raise ValueError("clearance_mm must be within [0, 1.0]")
+
+    h = SERVO_HORN_TABLE[key]
+    pocket_depth = float(depth_mm) if depth_mm is not None else round(h["horn_thickness_mm"] + 0.3, 3)
+    if pocket_depth < h["horn_thickness_mm"]:
+        raise ValueError("depth_mm must be >= horn_thickness_mm so the horn seats flush")
+
+    pin_holes: list[dict[str, float]] = [
+        {"x_mm": round(h["pin_radii_mm_1"], 3), "y_mm": 0.0, "d_mm": h["pin_hole_d_mm"]},
+        {"x_mm": round(h["pin_radii_mm_2"], 3), "y_mm": 0.0, "d_mm": h["pin_hole_d_mm"]},
+    ]
+    if style == "double_arm":
+        pin_holes.extend([
+            {"x_mm": round(-h["pin_radii_mm_1"], 3), "y_mm": 0.0, "d_mm": h["pin_hole_d_mm"]},
+            {"x_mm": round(-h["pin_radii_mm_2"], 3), "y_mm": 0.0, "d_mm": h["pin_hole_d_mm"]},
+        ])
+
+    return {
+        "kind": "servo_horn_pocket",
+        "evidence_level": "E1_wiki_only",
+        "servo_type": key,
+        "horn_style": style,
+        "torque_coupling": "horn_pocket",
+        "spline_od_mm": h["spline_od_mm"],
+        "pocket_hub_d_mm": round(h["hub_od_mm"] + 2.0 * clr, 3),
+        "pocket_arm_length_mm": round(h["arm_length_mm"] + clr, 3),
+        "pocket_arm_root_w_mm": round(h["arm_root_w_mm"] + 2.0 * clr, 3),
+        "pocket_arm_tip_w_mm": round(h["arm_tip_w_mm"] + 2.0 * clr, 3),
+        "pocket_depth_mm": round(pocket_depth, 3),
+        "center_screw_clearance_d_mm": h["center_screw_bore_mm"],
+        "pin_screw_holes": pin_holes,
+        "min_gear_hub_thickness_mm": round(pocket_depth + 2.0, 3),
+        "gate_hints": {
+            "rule": "MECH-COUPLE-01",
+            "torque_coupling": "horn_pocket",
+            "note": "Embed the factory servo horn into this recess and lock with center screw + 2 pin screws.",
+        },
     }
 
 

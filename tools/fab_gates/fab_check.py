@@ -440,12 +440,13 @@ def run_fab_check(
             pinmap_path=artifacts["pinmap"] or artifacts["wiring_manifest"],
         )
         st, errs, warns = _normalize_gate_result(raw_fw)
+        sc = raw_fw.get("static_checks") or {}
         mc = raw_fw.get("mech_consistency") or {}
         pc = raw_fw.get("pinmap_consistency") or {}
-        for e in mc.get("errors", []):
+        for e in sc.get("errors", []) + mc.get("errors", []):
             if e not in errs:
                 errs.append(e)
-        for w in mc.get("warnings", []) + pc.get("warnings", []):
+        for w in sc.get("warnings", []) + mc.get("warnings", []) + pc.get("warnings", []):
             if w not in warns:
                 warns.append(w)
         if errs:
@@ -466,7 +467,7 @@ def run_fab_check(
             artifacts["pinmap"],
             wiring_path=artifacts["wiring_manifest"],
             firmware_paths=artifacts["firmware_sources"] or None,
-            cockpit_path=artifacts["cockpit_html"],
+            cockpit_path=artifacts["cockpit_manifest"],
         )
         st, errs, warns = _normalize_gate_result(raw_pm)
         gates["pinmap_gate"] = {

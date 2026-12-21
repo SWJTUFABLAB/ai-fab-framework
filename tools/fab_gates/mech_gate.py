@@ -82,10 +82,17 @@ CURRENT_SENSE_BOM_TOKENS = (
     "shunt", "sense resistor", "tmc2209", "stallguard", "检流", "电流检测", "电流传感器", "采样电阻",
 )
 SLIP_RING_BOM_TOKENS = ("slip ring", "slip_ring", "slipring", "滑环")
+DRIVE_BORE_TOKENS = ("spline", "pinion", "servo", "motor", "driver")
+POSITIVE_TORQUE_COUPLINGS = {
+    "horn_pocket", "servo_horn", "spline_teeth", "d_flat", "d_shaft",
+    "set_screw", "keyway", "keyed", "square_boss", "flange_bolts", "pinned", "integral", "integral_union",
+}
+LID_KEYWORDS = ("lid", "cover", "door", "flap", "hatch", "上盖", "翻盖")
 ALL_RULES = [
     "MECH-TORQ-01", "MECH-TORQ-02", "MECH-TORQ-03", "MECH-TORQ-04", "MECH-TORQ-05",
     "MECH-GEAR-01", "MECH-GEAR-02", "MECH-GEAR-03", "MECH-GEAR-04", "MECH-GEAR-05",
     "MECH-SLIDE-01",
+    "MECH-COUPLE-01", "MECH-COUPLE-02", "MECH-COUPLE-03", "MECH-SNAP-01",
     "MECH-SWEEP-01", "MECH-SWEEP-02", "MECH-SWEEP-03", "MECH-SWEEP-04", "MECH-SWEEP-05",
 ]
 
@@ -1401,6 +1408,197 @@ def check_kinematics_sweep_3d(
     return result
 
 
+def _check_drivetrain_coupling(
+    spec: dict[str, Any],
+    actuators: list[Any],
+    gear_pairs: list[Any],
+    bearings: list[Any],
+    kin_payload: Any,
+    failures: list[str],
+    warnings: list[str],
+    evaluated: set[str],
+) -> dict[str, Any]:
+    """Verify positive torque transfer, stroke-ratio consistency, and motorized snap-fit release.
+
+    Rules:
+      - MECH-COUPLE-01: Torque-transmitting drive bores (servo spline / pinion / motor shaft)
+        must not use a smooth `fdm_shaft_slide` round bore without a positive torque feature
+        (servo horn pocket, spline teeth, D-flat + set screw, or keyway).
+      - MECH-COUPLE-02: Multi-part co-moving revolute joints (2+ separate STLs rotating
+        together, e.g. driven gear + lid) must explicitly declare `part_coupling` (or
+        `driven_coupling` on the mating gear pair) so parts cannot spin freely on a round screw.
+      - MECH-COUPLE-03: Actuator working stroke * gear coupling ratio must cover the driven
+        joint's declared travel range.
+      - MECH-SNAP-01: Motorized lids with cantilever snap-fits must declare a bidirectional
+        opening release chamfer (`release_bevel_deg <= 60`) or `manual_release_only: true`
+        to avoid 90-deg flat-underside mechanical deadlock.
+    """
+    for rid in ("MECH-COUPLE-01", "MECH-COUPLE-02", "MECH-COUPLE-03", "MECH-SNAP-01"):
+        evaluated.add(rid)
+
+    summary: dict[str, Any] = {
+        "drive_bores_checked": 0,
+        "multi_part_joints_checked": 0,
+        "stroke_couplings_checked": 0,
+        "motorized_snap_checked": False,
+    }
+
+    has_mg90s = any(
+        isinstance(a, dict) and any(tok in str(a.get("name", "")).lower() for tok in ("mg90", "sg90"))
+        for a in actuators
+    )
+
+    # MECH-COUPLE-01: Drive bore positive torque transfer
+    for idx, raw in enumerate(bearings):
+        if not isinstance(raw, dict):
+            continue
+        label = _name(raw, "bearings_and_shafts[" + str(idx) + "]")
+        text_blob = (label + " " + str(raw.get("note", ""))).lower()
+        if not any(tok in text_blob for tok in DRIVE_BORE_TOKENS):
+            continue
+        evaluated.add("MECH-COUPLE-01")
+        summary["drive_bores_checked"] += 1
+        fit = str(raw.get("fit_type", "")).strip().lower()
+        tc = str(raw.get("torque_coupling", "")).strip().lower()
+        has_positive_tc = tc in POSITIVE_TORQUE_COUPLINGS
+        if fit == "fdm_shaft_slide" and not has_positive_tc:
+            _fail(
+                failures,
+                "MECH-COUPLE-01",
+                label + ": drive/spline bore uses smooth 'fdm_shaft_slide' without a positive torque_coupling "
+                "(e.g. horn_pocket/spline_teeth/d_flat/keyway/set_screw); a smooth round bore will slip on the actuator shaft.",
+                "E2_calc",
+            )
+        nom_d = _as_float(raw.get("nominal_d_mm"))
+        if (has_mg90s or "mg90" in text_blob or "sg90" in text_blob) and "spline" in text_blob:
+            if nom_d is not None and nom_d < 4.6:
+                _warn(
+                    warnings,
+                    "MECH-COUPLE-01",
+                    label + ": nominal_d_mm=" + _fmt(nom_d, 2)
+                    + " mm is below MG90S/SG90 metal spline OD (~4.8-4.9 mm); prefer a recessed factory servo horn pocket (servo_horn_pocket_spec).",
+                    "E1_datasheet",
+                )
+
+    # MECH-COUPLE-02 & MECH-COUPLE-03: Kinematics multi-part coupling & stroke-ratio reachability
+    if isinstance(kin_payload, dict):
+        joints = [j for j in (kin_payload.get("joints") or []) if isinstance(j, dict)]
+        joints_by_id = {str(j["id"]): j for j in joints if j.get("id")}
+        gear_has_driven_coupling = any(
+            isinstance(gp, dict)
+            and str(gp.get("driven_coupling", "")).strip().lower() in POSITIVE_TORQUE_COUPLINGS
+            for gp in gear_pairs
+        )
+
+        for j in joints:
+            jtype = str(j.get("type", "")).strip().lower()
+            parts = j.get("parts") or []
+            if jtype == "revolute" and isinstance(parts, list) and len(parts) >= 2:
+                evaluated.add("MECH-COUPLE-02")
+                summary["multi_part_joints_checked"] += 1
+                pc = j.get("part_coupling")
+                pc_norm = pc.strip().lower() if isinstance(pc, str) else (
+                    str(pc.get("type", "")).strip().lower() if isinstance(pc, dict) else ""
+                )
+                if pc_norm not in POSITIVE_TORQUE_COUPLINGS and not gear_has_driven_coupling:
+                    _fail(
+                        failures,
+                        "MECH-COUPLE-02",
+                        "kinematics joint '" + str(j.get("id", "?")) + "' rotates " + str(len(parts))
+                        + " separate STL parts (" + ", ".join(str(p) for p in parts)
+                        + ") together without declaring part_coupling (e.g. flange_bolts/d_shaft/square_boss/keyway/pinned/integral); "
+                        "separate parts with smooth round holes on a shared screw will spin freely without transmitting torque.",
+                        "E2_calc",
+                    )
+
+        couplings = [c for c in (kin_payload.get("couplings") or []) if isinstance(c, dict)]
+        rot_actuators = [
+            a for a in actuators
+            if isinstance(a, dict)
+            and _as_float(a.get("work_min_deg")) is not None
+            and _as_float(a.get("work_max_deg")) is not None
+        ]
+        for cpl in couplings:
+            ratio = _as_float(cpl.get("ratio"))
+            drn = joints_by_id.get(str(cpl.get("driven_joint", "")))
+            if ratio is None or abs(ratio) < EPS or drn is None:
+                continue
+            drn_rng = drn.get("range")
+            if not (isinstance(drn_rng, list) and len(drn_rng) == 2):
+                continue
+            req_span = abs(float(drn_rng[1]) - float(drn_rng[0]))
+            if req_span <= EPS or not rot_actuators:
+                continue
+            # Match actuator by token overlap or single-actuator fallback
+            drv_id = str(cpl.get("driver_joint", "")).lower()
+            matched_act = rot_actuators[0] if len(rot_actuators) == 1 else None
+            if matched_act is None:
+                for a in rot_actuators:
+                    aname = str(a.get("name", "")).lower()
+                    if any(tok in drv_id for tok in aname.split("_") if len(tok) >= 3):
+                        matched_act = a
+                        break
+            if matched_act is None:
+                continue
+            evaluated.add("MECH-COUPLE-03")
+            summary["stroke_couplings_checked"] += 1
+            act_span = float(matched_act["work_max_deg"]) - float(matched_act["work_min_deg"])
+            achievable = act_span * abs(ratio)
+            if achievable + 0.5 < req_span:
+                _fail(
+                    failures,
+                    "MECH-COUPLE-03",
+                    _name(matched_act, "actuator") + " working stroke " + _fmt(act_span, 1)
+                    + " deg ([" + _fmt(float(matched_act["work_min_deg"]), 1) + ", "
+                    + _fmt(float(matched_act["work_max_deg"]), 1) + "]) x coupling ratio "
+                    + _fmt(abs(ratio), 4) + " yields only " + _fmt(achievable, 1)
+                    + " deg, short of driven joint '" + str(drn["id"]) + "' travel " + _fmt(req_span, 1) + " deg.",
+                    "E2_calc",
+                )
+
+    # MECH-SNAP-01: Motorized lid + cantilever snap-fit deadlock check
+    encl = spec.get("enclosure")
+    snap = encl.get("snap_fit") if isinstance(encl, dict) else None
+    if isinstance(snap, dict) and snap:
+        lid_blob = " ".join(
+            [str(a.get("name", "")) for a in actuators if isinstance(a, dict)]
+            + [
+                str(j.get("id", "")) + " " + str(j.get("label", "")) + " " + " ".join(str(p) for p in (j.get("parts") or []))
+                for j in ((kin_payload.get("joints") or []) if isinstance(kin_payload, dict) else [])
+                if isinstance(j, dict)
+            ]
+        ).lower()
+        if any(kw in lid_blob for kw in LID_KEYWORDS):
+            evaluated.add("MECH-SNAP-01")
+            summary["motorized_snap_checked"] = True
+            manual_only = snap.get("manual_release_only") is True
+            rel_deg = (
+                _as_float(snap.get("release_bevel_deg"))
+                or _as_float(snap.get("release_ramp_deg"))
+                or _as_float(snap.get("cam_out_angle_deg"))
+            )
+            if not manual_only:
+                if rel_deg is None:
+                    _fail(
+                        failures,
+                        "MECH-SNAP-01",
+                        "Motorized lid uses enclosure.snap_fit without declaring a bidirectional opening release chamfer "
+                        "(release_bevel_deg <= 60 deg) or manual_release_only=true; a flat 90-deg hook underside will "
+                        "mechanically deadlock and stall/strip the actuator.",
+                        "E2_calc",
+                    )
+                elif rel_deg > 60.0 + EPS:
+                    _fail(
+                        failures,
+                        "MECH-SNAP-01",
+                        "enclosure.snap_fit release_bevel_deg=" + _fmt(rel_deg, 1)
+                        + " deg > 60 deg; steep hook underside risks deadlocking a motorized lid.",
+                        "E2_calc",
+                    )
+
+    return summary
+
+
 # ---------------------------------------------------------------------------
 # Top-level entry
 # ---------------------------------------------------------------------------
@@ -1487,6 +1685,10 @@ def check_mech_spec(
         metrics["linear_guides"] = []
     else:
         metrics["linear_guides"] = _check_linear_guides(guides_raw or [], kin_payload, failures, warnings, evaluated)
+
+    metrics["drivetrain_coupling"] = _check_drivetrain_coupling(
+        spec, actuators, gear_pairs or [], bearings or [], kin_payload, failures, warnings, evaluated
+    )
 
     if bom_path is not None:
         metrics["bom_crosscheck"] = _check_bom_crosscheck(actuators, sweeps, bom_path, failures, warnings, evaluated)

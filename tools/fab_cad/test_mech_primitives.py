@@ -134,6 +134,18 @@ class TestMechPrimitivesM2(unittest.TestCase):
             for key, chk in res["watertight_checks"].items():
                 self.assertTrue(chk["watertight"], f"{key} not watertight: {chk}")
 
+    def test_servo_horizontal_mount_and_horn_pocket_specs(self) -> None:
+        hz = mp.servo_mount_pocket_spec("mg90s", orientation="horizontal_x", wall_mm=2.5)
+        self.assertEqual(hz["orientation"], "horizontal_x")
+        self.assertEqual(hz["shaft_axis"], [1.0, 0.0, 0.0])
+        self.assertGreater(hz["pocket"]["xyz_mm"][0], 28.0)
+
+        horn = mp.servo_horn_pocket_spec("mg90s", horn_style="single_arm")
+        self.assertEqual(horn["torque_coupling"], "horn_pocket")
+        self.assertAlmostEqual(horn["spline_od_mm"], 4.9, places=2)
+        self.assertEqual(len(horn["pin_screw_holes"]), 2)
+        self.assertGreaterEqual(horn["min_gear_hub_thickness_mm"], 4.0)
+
 
 if __name__ == "__main__":
     unittest.main()

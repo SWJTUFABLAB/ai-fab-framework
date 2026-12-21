@@ -212,6 +212,48 @@ def check_mech_firmware_consistency(joined_src: str, mech_spec: dict[str, Any]) 
             "but firmware does not reference millis()/micros()/watchdog."
         )
 
+    # FW-MECH-03: Firmware servo stroke x gear ratio vs driven joint travel
+    kin = mech_spec.get("kinematics")
+    if isinstance(kin, dict):
+        joints_map = {
+            str(j["id"]): j
+            for j in (kin.get("joints") or [])
+            if isinstance(j, dict) and j.get("id")
+        }
+        fw_min_m = re.search(
+            r"(?:#\s*define\s+SERVO_MIN_DEG\s+\(?(-?\d+(?:\.\d+)?)\)?|"
+            r"\bkServoAt\w*Closed\w*\s*=\s*(-?\d+(?:\.\d+)?))",
+            code,
+            re.IGNORECASE,
+        )
+        fw_max_m = re.search(
+            r"(?:#\s*define\s+SERVO_MAX_DEG\s+\(?(-?\d+(?:\.\d+)?)\)?|"
+            r"\bkServoAt\w*Open\w*\s*=\s*(-?\d+(?:\.\d+)?))",
+            code,
+            re.IGNORECASE,
+        )
+        if fw_min_m and fw_max_m:
+            fw_lo = float(fw_min_m.group(1) or fw_min_m.group(2))
+            fw_hi = float(fw_max_m.group(1) or fw_max_m.group(2))
+            fw_span = abs(fw_hi - fw_lo)
+            for cpl in kin.get("couplings") or []:
+                if not isinstance(cpl, dict):
+                    continue
+                drn = joints_map.get(str(cpl.get("driven_joint", "")))
+                ratio = cpl.get("ratio")
+                if drn is None or ratio is None:
+                    continue
+                rng = drn.get("range")
+                if isinstance(rng, list) and len(rng) == 2:
+                    req_span = abs(float(rng[1]) - float(rng[0]))
+                    achievable = fw_span * abs(float(ratio))
+                    if achievable + 0.5 < req_span:
+                        errors.append(
+                            f"[FW-MECH-03] Firmware servo stroke {fw_span:g}° ({fw_lo:g}°..{fw_hi:g}°) "
+                            f"x coupling ratio {float(ratio):.4g} = {achievable:.1f}°, "
+                            f"short of driven joint '{drn['id']}' required travel {req_span:g}°."
+                        )
+
     if errors:
         status = "FAIL"
     elif warnings:
@@ -226,6 +268,59 @@ def check_mech_firmware_consistency(joined_src: str, mech_spec: dict[str, Any]) 
         "actuators_checked": len(actuators),
         "commands_checked": commands_checked,
         "declared_stall_protections": sorted(declared_protections),
+    }
+
+
+def check_firmware_static_bugs(joined_src: str) -> dict[str, Any]:
+    """Static checks for common Arduino/ESP32 .ino bugs missed by host-only C++ SIL tests.
+
+    Rules:
+      - FW-LIB-01 (FAIL): `#include <ESP32Servo.h>` paired with `ESP32Servo <var>`
+        (the library class name is `Servo`, not `ESP32Servo`).
+      - FW-BTN-01 (FAIL): Active-low button tracker double-inversion (helper negates
+        raw pin level `pressed_ = !rawLevel` while caller passes `digitalRead(...) == LOW`).
+    """
+    code = _strip_c_comments(joined_src)
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    # FW-LIB-01: ESP32Servo class name typo
+    if re.search(r"#\s*include\s*[<\"](?:ESP32Servo\.h)[>\"]", code):
+        bad_decl = re.search(r"\bESP32Servo\s+[A-Za-z_]\w*\s*[;=(\[]", code)
+        if bad_decl:
+            errors.append(
+                "[FW-LIB-01] '#include <ESP32Servo.h>' exposes class 'Servo', not 'ESP32Servo' "
+                f"(found '{bad_decl.group(0).strip()}'); sketch will fail to compile on Arduino/PlatformIO."
+            )
+
+    # FW-BTN-01: Active-low button double-inversion between helper and .ino caller
+    helper_inverts_raw = bool(
+        re.search(
+            r"\bpressed_\s*=\s*!\s*(?:raw\w*|stable_)\b|\b(?:isPressed|pressed)\s*=\s*!\s*raw\w*\b",
+            code,
+        )
+    )
+    caller_passes_eq_low = bool(
+        re.search(
+            r"\.\s*(?:begin|poll|update)\s*\(\s*digitalRead\s*\([^)]*\)\s*==\s*LOW",
+            code,
+        )
+        or (
+            re.search(r"\b(?:bool|auto)\s+(pressed|btnPressed|isPressed)\s*=\s*\(?\s*digitalRead\s*\([^)]*\)\s*==\s*LOW", code)
+            and re.search(r"\.\s*(?:begin|poll)\s*\(\s*(?:pressed|btnPressed|isPressed)\b", code)
+        )
+    )
+    if helper_inverts_raw and caller_passes_eq_low:
+        errors.append(
+            "[FW-BTN-01] Active-low button double-inversion detected: helper already inverts raw pin level "
+            "(`pressed = !rawLevel`), while caller passes `digitalRead(...) == LOW`; an unpressed "
+            "INPUT_PULLUP button will falsely register as held pressed."
+        )
+
+    return {
+        "status": "FAIL" if errors else ("WARN" if warnings else "PASS"),
+        "errors": errors,
+        "warnings": warnings,
     }
 
 
@@ -514,10 +609,14 @@ def run_firmware_gate(
         pinmap_consistency = check_pinmap_firmware_consistency(joined, resolved_pinmap)
         pinmap_consistency["pinmap"] = str(resolved_pinmap)
 
+    # 5. Arduino/ESP32 .ino static bug checks (FW-LIB-01, FW-BTN-01)
+    static_checks = check_firmware_static_bugs(joined)
+
     if (
         compile_status in ("FAIL", "FAIL_STALE_ARTIFACT")
         or sil_res["status"] in ("FAIL", "COMPILE_FAIL", "TIMEOUT")
         or mech_consistency["status"] == "FAIL"
+        or static_checks["status"] == "FAIL"
     ):
         overall = "FAIL"
     elif compile_status == "PASS":
@@ -530,6 +629,7 @@ def run_firmware_gate(
     return {
         "status": overall,
         "static_sanity_ok": static_ok,
+        "static_checks": static_checks,
         "has_arduino_entry": has_arduino_entry,
         "has_cpp_main": has_cpp_main,
         "has_host_tests": has_host_tests,

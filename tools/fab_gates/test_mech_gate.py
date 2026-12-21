@@ -1011,5 +1011,84 @@ class RackSlideBomCrossCheckTests(unittest.TestCase):
             self.assertEqual(rep_pass["status"], "PASS", rep_pass)
 
 
+class DrivetrainCouplingAndSnapDeadlockTests(unittest.TestCase):
+    @staticmethod
+    def _fail_rules(rep: dict) -> set[str]:
+        return {f.split()[0] for f in rep["failures"]}
+
+    def test_smooth_drive_bore_fails_couple_01_and_horn_pocket_passes(self) -> None:
+        spec = pass_fixture()
+        spec["bearings_and_shafts"].append({
+            "name": "pinion_servo_spline_bore",
+            "fit_type": "fdm_shaft_slide",
+            "nominal_d_mm": 4.2,
+            "hole_d_mm": 4.4,
+        })
+        rep = check_mech_spec(spec)
+        self.assertEqual(rep["status"], "FAIL")
+        self.assertIn("MECH-COUPLE-01", self._fail_rules(rep))
+        self.assertTrue(any("4.8-4.9" in w for w in rep["warnings"]))
+
+        spec["bearings_and_shafts"][-1].update(nominal_d_mm=4.9, hole_d_mm=5.1, torque_coupling="horn_pocket")
+        rep_ok = check_mech_spec(spec)
+        self.assertEqual(rep_ok["status"], "PASS", rep_ok["failures"] + rep_ok["warnings"])
+
+    def test_multi_part_revolute_joint_requires_part_coupling(self) -> None:
+        spec = pass_fixture()
+        spec["kinematics"] = {
+            "schema": "fab-kinematics/v1",
+            "joints": [
+                {
+                    "id": "lid_hinge",
+                    "type": "revolute",
+                    "axis": [-1, 0, 0],
+                    "pivot_mm": [0, 42, 39.5],
+                    "range": [0, 90],
+                    "parts": ["upper_cover.stl", "cover_gear_z36.stl"],
+                }
+            ],
+        }
+        rep = check_mech_spec(spec)
+        self.assertEqual(rep["status"], "FAIL")
+        self.assertIn("MECH-COUPLE-02", self._fail_rules(rep))
+
+        spec["kinematics"]["joints"][0]["part_coupling"] = "flange_bolts"
+        rep_ok = check_mech_spec(spec)
+        self.assertEqual(rep_ok["status"], "PASS", rep_ok["failures"])
+
+    def test_stroke_ratio_shortfall_fails_couple_03(self) -> None:
+        spec = pass_fixture()
+        spec["actuators"] = [spec["actuators"][0]]
+        spec["actuators"][0].update(work_min_deg=5.0, work_max_deg=135.0)
+        spec["power_rail"]["concurrent_stall_count"] = 1
+        spec["kinematics"] = {
+            "schema": "fab-kinematics/v1",
+            "joints": [
+                {"id": "servo_drive", "type": "revolute", "axis": [1, 0, 0], "range": [0, 135], "parts": ["pinion.stl"]},
+                {"id": "lid_hinge", "type": "revolute", "axis": [-1, 0, 0], "range": [0, 90], "parts": ["lid.stl"]},
+            ],
+            "couplings": [{"driver_joint": "servo_drive", "driven_joint": "lid_hinge", "ratio": 24.0 / 36.0}],
+        }
+        rep = check_mech_spec(spec)
+        self.assertEqual(rep["status"], "FAIL")
+        self.assertIn("MECH-COUPLE-03", self._fail_rules(rep))
+
+        spec["actuators"][0]["work_max_deg"] = 140.0
+        rep_ok = check_mech_spec(spec)
+        self.assertEqual(rep_ok["status"], "PASS", rep_ok["failures"])
+
+    def test_motorized_lid_snap_fit_requires_release_bevel(self) -> None:
+        spec = pass_fixture()
+        spec["actuators"][0]["name"] = "lid_mg90s"
+        spec["enclosure"] = {"snap_fit": {"count": 2, "undercut_mm": 0.6}}
+        rep = check_mech_spec(spec)
+        self.assertEqual(rep["status"], "FAIL")
+        self.assertIn("MECH-SNAP-01", self._fail_rules(rep))
+
+        spec["enclosure"]["snap_fit"]["release_bevel_deg"] = 45.0
+        rep_ok = check_mech_spec(spec)
+        self.assertEqual(rep_ok["status"], "PASS", rep_ok["failures"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
