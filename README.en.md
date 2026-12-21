@@ -2,7 +2,7 @@
 
 [简体中文](README.md) ｜ **English**
 
-[![Version](https://img.shields.io/badge/version-v0.15.1-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-12_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
+[![Version](https://img.shields.io/badge/version-v0.15.1-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-13_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
 
 > **Chaihuo Makerspace × Seeed Studio Open Co-Creation Initiative (v0.15.1)**  
 > An open-source engineering foundation that lets human makers, educators, and AI Agents build **real, printable, manufacturable, and inspectable hardware** together—from single-backbone massing-first concept rendering (with graceful clay fallback) to 3D-printable STLs, true-shape laser nesting, real-mesh COTS collision/port-corridor/pinmap/3D-wiring gates, KiCad 9 schematics & 2-layer PCBs with zero-dependency JLCPCB SMT BOM/CPL export, extensible optional capability adapters (`tools/adapters/` for EasyEDA Pro, headless slicers, Sculta, Ngspice, and vpype), compiled firmware, and an interactive offline 3D cockpit featuring 76 normalized COTS 3D models (41 port-calibrated), 2D/3D physical wiring, offline cockpit regression gates, and a [3D Model Ingestion Guide](docs/3d-model-ingestion-guide.md).
@@ -31,14 +31,15 @@ If you have ever asked a general-purpose AI to design a piece of hardware, you p
 
 ---
 
-## 2. Live Showcase: 12 Interactive 3D Engineering Cockpits
+## 2. Live Showcase: 13 Interactive 3D Engineering Cockpits
 
 No installation required. Click any link below to **orbit the 3D assembly, toggle the Parts Matrix, step through assembly instructions, and inspect native KiCad 9 schematics & PCB layers** right in your browser:
 
-- 👉 **[Open the AI Digital Fabrication Showcase Gallery (All 12 Projects)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en)** *(or open `showcase/index.html` locally offline)*
+- 👉 **[Open the AI Digital Fabrication Showcase Gallery (All 13 Projects)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en)** *(or open `showcase/index.html` locally offline)*
 
 | Featured Project | Mode | Core Hardware & Process | Verified Hard-Gate Results | Live 3D Cockpit |
 |---|---|---|---|---|
+| **FOCUS FLIP-90 Auto-Flipping Focus Timer** | First v0.15.1 drivetrain & bidirectional snap-fit showcase | Horizontal MG90S + factory horn-pocket 24T/36T involute gears (0°–90° lid) · square-boss coupling · dual independent M3 pins · 45° snap clips · XIAO ESP32-C3 + WS2812B | 6× watertight support-free PETG STLs · 25 swept poses 0 collision · `fab_check` 8/8 gates PASS (incl. `COTS-PRIM-01`) · SIL 7/7 PASS | [Open v2.1 Cockpit](showcase/focus-flip-90/index.html) |
 | **LaserWave Seated Bear Waffle Nightlight** | First 3D-SDF volumetric-sliced organic laser sculpture (Pilot · Laser Track A, v0.13.1) | 11 orthogonal waffle ribs (7×4 cross-interlock) + 3-tier glue-free mortise base (3 mm basswood · 104×74×87.6 mm) · pure COTS XIAO ESP32-C3 + 3× WS2812B warm 3-state lamp | 14× 2D→3D single-source watertight STLs (0 open edges · 8,724 faces) · 24 orthogonal slots · 6 base mortise pairs · 37.0 mm COM margin · 2×A4 / 1×6040 true-shape nesting (33% saved) · `laser_gate` 0 failures | [Open v2.0 Cockpit](https://mouseart2025.github.io/ai-digital-fabrication/showcase/laserwave-bear/?lang=en) |
 | **85 mm Guarded Indoor Micro-Drone** | AI Blind Eval · UAV Domain Pack v0.9.0 | F4 20A AIO (Serial ELRS 2.4G) · 1103 11000KV ×4 · Gemfan 45 mm tri-blade · 2S 450 mAh LiHV | 3× strictly 2-manifold PETG-CF STLs (8.62 g) · 96/96 rotor rays clear (0% blockage) · 1.99 mm tip gap · UAV gate PASS | [Open v2.0 Cockpit](https://mouseart2025.github.io/ai-digital-fabrication/showcase/guarded-micro-drone/?lang=en) |
 | **Mechanical Mimosa Desk Lamp** | Human + AI Benchmark (Project 01) | Ø78 mm circular 2L PCB · 1218-N20 worm gear · ISO-53 gears · Wood/Origami dual variants | 9× watertight STLs · 9/9 PCB DRC PASS · 12-step animated assembly | [Open 3D Cockpit](https://mouseart2025.github.io/ai-digital-fabrication/projects/01-fab-genome/guide/?lang=en) |
@@ -194,7 +195,7 @@ You can contribute in **15 minutes with zero coding** via GitHub Issues (see [`C
 .
 ├── AGENTS.md             # Unified AI Agent engineering contract & safety redlines
 ├── CONTRIBUTING.en.md    # Educator & community co-creation guide (zero-code & general-AI paths)
-├── showcase/             # Offline/online interactive 3D cockpit gallery (12 projects)
+├── showcase/             # Offline/online interactive 3D cockpit gallery (13 projects)
 ├── catalog/              # 116 measured Seeed & domain-pack COTS YAML cards + 76 3D models + lab tolerance tables
 │   ├── seeed-cots/       #   Seeed XIAO / Grove baseline cards
 │   ├── models/           #   76 normalized multi-material .glb models (41 with calibrated port metadata)
