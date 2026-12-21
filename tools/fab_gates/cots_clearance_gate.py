@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import struct
 import sys
 from pathlib import Path
@@ -889,6 +890,91 @@ def _primitive_cylinder_tris(
 
 
 # ---------------------------------------------------------------------------
+# Catalog Real-GLB Matcher (COTS-PRIM-02: suggest calibrated .glb over raw box)
+# ---------------------------------------------------------------------------
+
+_CATALOG_MODEL_IDS_CACHE: set[str] | None = None
+
+_SUBPART_EXCLUDE_TOKENS = (
+    "shaft", "horn", "collar", "screw", "bolt", "nut", "rod", "pin",
+    "轴", "舵盘", "螺钉", "螺丝", "螺母", "销", "垫片",
+)
+
+_CATALOG_ALIAS_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("mg90s",), "servo-mg90s"),
+    (("sg90",), "servo-sg90"),
+    (("mg996r",), "servo-mg996r"),
+    (("28byj48",), "stepper-28byj48"),
+    (("28byj",), "stepper-28byj48"),
+    (("n20", "motor"), "motor-n20-gear"),
+    (("n20", "电机"), "motor-n20-gear"),
+    (("xiao", "esp32c3"), "xiao-esp32c3"),
+    (("xiao", "esp32-c3"), "xiao-esp32c3"),
+    (("xiao", "esp32s3"), "xiao-esp32s3"),
+    (("xiao", "esp32-s3"), "xiao-esp32s3"),
+    (("xiao", "esp32c6"), "xiao-esp32c6"),
+    (("xiao", "esp32-c6"), "xiao-esp32c6"),
+    (("xiao", "rp2040"), "xiao-rp2040"),
+    (("xiao", "nrf52840"), "xiao-nrf52840"),
+    (("608zz",), "bearing-608zz"),
+    (("ina219",), "ina219-current-sensor"),
+    (("drv8833",), "driver-drv8833"),
+    (("mp1584",), "buck-mp1584"),
+    (("ec11",), "rotary-encoder-ec11"),
+    (("ssd1306",), "oled-ssd1306-096"),
+    (("kw12",), "limit-switch-kw12"),
+    (("18650", "holder"), "battery-holder-18650"),
+    (("18650", "电池"), "battery-holder-18650"),
+    (("6x6", "tact"), "tact-switch-6x6"),
+    (("6x6", "switch"), "tact-switch-6x6"),
+    (("6x6", "开关"), "tact-switch-6x6"),
+    (("6x6", "轻触"), "tact-switch-6x6"),
+    (("ws2812", "strip"), "ws2812b-3led-strip"),
+    (("ws2812", "3led"), "ws2812b-3led-strip"),
+)
+
+
+def _load_catalog_model_ids() -> set[str]:
+    global _CATALOG_MODEL_IDS_CACHE
+    if _CATALOG_MODEL_IDS_CACHE is not None:
+        return _CATALOG_MODEL_IDS_CACHE
+    mpath = REPO_ROOT / "catalog" / "models" / "manifest.json"
+    ids: set[str] = set()
+    if mpath.is_file():
+        try:
+            data = json.loads(mpath.read_text(encoding="utf-8"))
+            for item in data.get("models") or []:
+                if isinstance(item, dict) and item.get("id"):
+                    ids.add(str(item["id"]).lower())
+        except Exception:
+            pass
+    _CATALOG_MODEL_IDS_CACHE = ids
+    return ids
+
+
+def match_catalog_glb_for_primitive(name: str) -> str | None:
+    """Return a matching calibrated catalog .glb slug if `name` refers to a known COTS module."""
+    low = name.lower().replace("×", "x").strip()
+    if not low:
+        return None
+    if any(tok in low for tok in _SUBPART_EXCLUDE_TOKENS):
+        return None
+    catalog_ids = _load_catalog_model_ids()
+    if not catalog_ids:
+        return None
+    slug = re.sub(r"[^a-z0-9]+", "-", low).strip("-")
+    if slug in catalog_ids:
+        return slug
+    compact = re.sub(r"[\s_]+", "", low)
+    for tokens, model_id in _CATALOG_ALIAS_RULES:
+        if model_id not in catalog_ids:
+            continue
+        if all((t in low or t in compact) for t in tokens):
+            return model_id
+    return None
+
+
+# ---------------------------------------------------------------------------
 # Main Gate Runner
 # ---------------------------------------------------------------------------
 
@@ -1233,8 +1319,30 @@ def run_gate(
                     }
                 )
 
+            # --- Check 5: COTS-PRIM-02 (Non-blocking WARN if calibrated .glb exists) ---
+            if vol.get("allow_primitive") is not True:
+                suggested = match_catalog_glb_for_primitive(vname)
+                if suggested is not None:
+                    checks.append(
+                        {
+                            "id": "COTS-PRIM-02",
+                            "target": vname,
+                            "status": "WARN",
+                            "suggested_model": suggested,
+                            "measured_mm": None,
+                            "required_mm": None,
+                            "detail": (
+                                f"Primitive {shape} '{vname}' matches calibrated 3D catalog model "
+                                f"'{suggested}'; prefer shape='cots_model', model='{suggested}' "
+                                "for real-mesh clearance & port-corridor checks "
+                                "(or set allow_primitive=true to opt out)."
+                            ),
+                        }
+                    )
+
     passed = sum(1 for c in checks if c["status"] == "PASS")
-    failed = sum(1 for c in checks if c["status"] != "PASS")
+    warned = sum(1 for c in checks if c["status"] == "WARN")
+    failed = sum(1 for c in checks if c["status"] == "FAIL")
     return {
         "gate": "cots_clearance_gate",
         "project": project_name,
@@ -1243,6 +1351,7 @@ def run_gate(
         "summary": {
             "total": len(checks),
             "passed": passed,
+            "warned": warned,
             "failed": failed,
         },
         "checks": checks,
@@ -1286,10 +1395,10 @@ def main(argv: list[str] | None = None) -> int:
     s = report["summary"]
     print(
         f"[COTS-CLEARANCE-GATE] {report['project']} -> {report['overall']} "
-        f"({s['passed']}/{s['total']} PASS, {s['failed']} FAIL)"
+        f"({s['passed']}/{s['total']} PASS, {s['warned']} WARN, {s['failed']} FAIL)"
     )
     for c in report["checks"]:
-        mark = "PASS" if c["status"] == "PASS" else "FAIL"
+        mark = c["status"]
         print(f"  [{mark}] {c['id']} ({c['target']}): {c['detail']}")
 
     return 0 if report["overall"] == "PASS" else 1

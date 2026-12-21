@@ -4,6 +4,17 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.16.0] - 2026-12-20
+
+### Added
+- **Executable Headless FDM Slicer CLI Adapter (`tools/adapters/slicer_cli/bridge.py`, `SKILL.md`, `test_bridge.py`)**:
+  - Built a zero-dependency MIT subprocess bridge for OrcaSlicer, Bambu Studio, and PrusaSlicer (`AGPL-3.0`, strictly out-of-process) with auto-probing, G-code & `.gcode.3mf` zip metadata extraction (filament grams/mm/cm³, print duration, layer count, and `;TYPE:Support` toolpath detection), read-only default guard for `.3mf` export, JSONL audit logging, and honest pure-Python STL volume fallback (`geometry_fallback_e2`) when no slicer binary is installed.
+  - Added progressive-disclosure `tools/adapters/slicer_cli/SKILL.md` (`has_skill_md: true` in `registry.py`) and 7 mocked subprocess/parser unit tests (`test_bridge.py`).
+- **Calibrated `.glb` Real-Model Upgrade Hint (`COTS-PRIM-02` in `tools/fab_gates/cots_clearance_gate.py`)**:
+  - Emits a non-blocking `WARN` whenever a primitive `box`/`cylinder` placeholder in `context_volumes` matches a calibrated `.glb` model already present in `catalog/models/manifest.json` (e.g., `servo-mg90s`, `xiao-esp32c3`, `tact-switch-6x6`), excluding sub-part placeholders (`shaft`, `horn`, `screw`, `rod`, etc.) and supporting `allow_primitive: true` opt-out.
+- **Empirical Lesson & Showcase Closure (`LSN-0038`, `showcase/focus-flip-90/`)**:
+  - Archived `knowledge/lessons/LSN-0038-test23-drivetrain-coupling-snap-release-and-primitive-clearance.md` and published the `FOCUS FLIP-90` (`test23`) multi-page 3D cockpit to `showcase/`.
+
 ## [0.15.1] - 2026-12-20
 
 ### Added

@@ -2,9 +2,9 @@
 
 [简体中文](README.md) ｜ **English**
 
-[![Version](https://img.shields.io/badge/version-v0.15.1-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-13_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
+[![Version](https://img.shields.io/badge/version-v0.16.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-13_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v1.5_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
 
-> **Chaihuo Makerspace × Seeed Studio Open Co-Creation Initiative (v0.15.1)**  
+> **Chaihuo Makerspace × Seeed Studio Open Co-Creation Initiative (v0.16.0)**  
 > An open-source engineering foundation that lets human makers, educators, and AI Agents build **real, printable, manufacturable, and inspectable hardware** together—from single-backbone massing-first concept rendering (with graceful clay fallback) to 3D-printable STLs, true-shape laser nesting, real-mesh COTS collision/port-corridor/pinmap/3D-wiring gates, KiCad 9 schematics & 2-layer PCBs with zero-dependency JLCPCB SMT BOM/CPL export, extensible optional capability adapters (`tools/adapters/` for EasyEDA Pro, headless slicers, Sculta, Ngspice, and vpype), compiled firmware, and an interactive offline 3D cockpit featuring 76 normalized COTS 3D models (41 port-calibrated), 2D/3D physical wiring, offline cockpit regression gates, and a [3D Model Ingestion Guide](docs/3d-model-ingestion-guide.md).
 
 ---

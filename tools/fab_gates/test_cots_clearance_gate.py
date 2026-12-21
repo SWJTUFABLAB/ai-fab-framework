@@ -344,6 +344,47 @@ class TestCotsClearanceGate(unittest.TestCase):
             report = run_gate(mpath)
             self.assertEqual(report["overall"], "PASS", json.dumps(report, indent=2))
 
+    def test_primitive_matching_catalog_glb_emits_warn_hint(self) -> None:
+        """Primitive box named 'MG90S Servo Body' should emit non-blocking COTS-PRIM-02 WARN."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            _write_binary_stl(tdir / "tray.stl", _box_tris(-30.0, 30.0, -30.0, 30.0, 0.0, 3.0))
+            manifest = {
+                "title": "GLB Hint Fixture",
+                "parts": [{"id": "tray", "name": "Tray", "stl": "tray.stl", "step": 1}],
+                "context_volumes": [
+                    {
+                        "name": "MG90S Servo Body",
+                        "shape": "box",
+                        "center": [0.0, 0.0, 12.0],
+                        "size": [22.8, 12.2, 18.0],
+                    },
+                    {
+                        "name": "MG90S Output Shaft",
+                        "shape": "cylinder",
+                        "center": [15.0, 0.0, 12.0],
+                        "diameter_mm": 4.8,
+                        "height_mm": 5.0,
+                    },
+                    {
+                        "name": "XIAO ESP32-C3",
+                        "shape": "box",
+                        "center": [-15.0, 0.0, 8.0],
+                        "size": [21.0, 17.5, 4.0],
+                        "allow_primitive": True,
+                    },
+                ],
+            }
+            mpath = tdir / "cockpit-manifest.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            report = run_gate(mpath)
+            self.assertEqual(report["overall"], "PASS", json.dumps(report, indent=2))
+            hints = [c for c in report["checks"] if c["id"] == "COTS-PRIM-02"]
+            self.assertEqual(len(hints), 1, json.dumps(hints, indent=2))
+            self.assertEqual(hints[0]["status"], "WARN")
+            self.assertEqual(hints[0]["suggested_model"], "servo-mg90s")
+            self.assertEqual(report["summary"]["warned"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
