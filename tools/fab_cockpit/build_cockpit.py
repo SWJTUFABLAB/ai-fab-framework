@@ -933,6 +933,17 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
                     kinematics_payload = raw_m["kinematics"]
             except Exception:
                 kinematics_payload = None
+    if kinematics_payload is None:
+        for _auto_mp in (guide_dir.parent / "design" / "mech-spec.json", guide_dir.parent / "mech-spec.json"):
+            if _auto_mp.is_file():
+                try:
+                    raw_m = json.loads(_auto_mp.read_text(encoding="utf-8"))
+                    cand_k = raw_m.get("kinematics") if isinstance(raw_m, dict) else None
+                    if isinstance(cand_k, dict) and isinstance(cand_k.get("joints"), list) and cand_k["joints"]:
+                        kinematics_payload = cand_k
+                        break
+                except Exception:
+                    pass
     concept_svg = _read_svg_clean(_resolve_asset(guide_dir, m["concept_svg"])[0]) if m.get("concept_svg") else ""
     section_svg = _read_svg_clean(_resolve_asset(guide_dir, m["section_svg"])[0]) if m.get("section_svg") else ""
     section_planes: list[dict[str, str]] = []
@@ -1539,6 +1550,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
         <div class="step-nav">
           <button id="btnStepPrev" type="button">← 上一步</button>
           <button id="btnStepNext" type="button" class="primary">下一步 →</button>
+          <button id="btnStepFocus" type="button" title="框选聚焦本步新增零件">🎯 聚焦本步</button>
           <button id="btnStepPlay" type="button">▶ 自动播放</button>
           <button id="btnStepAll" type="button">整机视图</button>
         </div>
@@ -1890,7 +1902,13 @@ h1 {{ margin: 4px 0 8px; font-size: 28px; line-height: 1.2; }}
 .pi-actions button, .pi-actions a {{ text-decoration: none; background: #FFF; color: var(--ink); border: 1px solid #A1A1AA; border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 700; cursor: pointer; }}
 .pi-actions button:hover, .pi-actions a:hover {{ background: var(--accent-soft); border-color: var(--ink); }}
 .pi-actions button.on {{ background: var(--teal); color: #FFF; border-color: var(--teal); }}
-.hud {{ position: absolute; left: 10px; bottom: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: rgba(24,24,27,0.88); color: #F4F4F5; padding: 7px 10px; border-radius: 10px; font-size: 11.5px; backdrop-filter: blur(4px); }}
+.hud-stack {{ position: absolute; left: 10px; bottom: 10px; right: 10px; z-index: 15; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }}
+.hud {{ display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: rgba(24,24,27,0.88); color: #F4F4F5; padding: 7px 10px; border-radius: 10px; font-size: 11.5px; backdrop-filter: blur(4px); pointer-events: auto; }}
+.kin-hud {{ background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(45, 212, 191, 0.45); }}
+.kin-tag {{ font-size: 11px; font-weight: 800; color: #2DD4BF; letter-spacing: 0.02em; }}
+.kin-coupled {{ font-size: 11px; color: #FDE68A; font-variant-numeric: tabular-nums; padding: 1px 6px; border-radius: 5px; background: rgba(251, 191, 36, 0.14); }}
+.step-chip-ctx {{ border-color: var(--teal); border-style: dashed; }}
+.step-chip-hw {{ border-color: var(--line); background: var(--surface-soft); color: var(--muted); cursor: default; font-weight: 600; }}
 .hud button {{ background: #27272A; color: #FAFAFA; border: 1px solid #52525B; border-radius: 6px; padding: 3px 8px; cursor: pointer; font-size: 11.5px; }}
 .hud button:hover {{ border-color: #D4D4D8; }}
 .hud button.on {{ background: var(--accent); color: #18181B; border-color: var(--accent); font-weight: 700; }}
@@ -2272,18 +2290,20 @@ html[data-theme="dark"] .fc-iss-warn {{ color: #FCD34D; }}
           <span id="clipVal" class="clip-val">Z = 0.0 mm</span>
           <button type="button" id="btnClipClose">关闭</button>
         </div>
-        <div class="hud">
-          <label>爆炸 <input id="explodeRange" type="range" min="0" max="100" value="0" style="width:74px;vertical-align:middle;"></label>
-          <select id="explodeMode" title="爆炸展开方向"><option value="axial">Z 轴向</option><option value="radial">径向</option></select>
-          <label title="全局不透明度">透明 <input id="opacityRange" type="range" min="15" max="100" value="100" style="width:52px;vertical-align:middle;"></label>
-          <button id="btnEdges" type="button" class="on" title="快捷键 E">棱线</button>
-          <button id="btnGhost" type="button">幽灵</button>
-          {ctx_btn_html}
-          <select id="cmfPreset" title="浏览器实时 CMF 材质预演"><option value="original">CMF: 原设</option><option value="matte_pla">磨砂白 PLA</option><option value="warm_diffuser">半透暖光</option><option value="walnut">胡桃木</option><option value="matte_metal">哑光金属</option></select>
-          <button id="btnXray" type="button" title="一键透视外壳查看内部 COTS 实模">透视内胆</button>
-          <span id="hudInfo" style="margin-left:auto;color:#D4D4D8;"></span>
+        <div class="hud-stack">
+          <div id="kinHud" class="hud kin-hud" style="display:none;flex-wrap:wrap;gap:8px;align-items:center;"></div>
+          <div class="hud">
+            <label>爆炸 <input id="explodeRange" type="range" min="0" max="100" value="0" style="width:74px;vertical-align:middle;"></label>
+            <select id="explodeMode" title="爆炸展开方向"><option value="axial">Z 轴向</option><option value="radial">径向</option></select>
+            <label title="全局不透明度">透明 <input id="opacityRange" type="range" min="15" max="100" value="100" style="width:52px;vertical-align:middle;"></label>
+            <button id="btnEdges" type="button" class="on" title="快捷键 E">棱线</button>
+            <button id="btnGhost" type="button">幽灵</button>
+            {ctx_btn_html}
+            <select id="cmfPreset" title="浏览器实时 CMF 材质预演"><option value="original">CMF: 原设</option><option value="matte_pla">磨砂白 PLA</option><option value="warm_diffuser">半透暖光</option><option value="walnut">胡桃木</option><option value="matte_metal">哑光金属</option></select>
+            <button id="btnXray" type="button" title="一键透视外壳查看内部 COTS 实模">透视内胆</button>
+            <span id="hudInfo" style="margin-left:auto;color:#D4D4D8;"></span>
+          </div>
         </div>
-        <div id="kinHud" class="hud" style="display:none;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid rgba(255,255,255,0.08);padding-top:6px;"></div>
       </div>
       <div class="part-list-wrap">
         <div class="part-search-row">
@@ -2625,6 +2645,7 @@ if (STEPS.length) {{
     const sNum = st.step ?? (idx + 1);
     (st.parts || []).forEach(tok => {{
       PARTS.forEach(p => {{ if (partMatchesToken(p, tok) && !p.step) p.step = sNum; }});
+      CTX_VOLS.forEach(v => {{ if (partMatchesToken(v, tok) && !v.step) v.step = sNum; }});
     }});
   }});
 }}
@@ -3186,10 +3207,10 @@ function render3D() {{
 
     if (soloId === gid) {{
       alpha = baseAlpha;
-    }} else if (curStepNum !== null && !matrixMode && !it._isCtx) {{
+    }} else if (curStepNum !== null && !matrixMode && (!it._isCtx || typeof it.step === 'number')) {{
       const pStep = it.step || 1;
-      if (pStep > curStepNum) alpha = 0.05;
-      else if (pStep < curStepNum) alpha = selectedId ? (isSel ? baseAlpha : Math.min(0.16, baseAlpha)) : Math.min(0.65, baseAlpha);
+      if (pStep > curStepNum) alpha = 0.04;
+      else if (pStep < curStepNum) alpha = selectedId ? (isSel ? baseAlpha : Math.min(0.16, baseAlpha)) : Math.min(0.60, baseAlpha);
       else alpha = (selectedId && !isSel) ? Math.min(0.20, baseAlpha) : baseAlpha;
     }} else {{
       const isDim = (selectedId && !isSel) || (ghost && !isSel);
@@ -3508,6 +3529,28 @@ function renderPartList() {{
 if (partSearch) partSearch.oninput = () => renderPartList();
 
 // Step-by-step Assembly Guide controller
+function focusCurrentStep() {{
+  if (activeStepIdx < 0 || !STEPS[activeStepIdx]) {{
+    animateCamTo([...gCenter], gSpan * 1.42, null, null);
+    return;
+  }}
+  const sNum = STEPS[activeStepIdx].step ?? (activeStepIdx + 1);
+  const step3d = ALL_3D.filter(it => !it._submesh && it.step === sNum && (!it._isCtx || showCtx));
+  if (!step3d.length) {{
+    animateCamTo([...gCenter], gSpan * 1.42, null, null);
+    return;
+  }}
+  let mn = [1e9,1e9,1e9], mx = [-1e9,-1e9,-1e9];
+  step3d.forEach(it => {{
+    const sh = getItemShift(it), b = it.bbox;
+    mn[0] = Math.min(mn[0], b[0]+sh[0]); mx[0] = Math.max(mx[0], b[1]+sh[0]);
+    mn[1] = Math.min(mn[1], b[2]+sh[1]); mx[1] = Math.max(mx[1], b[3]+sh[1]);
+    mn[2] = Math.min(mn[2], b[4]+sh[2]); mx[2] = Math.max(mx[2], b[5]+sh[2]);
+  }});
+  const ctr = [(mn[0]+mx[0])/2, (mn[1]+mx[1])/2, (mn[2]+mx[2])/2];
+  const sp = Math.max(24, Math.hypot(mx[0]-mn[0], mx[1]-mn[1], mx[2]-mn[2]));
+  animateCamTo(ctr, Math.min(gSpan * 1.45, sp * 1.65), null, null);
+}}
 function setStep(idx) {{
   activeStepIdx = idx; soloId = null;
   if (idx >= 0 && matrixMode) {{
@@ -3516,7 +3559,8 @@ function setStep(idx) {{
     document.getElementById('btnMatrix').textContent = '零件矩阵：关';
   }}
   selectedId = null; pickDirty = true;
-  animateCamTo([...gCenter], gSpan * 1.42, null, null);
+  if (idx < 0) animateCamTo([...gCenter], gSpan * 1.42, null, null);
+  else render3D();
   updateInspector(); renderPartList(); renderStepPanel();
 }}
 function renderStepPanel() {{
@@ -3528,24 +3572,46 @@ function renderStepPanel() {{
     b.type = 'button'; b.textContent = String(st.step ?? (idx + 1));
     if (idx === activeStepIdx) b.className = 'active';
     b.onclick = () => {{ stopPlay(); setStep(idx); }};
+    b.ondblclick = () => {{ stopPlay(); setStep(idx); focusCurrentStep(); }};
     btns.appendChild(b);
   }});
   const head = document.getElementById('stepHead'), desc = document.getElementById('stepDesc'), chips = document.getElementById('stepChips');
   chips.innerHTML = '';
   if (activeStepIdx < 0) {{
     head.textContent = `整机装配总览（共 ${{STEPS.length}} 步）`;
-    desc.textContent = '点击上方步骤号或「下一步」开始逐层拆解装配；单击或双击任意零件即可近距离聚焦独显。';
+    desc.textContent = '点击上方步骤号或「下一步」开始逐层拆解装配；单击零件高亮，双击步骤号或点「聚焦本步」拉近查看。';
   }} else {{
     const st = STEPS[activeStepIdx], sNum = st.step ?? (activeStepIdx + 1);
     head.textContent = `第 ${{sNum}} 步｜${{st.title || ''}}`;
     desc.textContent = st.desc || '';
-    PARTS.filter(p => p.step === sNum).forEach(p => {{
+    const seenIds = new Set();
+    const stepParts = PARTS.filter(p => p.step === sNum || (st.parts || []).some(tok => partMatchesToken(p, tok)));
+    stepParts.forEach(p => {{
+      if (seenIds.has(p.id)) return;
+      seenIds.add(p.id);
       const c = document.createElement('button');
       c.type = 'button'; c.className = 'step-chip' + (selectedId === p.id ? ' active' : '');
       c.innerHTML = `<i class="swatch" style="background:${{p.color}};width:9px;height:9px;"></i>${{p.name}} ×${{p.qty}}`;
       c.onclick = () => focusPart(p.id, false);
       c.ondblclick = () => focusPart(p.id, true);
       chips.appendChild(c);
+    }});
+    CTX_VOLS.filter(v => !v._submesh && (v.step === sNum || (st.parts || []).some(tok => partMatchesToken(v, tok)))).forEach(v => {{
+      if (seenIds.has(v.id)) return;
+      seenIds.add(v.id);
+      const c = document.createElement('button');
+      c.type = 'button'; c.className = 'step-chip step-chip-ctx' + (selectedId === v.id ? ' active' : '');
+      c.innerHTML = `<i class="swatch" style="background:${{v.color}};width:9px;height:9px;"></i>${{v.name}}`;
+      c.onclick = () => focusPart(v.id, false);
+      c.ondblclick = () => focusPart(v.id, true);
+      chips.appendChild(c);
+    }});
+    HW_ITEMS.filter(h => h.step === sNum).forEach(h => {{
+      const s = document.createElement('span');
+      s.className = 'step-chip step-chip-hw';
+      s.title = h.spec || '';
+      s.textContent = `🔩 ${{h.name}} ×${{h.qty || 1}}`;
+      chips.appendChild(s);
     }});
   }}
 }}
@@ -3557,6 +3623,8 @@ function stopPlay() {{
 if (STEPS.length) {{
   document.getElementById('btnStepPrev').onclick = () => {{ stopPlay(); setStep(activeStepIdx <= 0 ? STEPS.length - 1 : activeStepIdx - 1); }};
   document.getElementById('btnStepNext').onclick = () => {{ stopPlay(); setStep((activeStepIdx + 1) % STEPS.length); }};
+  const bf = document.getElementById('btnStepFocus');
+  if (bf) bf.onclick = () => focusCurrentStep();
   document.getElementById('btnStepAll').onclick = () => {{ stopPlay(); setStep(-1); }};
   document.getElementById('btnStepPlay').onclick = () => {{
     if (playTimer) {{ stopPlay(); return; }}
@@ -3763,34 +3831,52 @@ document.getElementById('btnShowAll').onclick = () => {{ hiddenIds.clear(); pick
 document.getElementById('btnResetCam').onclick = () => exitSoloAndReset(true);
 
 const kinHudEl = document.getElementById('kinHud');
+let kinPlayRaf = null;
 if (kinHudEl && KINEMATICS && Array.isArray(KINEMATICS.joints) && KINEMATICS.joints.length) {{
   applyKinCouplings();
   const drivers = KINEMATICS.joints.filter(j => j && j.id && !kinDrivenIds.has(j.id));
   if (drivers.length) {{
     kinHudEl.style.display = 'flex';
+    const cpEl = document.getElementById('clipPanel');
+    if (cpEl) cpEl.style.bottom = '106px';
+    const tag = document.createElement('span');
+    tag.className = 'kin-tag';
+    tag.textContent = '⚙ 运动模拟';
+    kinHudEl.appendChild(tag);
     const sliders = [];
+    const coupledReadouts = [];
+    const updCoupled = () => {{
+      for (const cr of coupledReadouts) {{
+        const v = Number(kinJointVals[cr.jid] || 0);
+        cr.el.textContent = `→ ${{cr.shortLabel}} ${{v.toFixed(cr.unit === 'mm' ? 1 : 0)}}${{cr.unit}}`;
+      }}
+    }};
     for (const j of drivers) {{
       const rng = Array.isArray(j.range) && j.range.length === 2 ? j.range : [0, 0];
       const unit = String(j.type || '').toLowerCase() === 'prismatic' ? 'mm' : '°';
       const lbl = document.createElement('label');
-      lbl.style.cssText = 'display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#E4E4E7;';
+      lbl.style.cssText = 'display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#E4E4E7;';
       const title = document.createElement('span');
-      title.textContent = j.label || j.id;
+      const rawLbl = String(j.label || j.id);
+      title.textContent = rawLbl.length > 26 ? rawLbl.slice(0, 25) + '…' : rawLbl;
+      title.title = rawLbl;
       const inp = document.createElement('input');
       inp.type = 'range';
       inp.min = String(rng[0]);
       inp.max = String(rng[1]);
       inp.step = unit === 'mm' ? '0.5' : '1';
       inp.value = String(kinJointVals[j.id] || 0);
-      inp.style.cssText = 'width:82px;vertical-align:middle;';
+      inp.style.cssText = 'width:110px;vertical-align:middle;';
       const valSpan = document.createElement('span');
-      valSpan.style.cssText = 'min-width:42px;font-variant-numeric:tabular-nums;color:#A1A1AA;';
+      valSpan.style.cssText = 'min-width:44px;font-variant-numeric:tabular-nums;color:#E4E4E7;font-weight:700;';
       const updVal = () => {{ valSpan.textContent = Number(inp.value).toFixed(unit === 'mm' ? 1 : 0) + unit; }};
       updVal();
       inp.oninput = () => {{
+        if (kinPlayRaf) {{ cancelAnimationFrame(kinPlayRaf); kinPlayRaf = null; playBtn.classList.remove('on'); playBtn.textContent = '▶ 自动演示'; }}
         kinJointVals[j.id] = Number(inp.value);
         applyKinCouplings();
         updVal();
+        updCoupled();
         pickDirty = true;
         render3D();
       }};
@@ -3798,12 +3884,57 @@ if (kinHudEl && KINEMATICS && Array.isArray(KINEMATICS.joints) && KINEMATICS.joi
       lbl.appendChild(inp);
       lbl.appendChild(valSpan);
       kinHudEl.appendChild(lbl);
-      sliders.push({{ j, inp, updVal }});
+      sliders.push({{ j, inp, updVal, min: Number(rng[0]), max: Number(rng[1]) }});
     }}
+    for (const djId of kinDrivenIds) {{
+      const dj = kinJointsById[djId];
+      if (!dj) continue;
+      const unit = String(dj.type || '').toLowerCase() === 'prismatic' ? 'mm' : '°';
+      const shortLabel = String(dj.label || dj.id).split('(')[0].trim().slice(0, 18);
+      const el = document.createElement('span');
+      el.className = 'kin-coupled';
+      el.title = String(dj.label || dj.id);
+      kinHudEl.appendChild(el);
+      coupledReadouts.push({{ jid: djId, shortLabel, unit, el }});
+    }}
+    updCoupled();
+    const playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.textContent = '▶ 自动演示';
+    playBtn.onclick = () => {{
+      if (kinPlayRaf) {{
+        cancelAnimationFrame(kinPlayRaf);
+        kinPlayRaf = null;
+        playBtn.classList.remove('on');
+        playBtn.textContent = '▶ 自动演示';
+        return;
+      }}
+      playBtn.classList.add('on');
+      playBtn.textContent = '⏸ 暂停';
+      const t0 = performance.now();
+      const tick = (now) => {{
+        const phase = ((now - t0) / 1000) * (Math.PI * 2 / 6.0);
+        const u = 0.5 - 0.5 * Math.cos(phase);
+        for (const s of sliders) {{
+          const v = s.min + (s.max - s.min) * u;
+          kinJointVals[s.j.id] = v;
+          s.inp.value = String(v);
+          s.updVal();
+        }}
+        applyKinCouplings();
+        updCoupled();
+        pickDirty = true;
+        render3D();
+        kinPlayRaf = requestAnimationFrame(tick);
+      }};
+      kinPlayRaf = requestAnimationFrame(tick);
+    }};
+    kinHudEl.appendChild(playBtn);
     const rst = document.createElement('button');
     rst.type = 'button';
     rst.textContent = '复位关节';
     rst.onclick = () => {{
+      if (kinPlayRaf) {{ cancelAnimationFrame(kinPlayRaf); kinPlayRaf = null; playBtn.classList.remove('on'); playBtn.textContent = '▶ 自动演示'; }}
       for (const s of sliders) {{
         const dflt = Number(s.j.default || 0);
         kinJointVals[s.j.id] = dflt;
@@ -3811,6 +3942,7 @@ if (kinHudEl && KINEMATICS && Array.isArray(KINEMATICS.joints) && KINEMATICS.joi
         s.updVal();
       }}
       applyKinCouplings();
+      updCoupled();
       pickDirty = true;
       render3D();
     }};

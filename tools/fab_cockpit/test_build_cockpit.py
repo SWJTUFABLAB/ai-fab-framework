@@ -287,6 +287,71 @@ class TestBuildCockpitSliceEstimates(unittest.TestCase):
             audit = cockpit_gate.audit_cockpit_html(out_html, allow_parent_links=True)
             self.assertEqual(audit.get("status"), "PASS", f"cockpit_gate failed: {audit.get('checks')}")
 
+    def test_auto_discovers_mech_spec_kinematics_and_step_enhancements(self) -> None:
+        """Auto-discover ../design/mech-spec.json kinematics & emit HUD stack, auto-play, step focus, ctx/hw chips."""
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            manifest_path = _create_workspace(ws, report=None)
+            mf = json.loads(manifest_path.read_text(encoding="utf-8"))
+            mf["context_volumes"] = [
+                {"name": "28BYJ-48 步进电机", "dims": [28, 19, 28], "pos": [0, 0, 10], "step": 1}
+            ]
+            mf["hardware_items"] = [
+                {"name": "M3×12 螺丝", "qty": 4, "step": 2}
+            ]
+            manifest_path.write_text(json.dumps(mf, ensure_ascii=False, indent=2), encoding="utf-8")
+
+            design_dir = ws / "design"
+            design_dir.mkdir(parents=True, exist_ok=True)
+            (design_dir / "mech-spec.json").write_text(
+                json.dumps({
+                    "schema": "fab-mech-spec/v1",
+                    "kinematics": {
+                        "schema": "fab-kinematics/v1",
+                        "joints": [
+                            {
+                                "id": "drive_joint",
+                                "label": "驱动轴",
+                                "type": "revolute",
+                                "axis": [0, 1, 0],
+                                "pivot_mm": [0, 0, 10],
+                                "range": [-90, 90],
+                                "parts": ["housing.stl"],
+                            },
+                            {
+                                "id": "follower_joint",
+                                "label": "从动盖",
+                                "type": "revolute",
+                                "axis": [0, 1, 0],
+                                "pivot_mm": [0, 0, 10],
+                                "range": [-30, 30],
+                                "parts": ["lid.stl"],
+                            },
+                        ],
+                        "couplings": [
+                            {"driver": "drive_joint", "driven": "follower_joint", "ratio": -0.333, "offset": 0}
+                        ],
+                    },
+                }, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+
+            out_html = build_cockpit.compile_cockpit(manifest_path)
+            txt = out_html.read_text(encoding="utf-8")
+            self.assertIn("drive_joint", txt)
+            self.assertIn("hud-stack", txt)
+            self.assertIn("自动演示", txt)
+            self.assertIn("btnStepFocus", txt)
+            self.assertIn("step-chip-ctx", txt)
+            self.assertIn("step-chip-hw", txt)
+
+            audit = cockpit_gate.audit_cockpit_html(out_html, allow_parent_links=False)
+            self.assertEqual(audit.get("status"), "PASS", f"cockpit_gate failed: {audit.get('checks')}")
+            kin_chk = next(c for c in audit["checks"] if c["id"] == "COCKPIT-KINEMATICS-01")
+            step_chk = next(c for c in audit["checks"] if c["id"] == "COCKPIT-STEPS-01")
+            self.assertEqual(kin_chk["status"], "PASS")
+            self.assertEqual(step_chk["status"], "PASS")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -30,7 +30,7 @@ class TestCockpitGate(unittest.TestCase):
             )
             rep = cg.audit_cockpit_html(idx)
             self.assertEqual(rep["status"], "PASS", rep)
-            self.assertEqual(rep["summary"]["pass"], 4)
+            self.assertEqual(rep["summary"]["pass"], 6)
 
     def test_external_cdn_script_fails(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -159,6 +159,79 @@ class TestCockpitGate(unittest.TestCase):
             self.assertIn("FW-MECH-01W", txt)
             rep = cg.audit_cockpit_html(out_html)
             self.assertEqual(rep["status"], "PASS", rep)
+
+    def test_kinematics_gate_missing_and_bad_part_fail(self) -> None:
+        import json
+
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "design").mkdir()
+            (ws / "guide").mkdir()
+            (ws / "design" / "mech-spec.json").write_text(
+                json.dumps({
+                    "kinematics": {
+                        "joints": [{"id": "j1", "parts": ["gear.stl"]}]
+                    }
+                }),
+                encoding="utf-8",
+            )
+            idx = ws / "guide" / "index.html"
+            idx.write_text(
+                '<html><body><canvas></canvas><script>const PARTS = [{"file":"gear.stl"}]; const KINEMATICS = null;</script></body></html>',
+                encoding="utf-8",
+            )
+            rep = cg.audit_cockpit_html(idx)
+            chk = next(c for c in rep["checks"] if c["id"] == "COCKPIT-KINEMATICS-01")
+            self.assertEqual(chk["status"], "FAIL")
+
+            idx.write_text(
+                '<html><body><canvas></canvas><script>const PARTS = [{"file":"gear.stl"}]; '
+                'const KINEMATICS = {"joints":[{"id":"j1","parts":["ghost.stl"]}]};</script></body></html>',
+                encoding="utf-8",
+            )
+            rep2 = cg.audit_cockpit_html(idx)
+            chk2 = next(c for c in rep2["checks"] if c["id"] == "COCKPIT-KINEMATICS-01")
+            self.assertEqual(chk2["status"], "FAIL")
+
+            idx.write_text(
+                '<html><body><canvas></canvas><script>const PARTS = [{"file":"gear.stl"}]; '
+                'const KINEMATICS = {"joints":[{"id":"j1","parts":["gear.stl"]}]};</script></body></html>',
+                encoding="utf-8",
+            )
+            rep3 = cg.audit_cockpit_html(idx)
+            chk3 = next(c for c in rep3["checks"] if c["id"] == "COCKPIT-KINEMATICS-01")
+            self.assertEqual(chk3["status"], "PASS")
+
+    def test_steps_gate_orphan_and_missing_fail(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            idx = Path(td) / "index.html"
+            idx.write_text(
+                '<html><body><canvas></canvas><script>const PARTS = [{"file":"a.stl"},{"file":"b.stl"}]; '
+                'const STEPS = [];</script></body></html>',
+                encoding="utf-8",
+            )
+            rep = cg.audit_cockpit_html(idx)
+            chk = next(c for c in rep["checks"] if c["id"] == "COCKPIT-STEPS-01")
+            self.assertEqual(chk["status"], "FAIL")
+
+            idx.write_text(
+                '<html><body><canvas></canvas><script>const PARTS = [{"file":"a.stl","step":1},{"file":"b.stl"}]; '
+                'const STEPS = [{"step":1,"title":"Step 1","desc":"Install A","parts":["a"]}];</script></body></html>',
+                encoding="utf-8",
+            )
+            rep2 = cg.audit_cockpit_html(idx)
+            chk2 = next(c for c in rep2["checks"] if c["id"] == "COCKPIT-STEPS-01")
+            self.assertEqual(chk2["status"], "FAIL")
+            self.assertIn("b.stl", chk2["message"])
+
+            idx.write_text(
+                '<html><body><canvas></canvas><script>const PARTS = [{"file":"a.stl","step":1},{"file":"b.stl","step":2}]; '
+                'const STEPS = [{"step":1,"title":"S1","desc":"A","parts":["a"]},{"step":2,"title":"S2","desc":"B","parts":["b"]}];</script></body></html>',
+                encoding="utf-8",
+            )
+            rep3 = cg.audit_cockpit_html(idx)
+            chk3 = next(c for c in rep3["checks"] if c["id"] == "COCKPIT-STEPS-01")
+            self.assertEqual(chk3["status"], "PASS")
 
 
 if __name__ == "__main__":

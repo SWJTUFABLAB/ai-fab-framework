@@ -4,6 +4,20 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.17.3] - 2026-12-21
+
+### Added & Improved (Mechanical Motion Simulator & Step-by-Step Assembly Pipeline)
+- **Auto-Discovered Mechanical Motion Simulator (`tools/fab_cockpit/build_cockpit.py`)**:
+  - Automatically discovers `../design/mech-spec.json` (and `../mech-spec.json`) when `cockpit-manifest.json` omits `mech_spec`, embedding `KINEMATICS` into the offline WebGL 3D viewport whenever `kinematics.joints` is declared.
+  - Refactored bottom HUD into a non-overlapping `.hud-stack` layout (`#kinHud` stacked cleanly above `.hud`), added **▶ 自动演示 / ⏸ 暂停** smooth sine-wave animation loop, and live coupled driven-joint angle/displacement readouts (e.g., `→ Output gear z2=54 -45°`).
+- **Step-by-Step Assembly Pipeline Upgrade (`tools/fab_cockpit/build_cockpit.py`)**:
+  - Enabled `CTX_VOLS` entries with numeric `step` to participate in 3D progressive transparency (`0.04` future / `0.60` prior / full current).
+  - Rendered current-step `CTX_VOLS` (clickable focus) and `HW_ITEMS` (fastener/module quantity pills) alongside `PARTS` in `#stepChips`.
+  - Preserved user camera angle/zoom across `setStep(idx)` transitions and added a dedicated **`🎯 聚焦本步`** (`#btnStepFocus`) button plus double-click step framing.
+- **New Cockpit Hard Gates (`COCKPIT-KINEMATICS-01` & `COCKPIT-STEPS-01` in `tools/fab_gates/cockpit_gate.py`)**:
+  - `COCKPIT-KINEMATICS-01`: fails when `design/mech-spec.json` declares `kinematics.joints` without an embedded `KINEMATICS` simulator in `guide/index.html`, or when any joint references an STL not present in `PARTS`.
+  - `COCKPIT-STEPS-01`: verifies multi-part cockpits include unique monotonic `assembly_steps`, 100% part step coverage (0 orphan STLs), non-empty step descriptions, and resolvable step part references (with legacy showcase snapshot compatibility).
+
 ## [0.17.2] - 2026-12-21
 
 ### Fixed & Added (AeroDial test25 Root-Cause Pipeline Hardening)

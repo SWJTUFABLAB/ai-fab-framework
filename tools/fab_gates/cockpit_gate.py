@@ -7,6 +7,8 @@ deliverables (`guide/index.html` or `showcase/*/index.html`):
   2. `COCKPIT-LINKS-01`: Every local relative companion `.html` / asset link resolves on disk.
   3. `COCKPIT-PAYLOAD-01`: Valid WebGL `<canvas>` mount, zero SVG `NaN` bugs, zero unresolved `{{...}}` placeholders.
   4. `COCKPIT-WIRING3D-01`: When 3D wiring payload is embedded, verifies 0 collisions and valid conductors.
+  5. `COCKPIT-KINEMATICS-01`: When `design/mech-spec.json` declares `kinematics.joints` (or `KINEMATICS` is embedded), verifies embedded motion simulator payload and that every joint part resolves in `PARTS`.
+  6. `COCKPIT-STEPS-01`: Verifies multi-part cockpits include valid monotonic `assembly_steps`, 100% part step coverage (0 orphan STLs), non-empty descriptions, and resolvable step part references.
 
 Usage:
   python3 tools/fab_gates/cockpit_gate.py <path/to/index.html> [--json]
@@ -25,12 +27,12 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-def _extract_js_json_object(html: str, marker: str) -> dict[str, Any] | None:
-    """Extract a JSON object assigned after a JS marker like `const WIRING_3D = `."""
+def _extract_js_json_literal(html: str, marker: str, open_ch: str, close_ch: str) -> Any:
+    """Extract a JSON object or array assigned after a JS marker like `const PARTS = `."""
     idx = html.find(marker)
     if idx < 0:
         return None
-    start = html.find("{", idx + len(marker))
+    start = html.find(open_ch, idx + len(marker))
     if start < 0:
         return None
     depth = 0
@@ -48,9 +50,9 @@ def _extract_js_json_object(html: str, marker: str) -> dict[str, Any] | None:
         else:
             if ch == '"':
                 in_str = True
-            elif ch == "{":
+            elif ch == open_ch:
                 depth += 1
-            elif ch == "}":
+            elif ch == close_ch:
                 depth -= 1
                 if depth == 0:
                     try:
@@ -60,8 +62,28 @@ def _extract_js_json_object(html: str, marker: str) -> dict[str, Any] | None:
     return None
 
 
+def _extract_js_json_object(html: str, marker: str) -> dict[str, Any] | None:
+    """Extract a JSON object assigned after a JS marker like `const WIRING_3D = `."""
+    val = _extract_js_json_literal(html, marker, "{", "}")
+    return val if isinstance(val, dict) else None
+
+
+def _extract_js_json_array(html: str, marker: str) -> list[Any] | None:
+    """Extract a JSON array assigned after a JS marker like `const PARTS = `."""
+    val = _extract_js_json_literal(html, marker, "[", "]")
+    return val if isinstance(val, list) else None
+
+
+def _norm_part_token(token: str) -> str:
+    """Normalize a part filename/stem/name token for cross-matching."""
+    s = str(token or "").strip().lower()
+    if s.endswith(".stl"):
+        s = s[:-4]
+    return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
+
+
 def audit_cockpit_html(html_path: Path, *, allow_parent_links: bool = False) -> dict[str, Any]:
-    """Run all 4 offline cockpit regression checks on a compiled `index.html`."""
+    """Run all 6 offline cockpit regression checks on a compiled `index.html`."""
     p = html_path.resolve()
     if not p.is_file():
         return {
@@ -171,6 +193,152 @@ def audit_cockpit_html(html_path: Path, *, allow_parent_links: bool = False) -> 
         "status": "PASS" if not w3d_errs else "FAIL",
         "message": w3d_msg,
         "details": w3d_errs,
+    })
+
+    # 5. COCKPIT-KINEMATICS-01: Mechanical motion simulator coverage & joint part resolution
+    parts_list = _extract_js_json_array(html, "const PARTS =")
+    ctx_list = _extract_js_json_array(html, "const CTX_VOLS =") or []
+    hw_list = _extract_js_json_array(html, "const HW_ITEMS =") or []
+    steps_list = _extract_js_json_array(html, "const STEPS =")
+    kin_obj = _extract_js_json_object(html, "const KINEMATICS =")
+
+    part_files: set[str] = set()
+    part_norms: set[str] = set()
+    for item in (parts_list or []):
+        if isinstance(item, dict):
+            f = str(item.get("file") or "").strip()
+            n = str(item.get("name") or "").strip()
+            if f:
+                part_files.add(f)
+                part_files.add(Path(f).name)
+                part_norms.add(_norm_part_token(f))
+            if n:
+                part_norms.add(_norm_part_token(n))
+
+    spec_joints: list[Any] = []
+    if not allow_parent_links:
+        for cand in (p.parent.parent / "design" / "mech-spec.json", p.parent.parent / "mech-spec.json"):
+            if cand.is_file():
+                try:
+                    spec_data = json.loads(cand.read_text(encoding="utf-8"))
+                    j = (spec_data.get("kinematics") or {}).get("joints") or []
+                    if isinstance(j, list) and j:
+                        spec_joints = j
+                except Exception:
+                    pass
+                break
+
+    kin_errs: list[str] = []
+    embedded_joints = (kin_obj.get("joints") or []) if isinstance(kin_obj, dict) else []
+    if spec_joints and not embedded_joints:
+        kin_errs.append(
+            f"design/mech-spec.json declares {len(spec_joints)} kinematic joint(s), "
+            "but cockpit HTML has no embedded KINEMATICS simulator."
+        )
+    if embedded_joints:
+        for j in embedded_joints:
+            if not isinstance(j, dict):
+                continue
+            jid = str(j.get("id") or "?")
+            jparts = j.get("parts") or []
+            if not jparts:
+                kin_errs.append(f"Kinematic joint '{jid}' has no bound STL parts.")
+                continue
+            for jp in jparts:
+                jp_str = str(jp or "").strip()
+                if jp_str and jp_str not in part_files and Path(jp_str).name not in part_files:
+                    kin_errs.append(f"Kinematic joint '{jid}' references unknown STL '{jp_str}' not in PARTS.")
+        kin_msg = (
+            f"Embedded KINEMATICS valid ({len(embedded_joints)} joint(s), all bound STLs resolved in PARTS)."
+            if not kin_errs else "; ".join(kin_errs)
+        )
+    elif spec_joints:
+        kin_msg = "; ".join(kin_errs)
+    else:
+        kin_msg = "No kinematic joints declared (static enclosure)."
+    checks.append({
+        "id": "COCKPIT-KINEMATICS-01",
+        "status": "PASS" if not kin_errs else "FAIL",
+        "message": kin_msg,
+        "details": kin_errs,
+    })
+
+    # 6. COCKPIT-STEPS-01: Assembly steps completeness & part coverage
+    step_errs: list[str] = []
+    dict_parts = [x for x in (parts_list or []) if isinstance(x, dict)]
+    if len(dict_parts) >= 2:
+        if not steps_list:
+            if allow_parent_links:
+                step_msg = "Legacy showcase snapshot without assembly_steps (skipped)."
+            else:
+                step_errs.append(
+                    f"Multi-part cockpit ({len(dict_parts)} parts) is missing assembly_steps (const STEPS is empty)."
+                )
+                step_msg = "; ".join(step_errs)
+        else:
+            valid_step_nums: list[int] = []
+            seen_nums: set[int] = set()
+            referenced_norms: set[str] = set()
+            known_norms = set(part_norms)
+            for item in ctx_list:
+                if isinstance(item, dict):
+                    for k in ("file", "id", "name"):
+                        if item.get(k):
+                            known_norms.add(_norm_part_token(str(item[k])))
+            for item in hw_list:
+                if isinstance(item, dict):
+                    for k in ("id", "name"):
+                        if item.get(k):
+                            known_norms.add(_norm_part_token(str(item[k])))
+
+            for idx_s, s in enumerate(steps_list):
+                if not isinstance(s, dict):
+                    step_errs.append(f"STEPS[{idx_s}] is not an object.")
+                    continue
+                snum = s.get("step")
+                if not isinstance(snum, int) or snum < 1:
+                    step_errs.append(f"STEPS[{idx_s}] has invalid step number: {snum!r}.")
+                else:
+                    if snum in seen_nums:
+                        step_errs.append(f"Duplicate assembly step number: {snum}.")
+                    seen_nums.add(snum)
+                    valid_step_nums.append(snum)
+                if not (str(s.get("desc") or "").strip() or str(s.get("title") or "").strip()):
+                    step_errs.append(f"Step {snum} is missing both title and description.")
+                for tok in (s.get("parts") or []):
+                    nt = _norm_part_token(str(tok))
+                    if nt:
+                        referenced_norms.add(nt)
+                        if not allow_parent_links and known_norms and nt not in known_norms:
+                            step_errs.append(f"Step {snum} references unknown part '{tok}' not in PARTS/CTX_VOLS.")
+
+            if valid_step_nums and valid_step_nums != sorted(valid_step_nums):
+                step_errs.append(f"Assembly step numbers are not monotonically increasing: {valid_step_nums}.")
+
+            orphan_parts: list[str] = []
+            for pt in dict_parts:
+                p_step = pt.get("step")
+                has_step = isinstance(p_step, int) and p_step in seen_nums
+                p_tokens = {
+                    _norm_part_token(str(pt.get("file") or "")),
+                    _norm_part_token(str(pt.get("name") or "")),
+                } - {""}
+                if not has_step and not (p_tokens & referenced_norms):
+                    orphan_parts.append(str(pt.get("file") or pt.get("name") or "?"))
+            if orphan_parts:
+                step_errs.append(f"{len(orphan_parts)} part(s) not assigned to any assembly step: {orphan_parts[:5]}.")
+
+            step_msg = (
+                f"Assembly steps valid ({len(steps_list)} step(s), {len(dict_parts)}/{len(dict_parts)} parts covered)."
+                if not step_errs else "; ".join(step_errs)
+            )
+    else:
+        step_msg = "Single-part or minimal cockpit (assembly_steps check not required)."
+    checks.append({
+        "id": "COCKPIT-STEPS-01",
+        "status": "PASS" if not step_errs else "FAIL",
+        "message": step_msg,
+        "details": step_errs,
     })
 
     n_pass = sum(1 for c in checks if c["status"] == "PASS")
