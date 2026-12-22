@@ -595,6 +595,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
     # Load genuine KiCad SVG blueprints + optional schematic SVG (v1.4.5: native multi-board pcb.boards)
     pcb = m.get("pcb", {})
     is_cots_pcb = str(pcb.get("mode", "")).strip().lower() in ("cots_reference", "cots", "reference")
+    is_single_layer_pcb = pcb.get("layers") == 1 or str(pcb.get("mode", "")).strip().lower() in ("single_layer", "single_side")
     sch_svg = _read_svg_clean(_resolve_asset(guide_dir, pcb["schematic_svg"])[0]) if pcb.get("schematic_svg") else ""
     fcu_svg = _read_svg_clean(_resolve_asset(guide_dir, pcb["fcu_svg"])[0]) if pcb.get("fcu_svg") else ""
     bcu_svg = _read_svg_clean(_resolve_asset(guide_dir, pcb["bcu_svg"])[0]) if pcb.get("bcu_svg") else ""
@@ -1338,14 +1339,18 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
     pcb_sec_title = (
         "COTS 主控 / 板卡接口与焊盘参考（非自制 PCB）"
         if is_cots_pcb
+        else "电路原理图与单面 F.Cu 载板蓝图（自生成，原生 DRC 待 KiCad）"
+        if is_single_layer_pcb
         else "电路原理图与双面覆铜 PCB 蓝图（KiCad 9 原生导出）"
     )
-    pcb_tab_dual = "顶/底并排" if is_cots_pcb else "双面并排"
+    pcb_tab_dual = "顶/底并排" if is_cots_pcb else "顶面 / 底面参考并排" if is_single_layer_pcb else "双面并排"
     pcb_tab_fcu = "仅顶面" if is_cots_pcb else "仅 F.Cu 顶层"
-    pcb_tab_bcu = "仅底面" if is_cots_pcb else "仅 B.Cu 底层"
+    pcb_tab_bcu = "仅底面" if is_cots_pcb else "仅 B.Cu 参考（无铜）" if is_single_layer_pcb else "仅 B.Cu 底层"
     pcb_default_sub = (
         "COTS 板卡接口参考（无自制 PCB / 无 Gerber / 无 DRC）"
         if is_cots_pcb
+        else "单面 F.Cu 自生成蓝图；B.Cu 仅作无铜参考，KiCad 原生 DRC 待复核"
+        if is_single_layer_pcb
         else "KiCad 9 原生导出覆铜蓝图"
     )
     pcb_pending_html = (
