@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "part_count": 1,
+  "total_triangles": 596,
+  "bbox_mm": {
+    "x_min": -74.0,
+    "x_max": 65.0,
+    "y_min": -45.0,
+    "y_max": 45.0,
+    "z_min": 0.0,
+    "z_max": 181.0,
+    "width_mm": 139.0,
+    "depth_mm": 90.0,
+    "height_mm": 181.0
+  },
+  "outer_d_mm": 139.0,
+  "h_over_d": 1.3022,
+  "parts": [
+    {
+      "name": "p1s-hook",
+      "file": "p1s-hook.stl",
+      "triangles": 596,
+      "x_mm": [
+        -74.0,
+        65.0
+      ],
+      "y_mm": [
+        -45.0,
+        45.0
+      ],
+      "z_mm": [
+        0.0,
+        181.0
+      ],
+      "height_mm": 181.0,
+      "outer_r_mm": 82.8,
+      "outer_d_mm": 165.59
+    }
+  ]
+}

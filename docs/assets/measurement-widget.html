@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>用户实测 · A1 mini Z 立柱顶端特写</title>
+<style>
+:root {
+  color-scheme: light;
+  --surface: #F7F7F8;
+  --surface-muted: #EFEFF2;
+  --text: #171717;
+  --text-muted: #52525B;
+  --border: rgba(23, 23, 23, 0.12);
+  --brand: #0FDC78;
+  --accent: #EF4444;
+  --radius: 8px;
+  --radius-card: 12px;
+  --spacer-4: 4px;
+  --spacer-8: 8px;
+  --spacer-12: 12px;
+  --spacer-16: 16px;
+  --spacer-20: 20px;
+  --spacer-24: 24px;
+  --font-sans: "SF Pro Text", "PingFang SC", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-strong: 600;
+  --text-caption: 12px/18px;
+  --text-body: 14px/20px;
+  --text-title: 16px/24px;
+  --text-code: 13px/20px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --surface: #171717; --surface-muted: #262626; --text: #E5E5E5; --text-muted: #A1A1AA; --border: rgba(229, 229, 229, 0.12); }
+}
+body { margin: 0; padding: 32px 24px; background: var(--surface); font-family: var(--font-sans); color: var(--text); }
+.page-wrap { max-width: 900px; margin: 0 auto; }
+.wp-widget { background: var(--surface-muted); border: 1.5px solid var(--border); border-radius: var(--radius-card); padding: var(--spacer-24); }
+.wp-title { font: var(--weight-medium) 20px/28px var(--font-sans); color: var(--text); margin: 0 0 var(--spacer-16); display: flex; align-items: center; gap: var(--spacer-8); }
+.wp-title-badge { display: inline-block; font: var(--weight-medium) var(--text-caption) var(--font-sans); background: var(--brand); color: #004D26; border-radius: 999px; padding: 3px 10px; }
+.wp-body { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacer-24); align-items: start; }
+.wp-img-wrap { display: flex; justify-content: center; align-items: center; background: var(--surface); border-radius: var(--radius); padding: var(--spacer-16); border: 1px solid var(--border); }
+.wp-img { max-width: 400px; width: 100%; height: auto; border-radius: 4px; display: block; }
+.wp-table-wrap { display: flex; flex-direction: column; gap: var(--spacer-12); }
+.wp-table-head { font: var(--weight-medium) var(--text-caption) var(--font-sans); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.wp-table { width: 100%; border-collapse: collapse; font: var(--weight-regular) var(--text-body) var(--font-sans); background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+.wp-table tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+.wp-table td { padding: var(--spacer-10, 10px) var(--spacer-12); vertical-align: middle; }
+.wp-table td:first-child { color: var(--text-muted); font: var(--weight-medium) var(--text-body) var(--font-sans); width: 30px; text-align: center; }
+.wp-table td:nth-child(2) { color: var(--text); }
+.wp-table td:nth-child(3) { color: var(--accent); font: var(--weight-strong) var(--text-code) var(--font-mono); text-align: right; white-space: nowrap; }
+.wp-annotation { font: var(--weight-regular) var(--text-caption) var(--font-sans); color: var(--text-muted); background: var(--surface); border-radius: var(--radius); padding: var(--spacer-12); line-height: 1.7; border: 1px solid var(--border); }
+.wp-annotation strong { color: var(--text); }
+.wp-source { font: var(--weight-regular) 12px/18px var(--font-mono); color: var(--text-muted); margin-top: var(--spacer-12); padding-top: var(--spacer-12); border-top: 1px dashed var(--border); }
+@media (max-width: 640px) { .wp-body { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+<div class="wp-widget">
+  <h3 class="wp-title">
+    <span class="wp-title-badge">实测</span>
+    用户实测 · A1 mini Z 立柱顶端特写
+  </h3>
+  <div class="wp-body">
+    <div class="wp-img-wrap">
+      <img class="wp-img" src="a1mini-z-pillar-top.png" alt="Bambu Lab A1 mini Z 立柱顶端特写标注图">
+    </div>
+    <div class="wp-table-wrap">
+      <div class="wp-table-head">测量值汇总（单位 mm）</div>
+      <table class="wp-table">
+        <tbody>
+          <tr><td>①</td><td>顶部灰色顶盖厚度</td><td>9.35</td></tr>
+          <tr><td>②</td><td>导轨端头盖子宽度</td><td>17.5</td></tr>
+          <tr><td>③</td><td>导轨端头盖子高度/深度</td><td>15.0</td></tr>
+        </tbody>
+      </table>
+      <div class="wp-annotation">
+        <strong>标注位置说明</strong><br>
+        <strong>① 顶部灰色顶盖</strong> — 横跨 Z 立柱顶端灰色顶盖的竖直厚度<br>
+        <strong>② 前侧横向</strong> — 前侧正中突出方形结构（导轨端头盖子）的水平宽度<br>
+        <strong>③ 前侧纵向</strong> — 同一突出结构的高度/深度<br>
+        <strong>附记</strong> — 突出结构正中有一圆孔（疑似导轨注油或安装孔）
+      </div>
+    </div>
+  </div>
+  <div class="wp-source">来源：用户实拍量尺（Bambu Lab A1 mini，Z 立柱顶端前侧特写）· 原图尺寸 63 KB PNG</div>
+</div>
+</div>
+</body>
+</html>

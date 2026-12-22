@@ -1,0 +1,2 @@
+(version 1)
+(rule "single_side_mill" (constraint clearance (min 0.40)) (constraint track_width (min 0.40)) (constraint hole_size (min 0.90)) (constraint edge_clearance (min 1.0)))

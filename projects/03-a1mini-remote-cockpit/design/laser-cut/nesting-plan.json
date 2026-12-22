@@ -1,0 +1,200 @@
+{
+  "schema": "fab-laser-nesting-plan/v1",
+  "units": "mm",
+  "margin_mm": 10.0,
+  "spacing_mm": 2.5,
+  "allow_rotate": false,
+  "plans": [
+    {
+      "bed_mm": [
+        300.0,
+        200.0
+      ],
+      "usable_mm": [
+        280.0,
+        180.0
+      ],
+      "margin_mm": 10.0,
+      "spacing_mm": 2.5,
+      "grouping_mode": "area_height",
+      "subassembly_summary": {},
+      "sheet_count": 1,
+      "panel_count": 3,
+      "fits_all": true,
+      "oversized_panels": [],
+      "parts_area_mm2": 15192.23,
+      "total_sheet_area_mm2": 60000.0,
+      "utilization_pct": 25.32,
+      "sheets": [
+        {
+          "sheet_index": 1,
+          "panel_count": 3,
+          "parts_area_mm2": 15192.23,
+          "utilization_pct": 25.32,
+          "subassemblies": [
+            "a1mini-front"
+          ],
+          "placements": [
+            {
+              "name": "03-front-panel",
+              "x_mm": 10.0,
+              "y_mm": 10.0,
+              "w_mm": 130.0,
+              "h_mm": 97.0,
+              "rotated": false,
+              "subassembly": "a1mini-front"
+            },
+            {
+              "name": "01-tft-window",
+              "x_mm": 142.5,
+              "y_mm": 10.0,
+              "w_mm": 34.4,
+              "h_mm": 56.4,
+              "rotated": false,
+              "subassembly": "a1mini-front"
+            },
+            {
+              "name": "02-light-guide",
+              "x_mm": 179.4,
+              "y_mm": 10.0,
+              "w_mm": 54.0,
+              "h_mm": 12.0,
+              "rotated": false,
+              "subassembly": "a1mini-front"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "bed_mm": [
+        600.0,
+        400.0
+      ],
+      "usable_mm": [
+        580.0,
+        380.0
+      ],
+      "margin_mm": 10.0,
+      "spacing_mm": 2.5,
+      "grouping_mode": "area_height",
+      "subassembly_summary": {},
+      "sheet_count": 1,
+      "panel_count": 3,
+      "fits_all": true,
+      "oversized_panels": [],
+      "parts_area_mm2": 15192.23,
+      "total_sheet_area_mm2": 240000.0,
+      "utilization_pct": 6.33,
+      "sheets": [
+        {
+          "sheet_index": 1,
+          "panel_count": 3,
+          "parts_area_mm2": 15192.23,
+          "utilization_pct": 6.33,
+          "subassemblies": [
+            "a1mini-front"
+          ],
+          "placements": [
+            {
+              "name": "03-front-panel",
+              "x_mm": 10.0,
+              "y_mm": 10.0,
+              "w_mm": 130.0,
+              "h_mm": 97.0,
+              "rotated": false,
+              "subassembly": "a1mini-front"
+            },
+            {
+              "name": "01-tft-window",
+              "x_mm": 142.5,
+              "y_mm": 10.0,
+              "w_mm": 34.4,
+              "h_mm": 56.4,
+              "rotated": false,
+              "subassembly": "a1mini-front"
+            },
+            {
+              "name": "02-light-guide",
+              "x_mm": 179.4,
+              "y_mm": 10.0,
+              "w_mm": 54.0,
+              "h_mm": 12.0,
+              "rotated": false,
+              "subassembly": "a1mini-front"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "exports": [
+    {
+      "bed_mm": [
+        300.0,
+        200.0
+      ],
+      "sheet_index": 1,
+      "svg": "nesting-300x200.svg",
+      "layer_counts": {
+        "inner_cut": 5,
+        "outer_cut": 3,
+        "engrave": 63
+      },
+      "panel_boxes_mm": {
+        "03-front-panel": [
+          10.0,
+          10.0,
+          140.0,
+          107.0
+        ],
+        "01-tft-window": [
+          142.5,
+          10.0,
+          176.9,
+          66.4
+        ],
+        "02-light-guide": [
+          179.4,
+          10.0,
+          233.4,
+          22.0
+        ]
+      }
+    },
+    {
+      "bed_mm": [
+        600.0,
+        400.0
+      ],
+      "sheet_index": 1,
+      "svg": "nesting-600x400.svg",
+      "layer_counts": {
+        "inner_cut": 5,
+        "outer_cut": 3,
+        "engrave": 63
+      },
+      "panel_boxes_mm": {
+        "03-front-panel": [
+          10.0,
+          10.0,
+          140.0,
+          107.0
+        ],
+        "01-tft-window": [
+          142.5,
+          10.0,
+          176.9,
+          66.4
+        ],
+        "02-light-guide": [
+          179.4,
+          10.0,
+          233.4,
+          22.0
+        ]
+      }
+    }
+  ],
+  "production_status": "nominal_geometry__first_article_measurement_required"
+}

@@ -1,0 +1,95 @@
+{
+  "board_mm": [
+    99.06,
+    76.2
+  ],
+  "process": "DESKTOP-MILL-1L-FR4-1.6mm",
+  "layers": 1,
+  "jumpers": 3,
+  "jumper_budget": 3,
+  "jumper_parts": [
+    {
+      "ref": "W1",
+      "net": "GND",
+      "p1": [
+        55.88,
+        48.26
+      ],
+      "p2": [
+        10.16,
+        41.91
+      ]
+    },
+    {
+      "ref": "W2",
+      "net": "GND",
+      "p1": [
+        45.72,
+        48.26
+      ],
+      "p2": [
+        17.78,
+        24.13
+      ]
+    },
+    {
+      "ref": "W3",
+      "net": "WS2812_DATA_3V3",
+      "p1": [
+        35.56,
+        36.83
+      ],
+      "p2": [
+        35.56,
+        48.26
+      ]
+    }
+  ],
+  "nets_total": 18,
+  "route_failed_nets": [],
+  "connectivity_components": {
+    "VBUS_IN": 1,
+    "GND": 1,
+    "USB_CC1": 1,
+    "USB_CC2": 1,
+    "+5V": 1,
+    "3V3": 1,
+    "TFT_DC": 1,
+    "TFT_RES": 1,
+    "EC11_A": 1,
+    "WS2812_DATA_3V3": 1,
+    "EC11_SW": 1,
+    "TFT_SDA": 1,
+    "TFT_SCL": 1,
+    "EC11_B": 1,
+    "WS2812_DIN": 1,
+    "WS2812_LV_OUT": 1,
+    "USB_DM": 1,
+    "USB_DP": 1
+  },
+  "connectivity_ok": true,
+  "min_clearance_mm": 0.428,
+  "min_clearance_pair": [
+    {
+      "kind": "pad",
+      "net": "EC11_B"
+    },
+    {
+      "kind": "seg",
+      "net": "GND"
+    }
+  ],
+  "clearance_ok": true,
+  "min_edge_clearance_mm": 1.282,
+  "edge_clearance_ok": true,
+  "bad_angles": [],
+  "angles_ok": true,
+  "min_pad_ring_mm": 0.35,
+  "pad_ring_ok": true,
+  "min_drill_mm": 0.9,
+  "drill_ok": true,
+  "widths_ok": true,
+  "kicad_cli_available": false,
+  "note": "Generated without KiCad CLI; connectivity/clearance/angles checked by zero-dependency verifier. Run kicad-cli DRC after installing KiCad 9.",
+  "status": "PASS"
+}

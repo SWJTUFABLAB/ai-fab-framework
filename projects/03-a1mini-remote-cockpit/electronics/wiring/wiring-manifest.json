@@ -1,0 +1,128 @@
+{
+  "title": "A1 mini 远程驾驶舱 · 电子工程标准接线图",
+  "subtitle": "Orange Pi Zero 3 + 单面载板 · 全插接 · 只读监控 · REV 0.2 / 2026-12-21",
+  "mcu": {
+    "id": "CORE",
+    "name": "Orange Pi Zero 3 + 单面载板",
+    "spec": "26pin / 13pin · USB-C 5V/3A · J2/J3/J4/J5 端子",
+    "left_pins": [
+      {"id": "SCL", "label": "26#23 PH6 / SPI1_CLK"},
+      {"id": "SDA", "label": "26#19 PH7 / SPI1_MOSI"},
+      {"id": "DC", "label": "26#7 PC9 / TFT_DC"},
+      {"id": "RES", "label": "26#11 PC6 / TFT_RES"},
+      {"id": "3V3", "label": "26#1 3V3 → J2.2"},
+      {"id": "TGND", "label": "26#20 GND → J2.1（6/9/14 留空）"},
+      {"id": "EA", "label": "26#12 PC11 → J4.1"},
+      {"id": "ESW", "label": "26#16 PC15 → J4.2"},
+      {"id": "EB", "label": "26#26 PC10 → J4.4"},
+      {"id": "EGND", "label": "GND → J4.3（内部上拉）"},
+      {"id": "VBUS", "label": "J1 VBUS → F1 PTC 3A"},
+      {"id": "PGND", "label": "J1 GND / 电源地"}
+    ],
+    "right_pins": [
+      {"id": "C5V", "label": "13#1 5V（方形焊盘在最下）"},
+      {"id": "CGND", "label": "13#2 GND"},
+      {"id": "CDM", "label": "13#3 USB2_DM"},
+      {"id": "CDP", "label": "13#4 USB2_DP"},
+      {"id": "PC8", "label": "26#15 PC8 → U1.12（W3）"},
+      {"id": "5V", "label": "26#2 +5V / F1 后"},
+      {"id": "GND", "label": "公共 GND"}
+    ]
+  },
+  "left_modules": [
+    {
+      "id": "TFT",
+      "name": "1.8 寸 TFT / J2 直插",
+      "spec": "ST7735S · 34×56mm · 8Pin 2.54",
+      "pins": [
+        {"id": "1", "label": "1 GND"}, {"id": "2", "label": "2 VCC 3V3"},
+        {"id": "3", "label": "3 SCL"}, {"id": "4", "label": "4 SDA"},
+        {"id": "5", "label": "5 RES"}, {"id": "6", "label": "6 DC"},
+        {"id": "7", "label": "7 CS = GND"}, {"id": "8", "label": "8 BL = 3V3"}
+      ]
+    },
+    {
+      "id": "EC11",
+      "name": "EC11 编码器 / J4",
+      "spec": "A/SW/GND/B · SoC 内部上拉 + 软件消抖",
+      "pins": [
+        {"id": "A", "label": "J4.1 A"}, {"id": "SW", "label": "J4.2 SW"},
+        {"id": "GND", "label": "J4.3 GND"}, {"id": "B", "label": "J4.4 B"}
+      ]
+    },
+    {
+      "id": "PSU",
+      "name": "USB-C 5V/3A 适配器",
+      "spec": "独立供电 · 峰值估算 2.31A",
+      "pins": [{"id": "5V", "label": "VBUS 5V"}, {"id": "GND", "label": "GND"}]
+    }
+  ],
+  "right_modules": [
+    {
+      "id": "CAM",
+      "name": "58M24 摄像头 / J5",
+      "spec": "52×52×23.7mm · USB2 四线 ≤80mm",
+      "pins": [
+        {"id": "1", "label": "J5.1 / 模组 1：5V"},
+        {"id": "2", "label": "J5.2 / 模组 4：GND"},
+        {"id": "3", "label": "J5.3 / 模组 2：DM"},
+        {"id": "4", "label": "J5.4 / 模组 3：DP"}
+      ]
+    },
+    {
+      "id": "U1",
+      "name": "74AHCT125N 第 4 通道",
+      "spec": "4OE=GND · 4A→4Y · 5V 供电 · 2OE/3OE=GND",
+      "pins": [
+        {"id": "12", "label": "12 4A / PC8"},
+        {"id": "11", "label": "11 4Y → R1 330Ω"},
+        {"id": "14", "label": "14 VCC 5V"},
+        {"id": "7", "label": "7 GND"},
+        {"id": "13", "label": "13 4OE = GND"}
+      ]
+    },
+    {
+      "id": "LED",
+      "name": "WS2812B 8 灯珠 / J3",
+      "spec": "5V · 亮度≤50% · R1=330Ω",
+      "pins": [
+        {"id": "5V", "label": "J3.1 5V"},
+        {"id": "DIN", "label": "J3.2 DIN（经 R1）"},
+        {"id": "GND", "label": "J3.3 GND"}
+      ]
+    }
+  ],
+  "nets": [
+    {"from": "CORE.SCL", "to": "TFT.3", "label": "SCL / 26#23", "kind": "spi", "gauge": "26AWG"},
+    {"from": "CORE.SDA", "to": "TFT.4", "label": "MOSI / 26#19", "kind": "spi", "gauge": "26AWG"},
+    {"from": "CORE.GND", "to": "TFT.7", "label": "CS=GND（SPI1 独占，W2）", "kind": "gnd", "gauge": "26AWG"},
+    {"from": "CORE.DC", "to": "TFT.6", "label": "DC / 26#7", "kind": "gpio", "gauge": "26AWG"},
+    {"from": "CORE.RES", "to": "TFT.5", "label": "RES / 26#11", "kind": "gpio", "gauge": "26AWG"},
+    {"from": "CORE.3V3", "to": "TFT.8", "label": "BL=3V3（固定开启）", "kind": "3v3", "gauge": "26AWG"},
+    {"from": "CORE.3V3", "to": "TFT.2", "label": "3V3 / 26#1", "kind": "3v3", "gauge": "24AWG"},
+    {"from": "CORE.TGND", "to": "TFT.1", "label": "GND", "kind": "gnd", "gauge": "24AWG"},
+    {"from": "CORE.EA", "to": "EC11.A", "label": "EC11_A", "kind": "gpio", "gauge": "26AWG"},
+    {"from": "CORE.ESW", "to": "EC11.SW", "label": "EC11_SW", "kind": "gpio", "gauge": "26AWG"},
+    {"from": "CORE.EB", "to": "EC11.B", "label": "EC11_B", "kind": "gpio", "gauge": "26AWG"},
+    {"from": "CORE.EGND", "to": "EC11.GND", "label": "GND", "kind": "gnd", "gauge": "26AWG"},
+    {"from": "PSU.5V", "to": "CORE.VBUS", "label": "5V/3A → F1", "kind": "5v", "gauge": "20AWG"},
+    {"from": "PSU.GND", "to": "CORE.PGND", "label": "GND", "kind": "gnd", "gauge": "20AWG"},
+    {"from": "CORE.C5V", "to": "CAM.1", "label": "5V / 13#1", "kind": "5v", "gauge": "24AWG"},
+    {"from": "CORE.CGND", "to": "CAM.2", "label": "GND / 13#2", "kind": "gnd", "gauge": "24AWG"},
+    {"from": "CORE.CDM", "to": "CAM.3", "label": "USB_DM / 13#3", "kind": "gpio", "color": "#0891B2", "gauge": "28AWG 双绞"},
+    {"from": "CORE.CDP", "to": "CAM.4", "label": "USB_DP / 13#4", "kind": "gpio", "color": "#2563EB", "gauge": "28AWG 双绞"},
+    {"from": "CORE.PC8", "to": "U1.12", "label": "PC8 → 4A（W3）", "kind": "gpio", "gauge": "26AWG"},
+    {"from": "U1.11", "to": "LED.DIN", "label": "4Y → R1 330Ω → DIN", "kind": "pwm", "gauge": "26AWG"},
+    {"from": "CORE.5V", "to": "U1.14", "label": "5V", "kind": "5v", "gauge": "24AWG"},
+    {"from": "CORE.GND", "to": "U1.7", "label": "GND", "kind": "gnd", "gauge": "24AWG"},
+    {"from": "CORE.GND", "to": "U1.13", "label": "4OE=GND", "kind": "gnd", "gauge": "26AWG"},
+    {"from": "CORE.5V", "to": "LED.5V", "label": "5V", "kind": "5v", "gauge": "22AWG"},
+    {"from": "CORE.GND", "to": "LED.GND", "label": "GND", "kind": "gnd", "gauge": "22AWG"}
+  ],
+  "power_notes": [
+    "电源树：USB-C 5V/3A → F1 PTC 3A → +5V；D1 SMBJ5.0A + C1 470µF；R2/R3=5.1kΩ CC 下拉。",
+    "13pin 方向红线：方形焊盘 pin1=5V 在最下；摄像头只用 #1/#2/#3/#4，禁止按旧 #10–#13 接线。",
+    "TFT_CS 固定 GND（SPI1 独占），TFT_BL 固定 3V3；W1/W2 均为 GND 绝缘导线桥，W3 保留给 WS2812 数据，桥体不得遮挡排针。",
+    "所有外部子组件均可插拔；摄像头 DM/DP 双绞且 ≤80mm；首件先限流通电并逐网络通断复核。"
+  ]
+}

@@ -1,0 +1,244 @@
+{
+  "title": "A1 mini Remote Cockpit - Carrier Board",
+  "subtitle": "Single-side THT carrier: USB-C 5V/3A input protection + Orange Pi Zero 3 26pin/13pin breakout + 74AHCT125 WS2812 level shift + TFT/EC11/Camera terminals",
+  "rev": "REV 0.2",
+  "date": "2026-12-21",
+  "company": "ai-digital-fabrication / 03-a1mini-remote-cockpit",
+  "paper": "A3",
+  "notes": [
+    "单面板载板（雕刻机自刻，单面 F.Cu，无过孔，跳线 <= 3 根），板框 99.06 x 76.2 mm，四角 M3 安装孔。",
+    "开发板由 Orange Pi Zero 2 切换为 Orange Pi Zero 3 1.5GB（官方引脚图，用户 2026-12-21 提供）：26pin 右列 pin6/12/14/16/18/20/22 与 Zero 2 不同，已按 Zero 3 重排；13pin 功能口引脚定义与 Zero 2 一致。",
+    "J1 USB-C 仅取 5V/GND：CC1/CC2 经 R2/R3 5.1k 下拉到 GND（受电端必须，否则 PD 充电器不出 5V）。",
+    "电源路径：J1 VBUS -> F1 PTC 3A -> +5V；D1 SMBJ5.0A 与 C1 470uF 并联在 +5V/GND。",
+    "JP1 2x13P 对接 Orange Pi Zero 3 26pin：pin1=3V3（给 TFT/C4），pin17 与 pin1 同轨故载板留空，pin2=5V；冗余地脚 6/9/14 在载板留空，仅 20/25 与 JP2#2 接入地回路；SPI1 独占 TFT（pin23/19=PH6/PH7），CS 直接接地、BL 固定 3V3，pin24/13 留空。",
+    "JP2 1x13P 对接 Orange Pi Zero 3 13pin 功能口：方形焊盘 pin1=5V 在最下方，自下而上 pin1 5V / pin2 GND / pin3 USB2_DM / pin4 USB2_DP 引出到 J5 摄像头 4 线（pin13=IR/RX 在最上，距上边 6.5mm 卡尺实测）。",
+    "U1 74AHCT125N：使用第 4 通道（4OE pin13=GND 使能，4A pin12=PC8(pin15)，4Y pin11 -> R1 330R -> J3 WS2812 DIN）；未用通道 1OE=+5V 禁用，2OE/3OE 与全部未用输入接 GND（对应 Y 固定低且悬空），减少单面 +5V 绕行。",
+    "EC11：A=PC11(pin12) / SW=PC15(pin16) / B=PC10(pin26)；J4 为 1x4P 飞线端子（A/SW/GND/B），使用 SoC 内部上拉与软件消抖，取消外部 3V3 端子以减少跨区走线。",
+    "W1/W2：GND 绝缘导线桥（W1 连接左侧 C4 与主板地线，W2 连接 TFT 顶部地；装配避开 SBC 插座）；W3：WS2812_DATA_3V3 0Ω/绝缘导线桥。跳线预算 <=3，当前 3 根。",
+    "引脚序号约定：26pin 方形焊盘 pin1=3V3 在左上，奇偶列自上而下；13pin 方形焊盘 pin1=5V 在最下，自下而上 pin1..13；投产前须万用表通断复核（26pin pin4 图中未标注）。",
+    "J2 TFT 8P 顺序暂按 GND/VCC/SCL/SDA/RES/DC/CS/BL 定义，焊接前以模组实物丝印为准。",
+    "门禁说明：本机未安装 KiCad CLI，ERC 与 KiCad SVG 导出未运行；.kicad_sch 已由 tools/fab_sch/build_schematic.py 零依赖生成。"
+  ],
+  "components": [
+    {
+      "ref": "J1",
+      "value": "USB-C 16P (power only)",
+      "footprint": "Connector_USB:USB_C_Receptacle_PowerOnly_THT",
+      "left_pins": [
+        {"num": "1", "name": "VBUS", "net": "VBUS_IN"},
+        {"num": "2", "name": "GND", "net": "GND"},
+        {"num": "3", "name": "CC1", "net": "USB_CC1"},
+        {"num": "4", "name": "CC2", "net": "USB_CC2"}
+      ]
+    },
+    {
+      "ref": "F1",
+      "value": "PTC 3A resettable fuse",
+      "footprint": "Fuse:Fuse_PTC_THT",
+      "left_pins": [{"num": "1", "name": "IN", "net": "VBUS_IN"}],
+      "right_pins": [{"num": "2", "name": "OUT", "net": "+5V"}]
+    },
+    {
+      "ref": "D1",
+      "value": "SMBJ5.0A TVS",
+      "footprint": "Diode_SMD:D_SMB",
+      "left_pins": [{"num": "1", "name": "K", "net": "+5V"}],
+      "right_pins": [{"num": "2", "name": "A", "net": "GND"}]
+    },
+    {
+      "ref": "R2",
+      "value": "5.1k",
+      "footprint": "Resistor_THT:R_Axial_DIN0207",
+      "left_pins": [{"num": "1", "name": "CC1", "net": "USB_CC1"}],
+      "right_pins": [{"num": "2", "name": "GND", "net": "GND"}]
+    },
+    {
+      "ref": "R3",
+      "value": "5.1k",
+      "footprint": "Resistor_THT:R_Axial_DIN0207",
+      "left_pins": [{"num": "1", "name": "CC2", "net": "USB_CC2"}],
+      "right_pins": [{"num": "2", "name": "GND", "net": "GND"}]
+    },
+    {
+      "ref": "C1",
+      "value": "470uF/10V",
+      "footprint": "Capacitor_THT:CP_Radial_D8.0mm_P3.50mm",
+      "left_pins": [{"num": "1", "name": "+", "net": "+5V"}],
+      "right_pins": [{"num": "2", "name": "-", "net": "GND"}]
+    },
+    {
+      "ref": "C2",
+      "value": "0.1uF",
+      "footprint": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P2.50mm",
+      "left_pins": [{"num": "1", "name": "+", "net": "+5V"}],
+      "right_pins": [{"num": "2", "name": "-", "net": "GND"}]
+    },
+    {
+      "ref": "C3",
+      "value": "0.1uF",
+      "footprint": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P2.50mm",
+      "left_pins": [{"num": "1", "name": "+", "net": "+5V"}],
+      "right_pins": [{"num": "2", "name": "-", "net": "GND"}]
+    },
+    {
+      "ref": "C4",
+      "value": "0.1uF",
+      "footprint": "Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P2.50mm",
+      "left_pins": [{"num": "1", "name": "+", "net": "3V3"}],
+      "right_pins": [{"num": "2", "name": "-", "net": "GND"}]
+    },
+    {
+      "ref": "U1",
+      "value": "74AHCT125N",
+      "footprint": "Package_DIP:DIP-14_W7.62mm",
+      "left_pins": [
+        {"num": "1", "name": "1OE", "net": "+5V"},
+        {"num": "2", "name": "1A", "net": "GND"},
+        {"num": "3", "name": "1Y", "net": "NC"},
+        {"num": "4", "name": "2OE", "net": "GND"},
+        {"num": "5", "name": "2A", "net": "GND"},
+        {"num": "6", "name": "2Y", "net": "NC"},
+        {"num": "7", "name": "GND", "net": "GND"}
+      ],
+      "right_pins": [
+        {"num": "14", "name": "VCC", "net": "+5V"},
+        {"num": "13", "name": "4OE", "net": "GND"},
+        {"num": "12", "name": "4A", "net": "WS2812_DATA_3V3"},
+        {"num": "11", "name": "4Y", "net": "WS2812_LV_OUT"},
+        {"num": "10", "name": "3OE", "net": "GND"},
+        {"num": "9", "name": "3A", "net": "GND"},
+        {"num": "8", "name": "3Y", "net": "NC"}
+      ]
+    },
+    {
+      "ref": "R1",
+      "value": "330R",
+      "footprint": "Resistor_THT:R_Axial_DIN0207",
+      "left_pins": [{"num": "1", "name": "OUT", "net": "WS2812_DIN"}],
+      "right_pins": [{"num": "2", "name": "IN", "net": "WS2812_LV_OUT"}]
+    },
+    {
+      "ref": "JP1",
+      "value": "2x13P 2.54 (Orange Pi Zero 3 26pin)",
+      "footprint": "Connector_PinSocket_2.54mm:PinSocket_2x13_P2.54mm_Vertical",
+      "left_pins": [
+        {"num": "1", "name": "3V3", "net": "3V3"},
+        {"num": "3", "name": "PH5/I2C3_SDA", "net": "NC"},
+        {"num": "5", "name": "PH4/I2C3_SCK", "net": "NC"},
+        {"num": "7", "name": "PC9/DC", "net": "TFT_DC"},
+        {"num": "9", "name": "GND (NC on carrier)", "net": "NC"},
+        {"num": "11", "name": "PC6/RES", "net": "TFT_RES"},
+        {"num": "13", "name": "PC5 (NC; TFT_BL hard-wired)", "net": "NC"},
+        {"num": "15", "name": "PC8/WS", "net": "WS2812_DATA_3V3"},
+        {"num": "17", "name": "3V3(aux, same rail as pin1)", "net": "NC"},
+        {"num": "19", "name": "PH7/SPI1_MOSI", "net": "TFT_SDA"},
+        {"num": "21", "name": "PH8/SPI1_MISO", "net": "NC"},
+        {"num": "23", "name": "PH6/SPI1_CLK", "net": "TFT_SCL"},
+        {"num": "25", "name": "GND", "net": "GND"}
+      ],
+      "right_pins": [
+        {"num": "2", "name": "5V", "net": "+5V"},
+        {"num": "4", "name": "TBD(unlabeled)", "net": "NC"},
+        {"num": "6", "name": "GND (NC on carrier)", "net": "NC"},
+        {"num": "8", "name": "PH2/UART5_TX", "net": "NC"},
+        {"num": "10", "name": "PH3/UART5_RX", "net": "NC"},
+        {"num": "12", "name": "PC11/EC11A", "net": "EC11_A"},
+        {"num": "14", "name": "GND (NC on carrier)", "net": "NC"},
+        {"num": "16", "name": "PC15/EC11SW", "net": "EC11_SW"},
+        {"num": "18", "name": "PC14", "net": "NC"},
+        {"num": "20", "name": "GND", "net": "GND"},
+        {"num": "22", "name": "PC7", "net": "NC"},
+        {"num": "24", "name": "PH9/SPI1_CS (NC; TFT_CS=GND)", "net": "NC"},
+        {"num": "26", "name": "PC10/EC11B", "net": "EC11_B"}
+      ]
+    },
+    {
+      "ref": "W1",
+      "value": "Insulated GND bridge (left)",
+      "footprint": "Resistor_THT:R_Axial_DIN0207",
+      "left_pins": [{"num": "1", "name": "A", "net": "GND"}],
+      "right_pins": [{"num": "2", "name": "B", "net": "GND"}]
+    },
+    {
+      "ref": "W2",
+      "value": "Insulated GND bridge (TFT)",
+      "footprint": "Resistor_THT:R_Axial_DIN0207",
+      "left_pins": [{"num": "1", "name": "A", "net": "GND"}],
+      "right_pins": [{"num": "2", "name": "B", "net": "GND"}]
+    },
+    {
+      "ref": "W3",
+      "value": "0R jumper (WS2812 data bridge)",
+      "footprint": "Resistor_THT:R_Axial_DIN0207",
+      "left_pins": [{"num": "1", "name": "A", "net": "WS2812_DATA_3V3"}],
+      "right_pins": [{"num": "2", "name": "B", "net": "WS2812_DATA_3V3"}]
+    },
+    {
+      "ref": "JP2",
+      "value": "1x13P 2.54 (Orange Pi Zero 3 13pin func)",
+      "footprint": "Connector_PinSocket_2.54mm:PinSocket_1x13_P2.54mm_Vertical",
+      "right_pins": [
+        {"num": "1", "name": "5V", "net": "+5V"},
+        {"num": "2", "name": "GND", "net": "GND"},
+        {"num": "3", "name": "USB2_DM", "net": "USB_DM"},
+        {"num": "4", "name": "USB2_DP", "net": "USB_DP"},
+        {"num": "5", "name": "USB3_DM", "net": "NC"},
+        {"num": "6", "name": "USB3_DP", "net": "NC"},
+        {"num": "7", "name": "LINEOUT_LL", "net": "NC"},
+        {"num": "8", "name": "LINEOUT_LR", "net": "NC"},
+        {"num": "9", "name": "TV-OUT", "net": "NC"},
+        {"num": "10", "name": "PC1", "net": "NC"},
+        {"num": "11", "name": "PI16", "net": "NC"},
+        {"num": "12", "name": "PI6", "net": "NC"},
+        {"num": "13", "name": "IR/RX", "net": "NC"}
+      ]
+    },
+    {
+      "ref": "J2",
+      "value": "TFT 1x8P 2.54",
+      "footprint": "Connector_PinSocket_2.54mm:PinSocket_1x08_P2.54mm_Vertical",
+      "right_pins": [
+        {"num": "1", "name": "GND", "net": "GND"},
+        {"num": "2", "name": "VCC", "net": "3V3"},
+        {"num": "3", "name": "SCL", "net": "TFT_SCL"},
+        {"num": "4", "name": "SDA", "net": "TFT_SDA"},
+        {"num": "5", "name": "RES", "net": "TFT_RES"},
+        {"num": "6", "name": "DC", "net": "TFT_DC"},
+        {"num": "7", "name": "CS (hard-wired low)", "net": "GND"},
+        {"num": "8", "name": "BL (always on)", "net": "3V3"}
+      ]
+    },
+    {
+      "ref": "J3",
+      "value": "WS2812 1x3P",
+      "footprint": "Connector_PinHeader_2.54mm:PinHeader_1x03_P2.54mm_Vertical",
+      "right_pins": [
+        {"num": "1", "name": "5V", "net": "+5V"},
+        {"num": "2", "name": "DIN", "net": "WS2812_DIN"},
+        {"num": "3", "name": "GND", "net": "GND"}
+      ]
+    },
+    {
+      "ref": "J4",
+      "value": "EC11 1x4P",
+      "footprint": "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical",
+      "right_pins": [
+        {"num": "1", "name": "A", "net": "EC11_A"},
+        {"num": "2", "name": "SW", "net": "EC11_SW"},
+        {"num": "3", "name": "GND", "net": "GND"},
+        {"num": "4", "name": "B", "net": "EC11_B"}
+      ]
+    },
+    {
+      "ref": "J5",
+      "value": "Camera 1x4P",
+      "footprint": "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical",
+      "right_pins": [
+        {"num": "1", "name": "5V", "net": "+5V"},
+        {"num": "2", "name": "GND", "net": "GND"},
+        {"num": "3", "name": "DM", "net": "USB_DM"},
+        {"num": "4", "name": "DP", "net": "USB_DP"}
+      ]
+    }
+  ]
+}

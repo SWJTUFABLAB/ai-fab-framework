@@ -1,0 +1,516 @@
+# Single Source of Truth — Mechanical, Form & PCB Constraints (03-a1mini-remote-cockpit)
+# Updated 2026-12-21 · Stage 1B 外观冻结版 · 全实测值写入
+
+project:
+  slug: "03-a1mini-remote-cockpit"
+  title: "A1 mini 远程驾驶舱盒子"
+  version: "0.1.0"
+  updated: "2026-12-21"
+  current_stage: "Stage 3"
+
+# ============================================================
+# Stage 1B Form Proportion Budget（来自 concept-metrics.json 实测）
+# ============================================================
+form_proportions:
+  source_ortho_sheet: "design/concept-ortho-3view.png"
+  source_metrics: "design/massing/concept-metrics.json"
+  outer_bbox_mm:        {W: 130, D: 128, H: 143}
+  hd_ratio:             1.10
+  hd_tolerance:         0.06
+  outer_radius_mm:      90.61
+  # 盒子本体（不含托架）—— 放在立柱后方（Y 负方向）
+  pod_bbox_mm:          {W: 130, D: 90, H: 100}
+  pod_center_xy_mm:     [0, -55]      # 相对 Z 立柱顶板中心
+  pod_hd_ratio:         1.11
+  # 套筒托架
+  sleeve_bbox_mm:       {W: 56, D: 56, H: 20}
+  sleeve_inner_mm:      50           # 内孔（紧配立柱）
+  sleeve_wall_mm:       3
+  sleeve_opening_mm:    20           # 前壁正中开口（卡导轨端头盖子）
+  # 侧向伸臂（PIT-005：Y 负方向 = 打印机后方，避开横梁 X 行程）
+  boom_direction:       "Y_negative_behind_printer"
+  boom_length_mm:       36.5         # Y 方向：套筒后壁 Y=26.5 → 盒子前端 Y=-10
+  boom_cross_mm:        [6, 6]       # X×Z
+
+# ============================================================
+# COTS 实测尺寸（PIT-006 · 用户提供）
+# ============================================================
+cots_measured:
+  orange_pi_zero_3:                       # 2026-12-21 切换：Zero 2 (1GB) -> Zero 3 1.5GB
+    model:             "Orange Pi Zero 3 v1.3.1 (H618 + 1.5GB LPDDR4)"
+    supersedes:        "Orange Pi Zero 2 1GB（外形与孔位沿用同一模具：60×55 / 孔距 48×53 / Ø3.0）"
+    bbox_mm:           [60, 55, 8]        # 官方尺寸图：板宽 60（X，左右排针方向）× 板高 55（Y）；厚度沿用 8mm 包络（待首件卡尺复核）
+    mount_hole_pitch:  [53, 48]           # 官方尺寸图：横向（X）53mm / 纵向（Y）48mm（与 60×55 配对，四边等距 3.5mm）
+    mount_hole_margin_mm: 3.5             # (60-53)/2 = (55-48)/2 = 3.5mm
+    mount_hole_dia_mm: 3.0                # 官方引脚图注明「四个定位孔的直径都是 3.0mm」→ M3 螺钉
+    mount_holes:       4
+    sd_card_overhang_mm: 3                # Micro SD 卡槽侧伸（背面图可见，沿用 Zero 2 包络）
+    weight_g:          "TBD_MEASURE"
+    header_geometry:                      # 2026-12-21 卡尺照片实测（W-07）：两排针靠左右边放置，26pin pin1 与 13pin pin13 距上边约 6.5mm
+      coord_frame: "Zero 3 顶视图（与官方引脚图同向：26pin 在左、13pin 在右、接口朝下），原点=板左上角，X 向右，Y 向下（单位 mm）"
+      measured_end_pin_to_edge_mm: 6.5    # 卡尺照片：26pin pin1 ≈ 6.6、13pin pin13 ≈ 6.5（用户口述 6mm，按 6.5 建模）
+      header_26pin_2x13:
+        odd_col_x:  3.0                   # pin1 列（左侧靠边）
+        even_col_x: 5.54                  # pin2 列 = odd + 2.54
+        pin1_y:     6.5                   # pin1（3V3，方形焊盘）距上边缘
+        pitch:      2.54
+        span_y:     30.48                 # 13 行 → pin25/26 位于 y=36.98
+      header_13pin_1x13:
+        col_x:      56.6                  # 距右边缘 3.4mm（60 - 56.6）
+        pin13_y:    6.5                   # pin13（IR/RX）距上边缘（方形焊盘为 pin1=5V，位于最下方）
+        pin1_y:     36.98                 # pin13_y + 12*2.54
+        pitch:      2.54
+      relative_offset_pin1_to_pin13:
+        dx_mm:      53.6                  # 13pin 列 - 26pin odd 列
+        dy_mm:      0.0                   # JP1 pin1 与 JP2 pin13 同高（同为距上边 6.5mm）
+      relative_offset_pin1_to_pin1:
+        dx_mm:      53.6                  # 13pin 列 - 26pin odd 列
+        dy_mm:      30.48                 # JP2 pin1 在 JP1 pin1 下方 30.48mm
+      assumption_note: "26pin pin1 与 13pin pin13 距上边 6.5mm 为卡尺照片读数（≈6.5–6.6mm，用户口述 6mm）；两排针列距左右边 3.0 / 3.4mm 由官方引脚图比例估读。载板只依赖两排针相对偏移 dx=53.6 / dy=0，首件卡尺复核后回写"
+    evidence:          "E2 · 用户 2026-12-21 上传 Zero 3 v1.3.1 官方引脚图 + 背面尺寸图（60×55 / 孔距 48×53）+ 口述排针边距 6mm"
+    header_26pin:      "2×13P 2.54 mm（I2C3 + SPI1 + UART5 + GPIO），见 pin_map.header_26pin"
+    header_13pin:      "1×13P 功能口（IR + TV-OUT + LINE-OUT + USB3 + USB2 + GND + 5V），引脚定义与 Zero 2 一致"
+    onboard_usb:       "板载 USB 口形态/位置待实测（摄像头仍走 13pin USB2，不依赖板载 USB-A）"
+    power_note:        "H618 + 1.5GB LPDDR4；沿用 USB-C 5V/3A 独立供电，峰值电流待首件实测（W-07）"
+  tft_1p8_st7735s:                        # PIT-007 · 厂家图纸实测
+    outline_mm:          [34.00, 56.00, 3.65]   # W × H × T（不含排针焊脚）
+    pcb_thickness_mm:    1.20
+    lcd_body_thickness_mm: 2.45           # 不含胶的模组本体厚
+    depth_envelope_max_mm: 12.10          # 含排针焊脚的总深度包络 Max
+    active_area_mm:      [28.03, 35.04]   # AA 有效显示区
+    viewing_area_mm:     [29.30, 35.58]   # VA 可视区
+    pixel_pitch_mm:      0.219
+    driver_ic:           "ST7735S"
+    interface:           "SPI-4wire"
+    pins:                8
+    pin_pitch_mm:        2.54
+    pin_span_mm:         17.78            # 2.54 × (8-1)
+    pin_row_position:    "PCB 顶部横排，1 脚靠左"
+    mounting_holes:      4                # 四角各一
+
+# ============================================================
+# 盒子内胆包络（按最大 COTS + 间隙重算）
+# ============================================================
+pod_interior_budget_mm:
+  # 摄像头内装（Gate 1B 修订）：模组贴前壁内侧、镜头穿壁外露，见 camera_port。
+  orange_pi_zero_3_needed:  {W: 64, D: 59, H: 12}   # 60+2mm间隙×2 / 55+2mm间隙×2 / 8+4mm散热（官方尺寸图 60×55）
+  tft_1p8_needed:           {W: 36, D: 14, H: 58}   # 34+2边 / 12.1含排针+2余量 / 56+2边
+  ws2812_8_needed:          {W: 25, D: 5, H: 2}
+  ec11_needed:              {W: 12, D: 12, H: 12}
+  usb_c_power_needed:       {W: 12, D: 10, H: 4}
+  # 汇总：X 方向最大 64 mm（香橙派）；深度方向 TFT 贴前壁占 14 mm + 香橙派 59 mm
+  #       = 73 mm，仍小于盒子内深 ~85 mm ✅
+  # 高度方向 TFT 需 58 mm，盒子内高 ~95 mm ✅
+
+# ============================================================
+# TFT 面板开窗口径（贴 Y+ 前壁内侧，屏幕朝盒外）
+# ============================================================
+display_port:
+  wall: "front_Y_plus"
+  module_outline_mm: [34.00, 56.00]
+  window_mm:         [29.30, 35.58]     # 按 VA 取，四周略覆盖 AA 但露出全可视区
+  window_margin_note: "开窗以 VA 为准，内壁留 2.0 mm 定位台；AA 28.03×35.04 完全落窗内"
+  mounting: "四角安装孔 + 内侧压条（或 M2 自攻入 3D 打印柱）"
+  orientation_note: "图纸标 6 O'CLOCK，参数表标『12 点方向』，两者矛盾 —— 装机前需通电确认最佳视角方向再定开窗上下朝向"
+  color: "全彩 128RGB×160"
+  weight_g: 15
+
+# ============================================================
+# 远程推流口径（Gate 0 追加：局域网 → 互联网）
+# ============================================================
+video_stream:
+  local:
+    protocol: "MJPEG over HTTP"
+    resolution: "1080p 全帧率"
+    transcode: false                 # 零转码，CPU 仅封装
+  remote:
+    protocol: "RTMP push"
+    codec: "H.264 (x264 ultrafast + zerolatency, 软编)"
+    resolution: [1280, 720]
+    fps: 15
+    bitrate_mbps: [2, 3]
+    cpu_budget_pct: 70
+    reconnect_backoff_s: [1, 2, 4, 8, 16, 30]
+  hardware_encode:
+    soc_capability: "Allwinner H616 集成 Cedar VE，规格标称 H.264 1080p 编码"
+    linux_support: "主线 cedrus 主要覆盖解码；编码需 BSP cedar 库 + 定制 ffmpeg"
+    status: "unverified_bonus"        # 验证加分项，不作 MVP 依赖
+    evidence: "E0"
+  control_plane:
+    transport: "HTTPS"
+    payload: "device_id / online / print_progress / nozzle_temp / bed_temp / stream_state"
+    interval_s: 30
+  auth:
+    push: "per-device stream key（预置，不入库明文）"
+    pull: "服务端登录后下发播放地址（盒子不管账号）"
+  inbound_ports: []                   # 全程出站连接，盒子不开放入站端口
+
+# ============================================================
+# Stage 2 · 电源预算（USB-C 5V/3A 供电源）
+# ============================================================
+power_budget:
+  rail_5v:
+    source: "USB-C 5V/3A（外部适配器）"
+    capacity_a: 3.0
+    loads:
+      - {name: "Orange Pi Zero 3 1.5GB (WiFi 满负荷峰值)", a: 1.80, note: "按 Zero 2 1.50A 上浮 20% 估算，待首件实测 W-07"}
+      - {name: "58M24 摄像头模组", a: 0.30, note: "TBD 实测"}
+      - {name: "WS2812 x8 @ 亮度<=50%", a: 0.16}
+      - {name: "载板自身损耗与余量", a: 0.05}
+    peak_total_a: 2.31
+    headroom_pct: 23
+  rail_3v3:
+    source: "香橙派 26pin 3.3V 或载板 LDO"
+    loads:
+      - {name: "TFT ST7735S（逻辑+背光）", ma: 30}
+      - {name: "EC11 上拉", ma: 2}
+      - {name: "74AHCT125 静态", ma: 1}
+    total_ma: 33
+  protection:
+    fuse: "自恢复 PTC 3 A"
+    tvs: "SMBJ5.0A"
+    bulk_cap: "470 uF 电解 + 0.1 uF 陶瓷（WS2812 就近）"
+
+# ============================================================
+# Stage 2 · 引脚映射（三列：功能 / 香橙派外设 / 引脚号）
+# 来源：Orange Pi Zero 3 v1.3.1 官方 26pin + 13pin 引脚图（用户 2026-12-21 提供）
+# 编号约定：26pin 2×13 左列奇数 1..25、右列偶数 2..26，自上而下；1 脚为方形焊盘（左上 3.3V）
+#           13pin 1×13 方形焊盘为 pin1 = 5V，位于最下方；自下而上 pin1..13（pin13 = IR/RX 在最上）
+# ⚠ 图中未印物理序号，本表序号由「方形焊盘 + 行序」推导，投产前须万用表通断复核
+# ============================================================
+pin_map:
+  authority: "Orange Pi Zero 3 v1.3.1 官方 26pin + 13pin 引脚图（用户 2026-12-21 提供）"
+  header: "2×13P 2.54 mm + 1×13P 2.54 mm"
+  numbering_basis: "square_pad_marks_pin1_plus_row_order"
+  numbering_verified: false
+  supersedes: "Orange Pi Zero 2 引脚表（26pin 右列 pin6/12/14/16/18/20/22 已变，作废）"
+  # ---- 26pin 全表（Zero 3 官方图逐行转录，供原理图与布线对照）----
+  header_26pin:
+    - {pin: 1,  signal: "3.3V",  note: "OUT（板载 LDO）"}
+    - {pin: 2,  signal: "5V",    note: "IN/OUT"}
+    - {pin: 3,  signal: "PH5",   alt: "I2C3_SDA"}
+    - {pin: 4,  signal: "TBD",   note: "图中该行未标注，待通断复核"}
+    - {pin: 5,  signal: "PH4",   alt: "I2C3_SCK"}
+    - {pin: 6,  signal: "GND"}
+    - {pin: 7,  signal: "PC9",   alt: "GPIO"}
+    - {pin: 8,  signal: "PH2",   alt: "UART5_TX"}
+    - {pin: 9,  signal: "GND"}
+    - {pin: 10, signal: "PH3",   alt: "UART5_RX"}
+    - {pin: 11, signal: "PC6",   alt: "GPIO"}
+    - {pin: 12, signal: "PC11",  alt: "GPIO"}
+    - {pin: 13, signal: "PC5",   alt: "GPIO"}
+    - {pin: 14, signal: "GND"}
+    - {pin: 15, signal: "PC8",   alt: "GPIO"}
+    - {pin: 16, signal: "PC15",  alt: "GPIO"}
+    - {pin: 17, signal: "3.3V",  note: "OUT（与 pin1 同轨，内部相连）"}
+    - {pin: 18, signal: "PC14",  alt: "GPIO"}
+    - {pin: 19, signal: "PH7",   alt: "SPI1_MOSI"}
+    - {pin: 20, signal: "GND"}
+    - {pin: 21, signal: "PH8",   alt: "SPI1_MISO"}
+    - {pin: 22, signal: "PC7",   alt: "GPIO"}
+    - {pin: 23, signal: "PH6",   alt: "SPI1_CLK"}
+    - {pin: 24, signal: "PH9",   alt: "SPI1_CS"}
+    - {pin: 25, signal: "GND"}
+    - {pin: 26, signal: "PC10",  alt: "GPIO"}
+  # ---- 本项目实际占用（Stage 3 据此出网络表）----
+  rows:
+    - {func: "TFT SCL",    peripheral: "SPI1_CLK",  pin: 23, soc: "PH6"}
+    - {func: "TFT SDA",    peripheral: "SPI1_MOSI", pin: 19, soc: "PH7"}
+    - {func: "TFT CS",     peripheral: "固定低（SPI1 独占）", pin: "—", soc: "GND", note: "JP1 pin24 留空"}
+    - {func: "TFT DC",     peripheral: "GPIO out",  pin: 7,  soc: "PC9"}
+    - {func: "TFT RES",    peripheral: "GPIO out",  pin: 11, soc: "PC6"}
+    - {func: "TFT BL",     peripheral: "固定开启", pin: "—", soc: "3V3", note: "JP1 pin13 留空；MVP 不做 PWM 调光"}
+    - {func: "WS2812 DIN", peripheral: "GPIO out（软件位翻转/PWM，不与 SPI1 共用）", pin: 15, soc: "PC8"}
+    - {func: "EC11 A",     peripheral: "GPIO in (IRQ)", pin: 12, soc: "PC11"}
+    - {func: "EC11 B",     peripheral: "GPIO in (IRQ)", pin: 26, soc: "PC10"}
+    - {func: "EC11 SW",    peripheral: "GPIO in",   pin: 16, soc: "PC15"}
+    - {func: "WS2812 5V",  peripheral: "5V",        pin: 2}
+    - {func: "系统 GND",   peripheral: "GND",       pins: [20, 25], note: "冗余地脚 6/9/14 在载板留空；JP2#2 另作摄像头地回路"}
+    - {func: "EC11 上拉", peripheral: "SoC 内部上拉", pin: "A12/B26/SW16", note: "J4 改为 1x4P（A/SW/GND/B），软件消抖；pin1/pin17 3V3 均不再送 EC11"}
+    - {func: "摄像头 5V",   peripheral: "13pin 5V",      pin: "13pin#1"}
+    - {func: "摄像头 GND",  peripheral: "13pin GND",     pin: "13pin#2"}
+    - {func: "摄像头 DM",   peripheral: "13pin USB2_DM", pin: "13pin#3"}
+    - {func: "摄像头 DP",   peripheral: "13pin USB2_DP", pin: "13pin#4"}
+  # ---- 13pin 功能口（仅摄像头 USB2 使用；方形焊盘 = pin1 = 5V，位于最下方；卡尺照片确认 pin13 距上边 6.5mm）----
+  header_13pin:
+    - {pin: 1,  signal: "5V IN/OUT", note: "→ +5V（方形焊盘 = pin1，最下方；与 26pin pin2 同轨）"}
+    - {pin: 2,  signal: "GND", note: "→ GND"}
+    - {pin: 3,  signal: "USB2_DM", note: "→ J5 摄像头 DM"}
+    - {pin: 4,  signal: "USB2_DP", note: "→ J5 摄像头 DP（走线短且等长）"}
+    - {pin: 5,  signal: "USB3_DM", note: "不用"}
+    - {pin: 6,  signal: "USB3_DP", note: "不用"}
+    - {pin: 7,  signal: "LINEOUT_LL", note: "不用"}
+    - {pin: 8,  signal: "LINEOUT_LR", note: "不用"}
+    - {pin: 9,  signal: "TV-OUT", note: "不用"}
+    - {pin: 10, signal: "PC1", note: "不用"}
+    - {pin: 11, signal: "PI16", note: "不用"}
+    - {pin: 12, signal: "PI6", note: "不用"}
+    - {pin: 13, signal: "IR/RX", note: "不用（距上边 6.5mm，卡尺实测点）"}
+  spare_gpio: ["PC14 (18)", "PC7 (22)", "PH2/UART5_TX (8)", "PH3/UART5_RX (10)", "PH5/I2C3_SDA (3)", "PH4/I2C3_SCK (5)", "PH8/SPI1_MISO (21)", "pin 4 待复核"]
+  conflict_rule: "TFT 独占 SPI1（PH6/PH7/PH9）；WS2812 不得与 TFT 共用 MOSI，改用空闲 GPIO 软件位翻转或 PWM+DMA；EC11 用 IRQ 脚并上拉"
+  open_issue: "26pin pin 4 官方图中未标注信号，须万用表通断复核后补录；其余 25 脚已按 Zero 3 v1.3.1 官方图转录"
+
+# ============================================================
+# Stage 2 · 载板器件清单（单面 / 全 THT / 跳线 <=3）
+# ============================================================
+carrier_bom:
+  board_max_mm: [100, 80]
+  items:
+    - {ref: "J1", part: "USB-C 母座 16P（仅取 5V/GND）", qty: 1, pkg: "THT"}
+    - {ref: "F1", part: "自恢复保险丝 PTC 3 A", qty: 1, pkg: "THT"}
+    - {ref: "D1", part: "TVS SMBJ5.0A", qty: 1, pkg: "SMB"}
+    - {ref: "U1", part: "74AHCT125N 电平转换", qty: 1, pkg: "DIP-14"}
+    - {ref: "JP1", part: "2x13P 2.54 母座（对接香橙派 26pin）", qty: 1, pkg: "THT"}
+    - {ref: "J2", part: "1x8P 2.54 排母（TFT 直插）", qty: 1, pkg: "THT"}
+    - {ref: "J3", part: "1x3P 端子（WS2812：5V/DIN/GND）", qty: 1, pkg: "THT"}
+    - {ref: "J4", part: "1x4P 端子（EC11：A/SW/GND/B，SoC 内部上拉）", qty: 1, pkg: "THT"}
+    - {ref: "J5", part: "1x4P 2.54 端子（摄像头 4 线：5V/DM/DP/GND，替代原 USB-A 面板母座）", qty: 1, pkg: "THT"}
+    - {ref: "C1", part: "470 uF / 10 V 电解", qty: 1, pkg: "THT"}
+    - {ref: "C2-C4", part: "0.1 uF 陶瓷去耦", qty: 3, pkg: "THT"}
+    - {ref: "R1", part: "330 ohm（WS2812 串联）", qty: 1, pkg: "THT"}
+    - {ref: "R2-R3", part: "5.1 kohm（USB-C CC1/CC2 下拉，受电端必须）", qty: 2, pkg: "THT"}
+    - {ref: "JP2", part: "1x13P 2.54 排母（对接香橙派 13pin 功能口，仅取 USB2 DP/DM/GND/5V）", qty: 1, pkg: "THT"}
+    - {ref: "W1-W3", part: "0Ω 电阻或绝缘导线桥（W1/W2=GND；W3=WS2812_DATA_3V3）", qty: 3, pkg: "THT"}
+  jumper_budget: 3
+  stage3_resolution:
+    - "PIT-010：香橙派 26pin 无 USB 差分对，摄像头 USB 必须经 13pin 功能口 USB2 DP/DM 引出 → 新增 JP2；J5 由 USB-A 母座改为 1x4P 端子（对齐 camera_port.cable 的 4 线直连）"
+    - "PIT-011：USB-C 受电端必须 CC1/CC2 各 5.1k 下拉到 GND，否则 PD 充电器不输出 5V → 新增 R2/R3"
+  routing_note: "单面布通：J2 旋转 180°；TFT_CS 固定 GND、TFT_BL 固定 3V3，释放 W1/W2 作 GND 绝缘桥，W3 跨 SPI 束；74AHCT125 用右列第 4 通道（12→11），2OE/3OE 接 GND；JP1 pin6/9/13/14/17/24 留空，仅 pin20/25 接载板地；EC11 使用 SoC 内部上拉，J4=1x4P"
+
+# ============================================================
+# Stage 2 · 激光切割件与领域红线（laser-enclosure 包）
+# ============================================================
+# ============================================================
+# Stage 2 · 激光机实测参数（xTool P2S · 官方规格）
+# ============================================================
+laser_machine:
+  model: "xTool P2S"
+  type: "55 W CO₂"
+  work_area_mm:          [600, 305]
+  spot_size_mm:          [0.15, 0.20]      # 决定性数据：理论 kerf 落在 0.05~0.40 区间
+  motion_accuracy_mm:    0.015
+  positioning_accuracy_mm: 0.3             # 相机定位
+  auto_focus_accuracy_mm: 0.3              # LiDAR 测距
+  max_cut_acrylic_mm:    20                # 一次切透，3 mm 件余量充足
+  max_work_height_mm:    64                # 带托盘；本项目激光件均为平面片材，不受限
+  software: "xTool Studio"
+  file_formats:          ["SVG", "DXF"]
+  connection:            ["USB", "Wi-Fi"]
+  kerf_nominal_mm:       0.15              # 由光斑 0.15×0.20 推导的标称值
+  kerf_status:           "waived_nominal"  # 人工豁免：高端机（P2S 光斑 0.15 / 运动精度 0.015 / 自动对焦 0.3）跳过梳尺
+  waiver:
+    by: "human"
+    date: "2026-12-21"
+    statement: "设备为高端机（xTool P2S），跳过试刻梳与 kerf 梳尺实测"
+    basis: "光斑 0.15×0.20 mm → kerf 理论 ≈0.15 mm，落在规则 0.05~0.40 mm 中段"
+    residual_risk: "实际 kerf 受功率/焦距/气压/切割方向/材料批次影响，可能偏离标称 0.12~0.22 mm"
+    mitigation: "① 亚克力配合按 LASER-JOINT-03 留总间隙 >=0.10 mm 吸收偏差；② 首件先切 1 件试配再切整板；③ 若首件偏松/偏紧，按实测回写 kerf 并重切"
+  evidence: "E1_wiki_only（xTool 官网产品规格页，2026-12-21 抓取）"
+  note: "幅面 600×305 远大于本项目最大激光件 35.58 mm，可一次排料切完全部 3 件；SVG 1:1 mm 直出可直接导入 xTool Studio"
+
+laser_parts:
+  - name: "TFT 显示窗（透明）"
+    material: "3 mm 透明浇铸亚克力"
+    size_mm: [29.30, 35.58]
+    rules: ["LASER-JOINT-05（内角 R>=1.0，孔边距 >=2.0）", "LASER-JOINT-03（总间隙 >=0.10，禁敲击）"]
+  - name: "8 灯珠导光片（侧发光）"
+    material: "3 mm 透明浇铸亚克力"
+    rules: ["LASER-OPT-01（侧发光导光板必用 3-6 mm 透明浇铸 + 背面镜像雕刻 + 防热点间距）", "LASER-KERF-01/02（kerf 补偿方向逐路径声明）"]
+  - name: "前面板装饰/遮光片（可选）"
+    material: "3 mm 不透光亚克力（黑）"
+    rules: ["LASER-MAT-01（禁 PVC/ABS/PC）", "LASER-MAT-03（正反贴膜 + 开辅助气）"]
+shared_rules:
+  kerf: "LASER-KERF-01/03：整板切割前必须梳尺实测 kerf 与板厚四点均值（同板厚差 <=0.2 mm）"
+  post: "LASER-POST-01：溶剂粘接用 Weld-On #4；禁 502/丙酮/酒精擦拭；受力件 80 C 退火 1 h/mm"
+  gate: "Stage 4 运行 python3 tools/fab_gates/laser_gate.py"
+
+camera_module:
+  model: "58M24"
+  interface: "USB 2.0 (UVC 视频 + UAC 音频)"
+  pins: 4
+  pin_def:
+    1: "5V"
+    2: "DM (D-)"
+    3: "DP (D+)"
+    4: "GND"
+  pcb_mm:              [52.0, 52.0]        # 正方形板
+  total_height_mm:     23.7                # 含镜头总高
+  lens_protrusion_mm:  19.8                # 镜头自板面突出（SIDE VIEW）
+  body_thickness_mm:   3.75                # 板+底座段
+  mount_holes:         4                   # 四角
+  mount_hole_pitch_mm: [52.0, 52.0]        # 图纸两侧标 52
+  mic:                 "板载双麦（TOP VIEW 顶部 9.5/9.5 两孔）"
+  optical:             "TV-Line 1000 @12cm 测试图；Center 1100；6 O'CLOCK 类成像方向"
+  note: "图纸另有 MIPI 100±10%Ω 阻抗要求，属模组内部 FPC 走线约束，非对外接口；对外仅 USB 4 线"
+
+# ============================================================
+# 摄像头装配方式（Gate 1B 修订：由外置 USB-A 母座改为模组直连）
+# ============================================================
+camera_port:
+  mounting: "内装"                       # 模组贴前壁内侧，镜头穿壁外露
+  wall: "front_Y_plus"
+  lens_opening_mm: 24                    # 镜头筒开孔（待镜头外径实测微调）
+  board_pocket: "52.2 × 52.2 × 4 沉台（3D 打印留 0.2 mm 间隙）"
+  fix: "4 × M2 自攻螺钉入前壁打印柱"
+  cable: "4 线（5V/DM/DP/GND）短线接载板 USB 焊盘，长度 ≤ 80 mm"
+  supersedes: "USB-A panel mount 母座方案（原 16.0×8.5 开孔作废）"
+  benefit: "盒外无插头下垂，解决原 USB 口受力松动风险；USB 走线短，EMI 更好"
+  depth_budget: "模组占深 23.7 + SBC 59 = 82.7 mm vs 盒内深 ~85 mm（余量仅 2.3 mm，Stage 3 需精排）"
+
+# ============================================================
+# Z-band 特征级标定（Stage 1B 外观冻结 · 每一条都绑定实测）
+# Z=0 定义：套筒底面（= Z 立柱顶板顶面 ≈ 123 mm 打印高度）
+# ============================================================
+visual_features:
+  z_reference: "sleeve_bottom_z_eq_pillar_top_plate_top"
+  z_bands:
+    - id: "Z105"
+      label: "横梁最高位（Z 轴极限）"
+      z_range_mm: [-15, -10]
+      source: "PIT-004 · 用户侧视角确认 Z 轴最高位 = 导轨端头盖子底端"
+      notes: "盖子从顶板顶向下伸 15 mm → Z=-15 到 Z=0"
+    - id: "Z100"
+      label: "导轨端头盖子"
+      z_range_mm: [-15, 0]
+      source: "PIT-002 · 实测宽 17.5 mm 深 15 mm（顶板顶向下）"
+    - id: "Z0"
+      label: "套筒底面 / Z 立柱顶板顶面 / 盖子顶"
+      z_range_mm: [0, 0]
+      source: "PIT-002 · 实测顶板厚 9.35 mm"
+    - id: "Z20"
+      label: "套筒顶面"
+      z_range_mm: [18, 20]
+      source: "套筒设计值 · 高 20 mm，顶部留 2 mm 壁厚顶盖"
+    - id: "Z30"
+      label: "侧向伸臂"
+      z_range_mm: [20, 26]
+      source: "伸臂从套筒右侧水平伸出，Z=20~26"
+    - id: "Z100"
+      label: "盒子底面（远离 Z 立柱端）"
+      z_range_mm: [0, 6]
+      source: "伸臂托住盒子底部，手拧螺钉顶紧"
+
+# ============================================================
+# A1 mini 锚点几何（PIT-002 全实测）
+# ============================================================
+a1mini_anchor:
+  pillar_top_plate_mm:     [50, 50]     # 方形顶板
+  pillar_top_plate_thickness_mm: 9.35
+  rail_groove_section_mm:  [17.4, 8]    # 导轨安装槽截面（前侧正中）
+  rail_end_cap_width_mm:   17.5
+  rail_end_cap_depth_mm:   15           # 从顶板顶面**向下**伸出
+  rail_end_cap_center_hole: true
+  z_axis_max_travel_z_mm: -15           # Z 轴最高位 = 盖子底端（相对顶板顶）
+
+# ============================================================
+# PCB / 机械约束（沿用 Stage 0 初版，Stage 2 试刻后更新）
+# ============================================================
+board:
+  name: "03-A1MINI-REMOTE-COCKPIT"
+  revision: "REV 0.1"
+  fab_target: "DESKTOP-MILL-1L-FR4-1.6mm"
+  thickness_mm: 1.6
+  copper_oz: 1.0
+  gnd_plane_layer: "F.Cu"
+
+milling:
+  side: "single"
+  process: "isolation_milling"
+  bit_tip_mm: 0.2
+  isolation_gap_mm: 0.4
+  min_trace_width_mm: 0.4
+  pad_ring_mm: 0.3
+  min_drill_mm: 0.9
+  work_area_mm: [300, 180]
+  max_board_mm: [100, 80]
+  jumpers_max: 3
+  waiver:
+    by: "human"
+    date: "2026-12-21"
+    statement: "设备为高端机，跳过试刻梳实测"
+    basis: "刀尖 0.2 mm，隔离目标 0.4 mm（2×刀尖），线宽 >=0.4 mm 与间距同值"
+    residual_risk: "实际隔离宽度受对刀深度、板材翘曲、刀尖磨损影响"
+    mitigation: "① 设计端留余量：信号线 0.5 mm、5V 电源线 1.5 mm、焊盘环 0.3 mm，均大于最小 0.4；② 首件逐网络通断 + 目检桥连；③ 跳线 <=3 根，跨线不用细线硬穿"
+  solder_mask: false
+  trial_comb_measured: false
+
+dfm:
+  edge_clearance_mm: 1.0
+  courtyard_gap_mm: 0.8
+  min_trace_width_mm: 0.40
+  signal_trace_width_mm: 0.50
+  power_3v3_width_mm: 0.80
+  power_5v_width_mm: 1.50
+  motor_trace_width_mm: 1.50
+  min_via_drill_mm: 0.30
+  min_via_pad_mm: 0.60
+  chamfer_45_mm: 1.20
+
+grounding:
+  net: "GND"
+  layers: ["F.Cu"]
+  clearance_mm: 0.45
+  edge_clearance_mm: 0.60
+  thermal_gap_mm: 0.45
+  thermal_bridge_width_mm: 0.30
+  remove_islands: true
+
+fdm_tolerances:
+  m3_clearance_hole_mm: 3.4
+  m3_heatset_hole_mm: 4.0
+  m2_clearance_hole_mm: 2.2
+  sliding_fit_clearance_mm: 0.40
+  sleeve_inner_after_print_mm: 50.3   # 打印后锉修至 50.0 紧配
+
+# ============================================================
+# Stage 2 实测豁免清单（2026-12-21 人工：全部延后到首件 3D 打印后一起测）
+# 状态 = waived_deferred，禁止写成 measured/true
+# ============================================================
+stage2_measurement_waivers:
+  decision_by: "human"
+  date: "2026-12-21"
+  statement: "Stage 2 的实测都先跳过；3D 打印出来一起测试。"
+  status: "waived_deferred_to_first_article"
+  items:
+    - id: "W-01"
+      item: "雕刻机试刻梳（0.3/0.4/0.5 mm 线宽与间距）"
+      status: "waived_nominal"
+      design_margin: "隔离 0.4 mm（2×刀尖 0.2）/ 信号线 0.5 mm / 5V 1.5 mm / 焊盘环 0.3 mm"
+      verify_at: "首件铣板：逐网络通断 + 目检桥连"
+    - id: "W-02"
+      item: "xTool P2S 激光 kerf 与亚克力板厚梳尺"
+      status: "waived_nominal"
+      design_margin: "kerf 标称 0.15 mm（光斑 0.15×0.20）；配合总间隙 >= 0.10 mm"
+      verify_at: "首件先切 1 件试配再切整板"
+    - id: "W-03"
+      item: "Orange Pi Zero 3 26pin/13pin 物理序号万用表通断复核（26pin pin4 图中未标注）"
+      status: "waived_deferred"
+      design_margin: "序号由官方图行序 + 奇偶约定推导；丝印逐脚标注，接线前用 3.3V/5V/GND 三脚快速定位 1 脚"
+      verify_at: "首件上电前万用表通断 1 分钟"
+    - id: "W-04"
+      item: "H.264 软编 720p@15fps 双路并发 CPU/内存压测"
+      status: "waived_deferred"
+      design_margin: "远程推流为可降级功能；默认 720p@15fps 2–3 Mbps，超 70% CPU 自动降帧/降码率"
+      verify_at: "整机首件通电联调"
+    - id: "W-05"
+      item: "打印机 LAN 模式与云端远程功能并存性"
+      status: "waived_deferred"
+      design_margin: "盒子只读订阅，不改打印机网络配置；失败则回退仅视频 + 本地状态"
+      verify_at: "整机首件联调"
+    - id: "W-06"
+      item: "TFT 最佳视角朝向（图纸 6 O'CLOCK vs 参数表 12 点方向矛盾）"
+      status: "waived_deferred"
+      design_margin: "开窗按 VA 29.30×35.58 居中，上下对称；面板可 180° 翻转安装，无需改壳"
+      verify_at: "首件通电目视确认后定屏幕安装朝向"
+    - id: "W-08"
+      item: "WS2812B 8 灯珠灯条外形/灯距与 EC11 本体/轴尺寸实测"
+      status: "waived_deferred"
+      design_margin: "导光片与 EC11 孔参数化；灯条按 8 段独立雕刻分区，不按未实测灯距承诺卡位；EC11 孔首件前按实物复核"
+      verify_at: "首件激光切割/打印前卡尺复核并回写"
+    - id: "W-07"
+      item: "Orange Pi Zero 3 1.5GB 排针列距左右边 + 板厚 + 5V 峰值电流实测"
+      status: "waived_deferred"
+      date: "2026-12-21"
+      reason: "卡尺照片已实测 26pin pin1 与 13pin pin13 距上边约 6.5mm（用户口述 6mm）并确认两排针靠左右边放置；两排针列距左右边 3.0/3.4mm 仍为官方图比例估读；板厚与峰值电流待实测"
+      design_margin: "载板 JP1/JP2 按 header_geometry 的 dx=53.6 / dy=0（pin1↔pin13 同高）相对偏移布局；电源预算按 Zero 2 1.50A 上浮 20% 至 1.80A 估算（峰值 2.31A / 3A 余量 23%）；内胆包络按 60×55 保留 W64×D59×H12"
+      verify_at: "首件到板后卡尺复核两排针列距左右边、板厚并回写 header_geometry；整机满载测 5V 峰值"

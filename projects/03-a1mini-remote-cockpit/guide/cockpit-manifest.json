@@ -1,0 +1,328 @@
+{
+  "title": "A1 mini 远程驾驶舱盒子",
+  "title_en": "A1 mini Remote Cockpit Pod",
+  "subtitle": "坐在 A1 mini / P1S 固定机架上的远程值守盒子：1080p 打印画面 + 只读参数 + 1.8 寸 TFT 与 8 灯珠状态灯条（通用核心 + 专用夹具）",
+  "case_id": "03-a1mini-remote-cockpit",
+  "version": "v0.1",
+  "stage": 3,
+  "stage_label": "Stage 3 · 机电软同源生成",
+  "stage_summary": "Orange Pi Zero 3 1.5GB 单面 THT 载板 + 五件打印结构 + 三件激光件 + 五态固件同源生成中；TFT_CS=GND、TFT_BL=3V3，W1/W2=GND 桥、W3=数据桥；主机 SIL 17/17；KiCad CLI 未安装，ERC/原生 DRC/SVG 未运行；W-01…W-08 豁免待测项全部保留。",
+  "process": "fdm_3d_print",
+  "language": "zh-CN",
+  "badges": [
+    {
+      "label": "Stage 3 生成中 · 单源约束已锁",
+      "tone": "ok"
+    },
+    {
+      "label": "安全红线：只读监控 · 不下发打印机控制指令",
+      "tone": "ok"
+    },
+    {
+      "label": "通用核心 + A1/P1S 专用夹具跨机器兼容",
+      "tone": "ok"
+    }
+  ],
+  "pending_actions": [
+    {
+      "kind": "decision",
+      "title": "Stage 3 进行中 · Zero 3 外形与排针相对坐标已锁定（60×55 / 孔距 53×48 / 端脚距上边 6.5mm）",
+      "detail": "主控为 Orange Pi Zero 3 1.5GB。官方图与卡尺照片已锁定：板框 60×55mm、孔距 53×48mm、孔 Ø3.0；26pin pin1 与 13pin pin13 距上边约 6.5mm（用户口述 6mm，按 6.5 建模）；13pin 方形焊盘 pin1=5V 在最下，pin13=IR/RX 在最上。载板 JP1/JP2 相对偏移 dx=53.6mm、dy=0；摄像头接 13pin#1 +5V / #2 GND / #3 USB2_DM / #4 USB2_DP（PIT-015）。W-07 仅剩两排针列距左右边 3.0/3.4mm 估读、板厚与满载 5V 峰值待首件复核。",
+      "blocks": "不阻塞 Stage 3；首件卡尺复核后回写 header_geometry",
+      "owner": "首件到板后复核 W-07 余项"
+    },
+    {
+      "kind": "verify",
+      "title": "远程推流链路待实测：H.264 软编 720p@15fps 的 CPU/内存水位 + 打印机的 LAN 模式并存性",
+      "detail": "架构已定：本地 MJPEG 直出 + 远程 H.264 软编 RTMP 推流（ffmpeg x264 ultrafast/zerolatency，720p@15fps 约 2–3 Mbps）+ HTTPS 心跳上报。待测：① 双路并发时 CPU ≤ 70%、内存不 OOM（1 GB）；② Cedar VE 硬编是否在香橙派官方镜像可用（加分项，不作依赖）；③ 打印机开启 LAN 模式 MQTT 后，原云端远程功能是否受影响。",
+      "blocks": "Stage 2 约束锁定",
+      "owner": "香橙派实机压测"
+    },
+    {
+      "kind": "verify",
+      "title": "⚠ Zero 3 几何已锁（60×55 / 孔距 53×48 / 排针 dx=53.6, dy=0）；W-07 余项待首件复核",
+      "detail": "26pin/13pin 编号已按官方图与 PIT-015 修正，摄像头只使用 13pin#1/#2/#3/#4。两排针端脚距上边约 6.5mm 已读入卡尺照片；两列距左右边 3.0/3.4mm 仍为官方图比例估读，板厚与满载 5V 峰值电流仍待实测（估算 1.80A，总 2.31A/3A）。TFT 34.00×56.00×3.65、摄像头 58M24 52×52×23.7 实测值继续有效；TFT 视角朝向待通电确认。",
+      "blocks": "W-07 waived_deferred：列距左右边、板厚、5V 峰值",
+      "owner": "首件/到板卡尺与限流实测后回写"
+    },
+    {
+      "kind": "verify",
+      "title": "⚠ 已豁免（2026-12-21 人工）：雕刻机试刻梳 + xTool P2S 激光 kerf 梳尺 —— 首件试配兜底",
+      "detail": "人工决定跳过实测（设备为高端机），记录为 waiver 而非已测：kerf_status=waived_nominal（标称 0.15 mm）、milling.waiver（隔离 0.4 mm = 2×刀尖）。设计端留余量：信号线 0.5 mm / 5V 1.5 mm / 焊盘环 0.3 mm / 亚克力配合总间隙 ≥0.10 mm。首件先切 1 件试配再切整板；若偏松偏紧，按实测回写 kerf 与隔离值并重切。",
+      "blocks": "不阻塞（已豁免）",
+      "owner": "首件试配时复核"
+    },
+    {
+      "kind": "verify",
+      "title": "Stage 4 待复核：KiCad 9 ERC / 原生 DRC 与装配/COTS 硬门禁",
+      "detail": "自生成单面 PCB 已实测脚本 PASS：18/18 网络均为单连通分量，最小异网间距 0.428mm、板边 1.282mm、3/3 跳线、无过孔。当前本机无 KiCad CLI，因此原理图 ERC、原生 DRC 和 KiCad 原生 SVG 未运行；整体 NOT READY 代表尚未进入 Stage 4 制造放行，不否定上述自生成门禁结果。",
+      "blocks": "Stage 4 制造放行",
+      "owner": "安装 KiCad 9 后复核，并完成装配/COTS/限流通电实测"
+    }
+  ],
+  "prd_summary": {
+    "goal": "把 A1 mini 变成可远程值守的驾驶舱：通用核心盒子 + 专用夹具（A1 托架 / P1S 卡钩）跨机器复用，盒子只挂固定机架（PIT-001）；本地 1.8 寸 TFT + 8 灯珠显示进度与温度，局域网 MJPEG 直出，互联网 H.264 软编后 RTMP 推流到自有 Rust 服务端，登录后看所有已连线打印机。",
+    "states": [
+      "BOOT 上电自检",
+      "IDLE 待机（暖白呼吸）",
+      "PRINTING 打印中（灯条进度）",
+      "REMOTE 远程会话（青色追光）",
+      "ALERT 异常告警（红色脉冲）"
+    ],
+    "in_scope": [
+      "58M24 USB 摄像头模组：本地 MJPEG/HTTP 直出（1080p 全帧率）+ 远程 H.264 软编 RTMP 推流（720p@15fps）",
+      "设备主动上报：HTTPS 心跳 + 状态 JSON（设备 ID / 在线 / 打印进度 / 温度），供服务端做多机列表",
+      "A1 mini 只读 MQTT 状态：进度 / 喷嘴与热床温度 / 剩余时间",
+      "1.8 寸 SPI TFT（ST7735S）四页信息 + 8 灯珠 WS2812 进度与状态灯",
+      "EC11 单旋钮：翻页 / 调亮度 / 长按配网 / 双击重连推流",
+      "套筒托架（56×56×20 套 Z 立柱顶板）+ 伸臂向打印机后方避开横梁行程 + 全被动散热 0 dB",
+      "USB-C 5V/3A 独立供电 + 单面板自制载板（雕刻机自刻，仅互连与保护）"
+    ],
+    "out_of_scope": [
+      "任何打印机控制指令（暂停/取消/启动）——只读红线",
+      "公网服务端本身（Rust 直播服务 / Web 后台 / 账号体系 / 多机数据库）——用户独立项目",
+      "盒子侧账号登录界面（推流鉴权用预置 stream key + 设备 ID）",
+      "电动云台、变焦、双向语音对讲",
+      "AI 打印失败检测与图像质量识别",
+      "电池供电；拆机并线取电；改动 A1 mini 原机结构"
+    ]
+  },
+  "concept_options": [
+    {
+      "title": "方案 A · A1 mini 托架：56×56×20 套筒 + Y 方向伸臂（后方）· 方案胜出",
+      "style": "极简一体化 · 套筒锁止 · 天然安全",
+      "summary": "套筒套 Z 立柱顶板（实测 ✅），前壁开口卡导轨端头盖子（实测 ✅），伸臂向 Y 负方向（打印机后方）伸 36.5 mm 到盒子前端（PIT-005：避开横梁 X 行程）。Z 零重叠 + Y 正交 = 全程安全 ✅。盒子在后方，摄像头朝前对准打印床。",
+      "clay_image": "../design/assets/a1-top-clay.png",
+      "ortho_image": "../design/assets/a1-top-ortho.png",
+      "image": "",
+      "metrics": "../design/massing/concept-metrics.json",
+      "pros": ["套筒一体化，结构最短", "50×50 + 导轨盖子双锁止，天然防脱", "Z 零重叠 + Y 正交 = 全程安全", "盒子在后方，摄像头朝前对准打印床"],
+      "cons": ["套筒内孔 50×50 需 3D 打印后锉修 0.3 mm 紧配", "伸臂 Y 向 36.5 mm 略长"],
+      "print_time": "~1.3 h · 35 g PLA",
+      "massing_bbox": {"W": 130, "D": 128, "H": 143, "H/D": 1.10},
+      "recommended": true,
+      "selected": true
+    },
+    {
+      "title": "方案 B · A1 mini 托架：基座后部长立杆",
+      "style": "稳定工字型 · 长悬臂",
+      "summary": "锚点下移到 A1 mini 基座后部立杆 → 更高立柱 + 更长水平悬臂 → 机顶。锚点更稳、可承受更大力矩，但整体更高、耗材更多。",
+      "clay_image": "../design/assets/a1-back-clay.png",
+      "ortho_image": "../design/assets/a1-back-ortho.png",
+      "image": "",
+      "metrics": "../design/massing/a1-back-metrics.json",
+      "pros": ["锚点更稳、倾覆风险低", "顶部长臂让盒子与 Z 运动件天然拉开"],
+      "cons": ["整体高度 ~355 mm、耗材翻倍", "立杆可能遮挡 A1 mini 后部线缆"],
+      "print_time": "~3.6 h · 110 g PLA",
+      "massing_bbox": {"W": 184, "D": 94, "H": 355, "H/D": 1.93},
+      "recommended": false,
+      "selected": false
+    },
+    {
+      "title": "方案 C · P1S 双卡钩夹具",
+      "style": "极简免工具 · 固定顶梁",
+      "summary": "P1S 为 CoreXY 固定门架，顶部门架横梁是**固定件**！双卡钩挂住顶梁 + 1 颗手拧螺钉顶紧下沿即可，免工具快拆，零运动干扰。盒子本体与 A1 方案完全通用。",
+      "clay_image": "../design/assets/p1s-hook-clay.png",
+      "ortho_image": "../design/assets/p1s-hook-ortho.png",
+      "image": "",
+      "metrics": "../design/massing/p1s-hook-metrics.json",
+      "pros": ["挂固定件，无运动风险", "双卡钩 + 手拧螺钉，免工具 5 s 快拆", "盒子本体与 A1 方案通用"],
+      "cons": ["P1S 专属，A1 mini 不能用", "需实测 P1S 顶部门架横梁截面做卡钩适配"],
+      "print_time": "~2.0 h · 50 g PLA",
+      "massing_bbox": {"W": 139, "D": 90, "H": 181, "H/D": 1.30},
+      "recommended": true,
+      "selected": false
+    }
+  ],
+  "maker_summary": {
+    "audience": "单人工作室 / 宿舍自用，未来扩展到 1–3 位远程协作伙伴",
+    "equipment": [
+      "FDM 3D 打印机（PLA / PETG）",
+      "激光切割机（2–3 mm 亚克力面板与导光片）",
+      "桌面 PCB 雕刻机（3018/3020 级 · 单面板自刻 · 全 THT 无过孔）"
+    ],
+    "power": "USB-C 5V/3A 独立适配器 · 稳态 ≤ 1.2 A · 峰值 ≤ 2.5 A",
+    "serviceability": "徒手 5 s 从机顶托架取下；拆 2 颗 M3 螺钉即可更换 SBC / 摄像头 / 灯条"
+  },
+  "assembly_json": "../design/assembly.json",
+  "parts": [
+    {"id": "a1-sleeve", "name": "A1 套筒与伸臂", "stl": "../design/assembly/04-a1-sleeve-boom.stl", "color": "#0EA5E9", "explode_dir": [0, 1, 0], "category": "fixture", "step": 1, "process": "FDM PLA", "qty": 1, "note": "独立工位展示于 Y=150；50.3mm 孔首件锉配至 50mm 顶板"},
+    {"id": "base-shell", "name": "底壳与锁紧柱", "stl": "../design/assembly/01-base-shell.stl", "color": "#E07A22", "explode_dir": [0, 0, -1], "category": "printed", "step": 2, "process": "FDM PLA", "qty": 1, "note": "130×90×97mm；开通顶通风槽"},
+    {"id": "zero3-frame", "name": "Zero 3 / 载板安装框", "stl": "../design/assembly/05-zero3-mount-frame.stl", "color": "#8B5CF6", "explode_dir": [0, 0, 0.5], "category": "printed", "step": 2, "process": "FDM PLA", "qty": 1, "note": "53×48mm Zero 3 孔位与 86.36×63.50mm 载板孔位；堆叠高度待 W-07 首件复核"},
+    {"id": "front-fascia", "name": "锁紧前面板", "stl": "../design/assembly/03-front-fascia.stl", "color": "#F59E0B", "explode_dir": [0, 1, 0], "category": "printed", "step": 4, "process": "FDM PLA", "qty": 1, "note": "TFT/镜头/EC11/USB-C 开口与后定位沉台；EC11/USB 为 W-08 保守孔"},
+    {"id": "tft-window", "name": "TFT 透明窗", "stl": "../design/laser-cut/01-tft-window-assembly.stl", "color": "#BAE6FD", "opacity": 0.35, "explode_dir": [0, 1, 0], "category": "laser", "step": 4, "process": "2mm 透明浇铸亚克力", "qty": 1, "note": "34.4×56.4mm；后袋定位，无虚构固定孔"},
+    {"id": "light-guide", "name": "8 分区导光片", "stl": "../design/laser-cut/02-light-guide-assembly.stl", "color": "#67E8F9", "opacity": 0.45, "explode_dir": [0, 1, 0], "category": "laser", "step": 4, "process": "3mm 透明浇铸亚克力", "qty": 1, "note": "54×12mm、可视 46×6mm；背面镜像雕刻，未假定灯距"},
+    {"id": "front-panel", "name": "遮光装饰前片", "stl": "../design/laser-cut/03-front-panel-assembly.stl", "color": "#27272A", "opacity": 0.88, "explode_dir": [0, 1, 0], "category": "laser", "step": 4, "process": "2mm 遮光亚克力", "qty": 1, "note": "130×97mm；TFT/镜头/导光/EC11/USB 开孔"},
+    {"id": "locking-lid", "name": "阶梯止口锁紧顶盖", "stl": "../design/assembly/02-locking-lid.stl", "color": "#F97316", "explode_dir": [0, 0, 1], "category": "printed", "step": 5, "process": "FDM PLA", "qty": 1, "note": "装配 Z=97..100mm；4 颗顶盖螺钉 + 2 颗前面板锁紧螺钉"}
+  ],
+  "hardware_items": [
+    {
+      "name": "香橙派 Orange Pi Zero 3（1.5 GB）",
+      "spec": "H618 + 1.5GB LPDDR4 · 60×55mm · 孔距 53×48mm · 26pin/13pin 端脚距上边 6.5mm；摄像头用 13pin#1/2/3/4",
+      "qty": 1,
+      "category": "electronics",
+      "step": 2
+    },
+    {
+      "name": "58M24 USB 摄像头模组",
+      "spec": "52×52×23.7 mm · 4Pin 5V/DM/DP/GND（USB 2.0 四线）· 内装贴前壁镜头穿壁外露",
+      "qty": 1,
+      "category": "electronics",
+      "step": 2
+    },
+    {
+      "name": "1.8 寸 SPI TFT（128×160）",
+      "spec": "ST7735 类 · 3.3V 逻辑 · SPI + DC/RST · CS=GND / BL=3V3",
+      "qty": 1,
+      "category": "electronics",
+      "step": 3
+    },
+    {
+      "name": "WS2812B 8 灯珠灯条",
+      "spec": "5V · 限亮度 ≤ 50% · 数据经 74AHCT125 电平转换",
+      "qty": 1,
+      "category": "electronics",
+      "step": 3
+    },
+    {
+      "name": "EC11 旋转编码器（带按压）",
+      "spec": "A/SW/GND/B 四线 · SoC 内部上拉 + 软件消抖",
+      "qty": 1,
+      "category": "electronics",
+      "step": 3
+    },
+    {
+      "name": "USB-C 5V/3A 电源适配器",
+      "spec": "独立适配器 · 输入保护：自恢复保险丝 + TVS",
+      "qty": 1,
+      "category": "electronics",
+      "step": 5
+    },
+    {
+      "name": "单面板自制载板",
+      "spec": "单面 FR-4 1.6 mm · 雕刻机自刻（3018 级）· 单面转接/保护板：电源保护 + 接口转接 + 74AHCT125 电平转换 · 全 THT / 无过孔 / 无阻焊 · 线宽与间距 ≥ 0.4 mm · 跳线 ≤ 3 根",
+      "qty": 1,
+      "category": "pcb",
+      "step": 2
+    },
+    {
+      "name": "M3 黄铜热熔螺母 + M3×8 螺钉",
+      "spec": "配合 FDM 壳体 4.0 mm 预埋孔",
+      "qty": 8,
+      "category": "fasteners",
+      "step": 5
+    },
+    {
+      "name": "激光切割亚克力面板 / TFT 窗 / 灯条导光片",
+      "spec": "2–3 mm 亚克力（摄像头镜头独立开孔，不穿亚克力）",
+      "qty": 3,
+      "category": "laser",
+      "step": 4
+    }
+  ],
+  "assembly_steps": [
+    {"step": 1, "title": "A1 套筒首件试配", "desc": "在独立工位将 50.3mm 套筒锉配到实测 50mm 顶板，确认 17.5mm 导轨盖与两孔安装垫；未实配前不上机。", "parts": ["a1-sleeve"]},
+    {"step": 2, "title": "底壳、安装框与电子核心", "desc": "底壳热熔螺母就位，安装框以 M3 紧固；依次固定单面载板、Zero 3 与排针，W-07 堆叠/插入路径首件复核。", "parts": ["base-shell", "zero3-frame"]},
+    {"step": 3, "title": "摄像头、TFT、灯条与 EC11 接线", "desc": "摄像头 4×M2 固定，TFT/导光区定位；按接线图完成 J2/J3/J4/J5 插接，摄像头只用 13pin#1/#2/#3/#4，TFT_CS=GND、BL=3V3。", "parts": []},
+    {"step": 4, "title": "激光三件与前面板叠装", "desc": "将 TFT 窗与导光片放入后袋，遮光前片贴前表面，前面板两只锁紧耳对位；保持镜头不穿亚克力。", "parts": ["front-fascia", "tft-window", "light-guide", "front-panel"]},
+    {"step": 5, "title": "顶盖锁紧与限流通电", "desc": "先查 W1/W2 地线桥与 W3 数据桥不碰排针，再锁 4 颗顶盖和 2 颗前面板 M3；USB-C 限流通电，执行五态与摄像头/网络首件测试。", "parts": ["locking-lid"]}
+  ],
+  "context_volumes": [
+    {"id": "carrier-pcb", "name": "单面载板 PCB", "shape": "box", "center": [0, 0, 12.8], "size": [99.06, 76.2, 1.6], "color": "#059669", "alpha": 0.65, "category": "pcb", "step": 2, "note": "与安装框同源 99.06×76.20mm 板框"},
+    {"id": "zero3-cots", "name": "Orange Pi Zero 3 包络", "shape": "box", "center": [15.57, 3.22, 24], "size": [60, 55, 8], "color": "#2563EB", "alpha": 0.58, "category": "electronics", "step": 2, "note": "孔距 53×48；Z 向堆叠仅显示用，W-07 未实测"},
+    {"id": "camera-cots", "name": "58M24 摄像头包络", "shape": "box", "center": [31, 33.15, 56], "size": [52, 23.7, 52], "color": "#475569", "alpha": 0.48, "category": "electronics", "step": 3, "note": "52×52×23.7 实测外廓；镜头向 +Y 穿出"},
+    {"id": "tft-cots", "name": "1.8 寸 TFT 模组包络", "shape": "box", "center": [-38, 38.95, 55], "size": [34, 12.1, 56], "color": "#0F766E", "alpha": 0.50, "category": "electronics", "step": 3, "note": "34×56×3.65，含排针最大深 12.1mm"},
+    {"id": "led-cots", "name": "WS2812 发光区参考", "shape": "box", "center": [-30, 39, 12], "size": [46, 3, 6], "color": "#22D3EE", "alpha": 0.42, "category": "electronics", "step": 3, "note": "仅连续发光区参考，非灯条实测外形；W-08"},
+    {"id": "ec11-cots", "name": "EC11 服务包络", "shape": "box", "center": [10, 38, 14], "size": [12, 12, 12], "color": "#A16207", "alpha": 0.45, "category": "electronics", "step": 3, "note": "非实测 COTS 外形；Ø8 孔与轴套 W-08 首件复核"},
+    {"id": "usbc-plug", "name": "USB-C 插头服务包络", "shape": "box", "center": [46, 36, 12], "size": [12, 18, 6], "color": "#64748B", "alpha": 0.40, "category": "electronics", "step": 3, "note": "12×6mm 开孔为保守设计余量，插头外壳待实测"},
+    {"id": "lid-screw-1", "name": "M3 顶盖螺钉 #1", "shape": "cylinder", "center": [56, 32, 98.5], "diameter_mm": 3, "height_mm": 5, "color": "#94A3B8", "alpha": 0.75, "category": "fasteners", "step": 5},
+    {"id": "lid-screw-2", "name": "M3 顶盖螺钉 #2", "shape": "cylinder", "center": [-56, 32, 98.5], "diameter_mm": 3, "height_mm": 5, "color": "#94A3B8", "alpha": 0.75, "category": "fasteners", "step": 5},
+    {"id": "lid-screw-3", "name": "M3 顶盖螺钉 #3", "shape": "cylinder", "center": [56, -32, 98.5], "diameter_mm": 3, "height_mm": 5, "color": "#94A3B8", "alpha": 0.75, "category": "fasteners", "step": 5},
+    {"id": "lid-screw-4", "name": "M3 顶盖螺钉 #4", "shape": "cylinder", "center": [-56, -32, 98.5], "diameter_mm": 3, "height_mm": 5, "color": "#94A3B8", "alpha": 0.75, "category": "fasteners", "step": 5}
+  ],
+  "pcb": {
+    "mode": "kicad",
+    "layers": 1,
+    "title": "单面 THT 载板：自生成门禁 PASS（18/18 网络 · 间距 0.428mm · 板边 1.282mm · 跳线 3/3）；KiCad 9 ERC / 原生 DRC 待 Stage 4 复核",
+    "kicad_sch": "../electronics/pcb/board.kicad_sch",
+    "fcu_svg": "../electronics/pcb/blueprint-top.svg",
+    "bcu_svg": "../electronics/pcb/blueprint-bottom.svg",
+    "kicad_pcb": "../electronics/pcb/board.kicad_pcb",
+    "kicad_dru": "../electronics/pcb/board.kicad_dru"
+  },
+  "wiring_svg": "../electronics/wiring/wiring.svg",
+  "wiring_manifest": "../electronics/wiring/wiring-manifest.json",
+  "bom_csv": "../electronics/pcb/bom.csv",
+  "ortho_image": "../design/concept-ortho-3view.png",
+  "pins": [
+    {"pin": "26#23", "signal": "PH6 / SPI1_CLK", "device": "TFT J2.3 SCL", "note": "SPI1 独占"},
+    {"pin": "26#19", "signal": "PH7 / SPI1_MOSI", "device": "TFT J2.4 SDA", "note": "SPI1 独占"},
+    {"pin": "26#24", "signal": "PH9（未使用）", "device": "不连接；J2.7 CS=GND", "note": "SPI1 独占；W2=GND 桥"},
+    {"pin": "26#7", "signal": "PC9 / GPIO", "device": "TFT J2.6 DC", "note": "GPIO 输出"},
+    {"pin": "26#11", "signal": "PC6 / GPIO", "device": "TFT J2.5 RES", "note": "GPIO 输出"},
+    {"pin": "26#13", "signal": "PC5（未使用）", "device": "不连接；J2.8 BL=3V3", "note": "固定背光；W1=GND 桥"},
+    {"pin": "26#15", "signal": "PC8 / GPIO", "device": "U1.12 → U1.11 → R1 → WS2812", "note": "W3 跳线；74AHCT125 第 4 通道"},
+    {"pin": "26#12", "signal": "PC11 / GPIO IRQ", "device": "EC11 J4.1 A", "note": "SoC 内部上拉"},
+    {"pin": "26#16", "signal": "PC15 / GPIO", "device": "EC11 J4.2 SW", "note": "SoC 内部上拉"},
+    {"pin": "26#26", "signal": "PC10 / GPIO IRQ", "device": "EC11 J4.4 B", "note": "SoC 内部上拉"},
+    {"pin": "26#1", "signal": "3V3", "device": "TFT J2.2 + C4", "note": "pin17 同轨留空"},
+    {"pin": "26#2", "signal": "5V", "device": "Zero 3 / 灯条 / U1", "note": "F1 PTC 后"},
+    {"pin": "26#20/25", "signal": "GND", "device": "公共地", "note": "载板地回路；#6/#9/#14 留空，13#2 另接摄像头地"},
+    {"pin": "13#1", "signal": "5V（方形焊盘在最下）", "device": "摄像头 J5.1", "note": "PIT-015"},
+    {"pin": "13#2", "signal": "GND", "device": "摄像头 J5.2", "note": "PIT-015"},
+    {"pin": "13#3", "signal": "USB2_DM", "device": "摄像头 J5.3 / 模组 DM", "note": "28AWG 双绞 ≤80mm"},
+    {"pin": "13#4", "signal": "USB2_DP", "device": "摄像头 J5.4 / 模组 DP", "note": "28AWG 双绞 ≤80mm"}
+  ],
+  "checklist": [
+    {
+      "gate": "G1",
+      "item": "打印件公差、机顶托架净空 ≥ 10 mm 与倾覆/拉拔校核（不挂运动件）、摄像头视场覆盖 180×180 mm 平台"
+    },
+    {
+      "gate": "G2",
+      "item": "KiCad 9 原理图 ERC 0 错 & 单面板铣削 DRC 0 错 + 逐网络连通断言（无过孔、无孤岛、跳线 ≤ 3 根）"
+    },
+    {
+      "gate": "G3",
+      "item": "5V 限流通电、稳态 ≤ 1.2 A / 峰值 ≤ 2.5 A 与整机温升 ≤ 15 K 核验"
+    },
+    {
+      "gate": "G4",
+      "item": "BOOT/IDLE/PRINTING/REMOTE/ALERT 五态触发与断网、断流、MQTT 掉线恢复测试"
+    },
+    {
+      "gate": "G5",
+      "item": "免工具托架拆装、30 分钟连续推流烤机与 0 dB 静音验收"
+    }
+  ],
+  "downloads": [
+    {"label": "一页纸 PRD", "href": "../prd.md", "kind": "doc"},
+    {"label": "1:1 BOM CSV", "href": "../electronics/pcb/bom.csv", "kind": "bom"},
+    {"label": "电子工程接线图 SVG", "href": "../electronics/wiring/wiring.svg", "kind": "wiring"},
+    {"label": "接线图同源清单 JSON", "href": "../electronics/wiring/wiring-manifest.json", "kind": "source"},
+    {"label": "KiCad 9 原理图", "href": "../electronics/pcb/board.kicad_sch", "kind": "kicad"},
+    {"label": "单面载板 KiCad PCB", "href": "../electronics/pcb/board.kicad_pcb", "kind": "kicad"},
+    {"label": "F.Cu 顶层蓝图", "href": "../electronics/pcb/blueprint-top.svg", "kind": "pcb"},
+    {"label": "B.Cu 底层参考图（单面无铜）", "href": "../electronics/pcb/blueprint-bottom.svg", "kind": "pcb"},
+    {"label": "1:1 隔离铣削铜皮 SVG", "href": "../electronics/pcb/copper-milling.svg", "kind": "milling"},
+    {"label": "PCB 零依赖门禁报告", "href": "../electronics/pcb/pcb-gate-report.json", "kind": "gate"},
+    {"label": "STL 01 底壳（打印方向）", "href": "../design/exports/01-base-shell.stl", "kind": "stl"},
+    {"label": "STL 02 锁紧顶盖（打印方向）", "href": "../design/exports/02-locking-lid.stl", "kind": "stl"},
+    {"label": "STL 03 前面板（打印方向）", "href": "../design/exports/03-front-fascia.stl", "kind": "stl"},
+    {"label": "STL 04 A1 套筒伸臂（打印方向）", "href": "../design/exports/04-a1-sleeve-boom.stl", "kind": "stl"},
+    {"label": "STL 05 Zero 3 安装框（打印方向）", "href": "../design/exports/05-zero3-mount-frame.stl", "kind": "stl"},
+    {"label": "激光 L1 TFT 窗 SVG", "href": "../design/laser-cut/01-tft-window.svg", "kind": "laser"},
+    {"label": "激光 L2 导光片 SVG", "href": "../design/laser-cut/02-light-guide.svg", "kind": "laser"},
+    {"label": "激光 L3 遮光前片 SVG", "href": "../design/laser-cut/03-front-panel.svg", "kind": "laser"},
+    {"label": "激光排板 300×200 SVG", "href": "../design/laser-cut/nesting-300x200.svg", "kind": "laser"},
+    {"label": "激光排板 600×400 SVG", "href": "../design/laser-cut/nesting-600x400.svg", "kind": "laser"},
+    {"label": "激光参数与豁免说明", "href": "../design/laser-cut/laser-spec.json", "kind": "source"},
+    {"label": "激光门禁报告（0 FAIL / 未实测 WARN）", "href": "../design/laser-cut/laser-gate-report.json", "kind": "gate"},
+    {"label": "DFM 四视图体检", "href": "_qa_shots/dfm-multiview.png", "kind": "qa"},
+    {"label": "装配坐标变换 JSON", "href": "../design/assembly.json", "kind": "source"},
+    {"label": "Linux/Python 服务骨架", "href": "../firmware/service/cockpit_service.py", "kind": "source"},
+    {"label": "五态 C++ 状态机", "href": "../firmware/src/state_machine.cpp", "kind": "source"},
+    {"label": "固件门禁报告（工具链跳过）", "href": "../firmware/firmware-gate-report.json", "kind": "gate"},
+    {"label": "单源约束 constraints.yaml", "href": "../electronics/pcb/constraints.yaml", "kind": "source"}
+  ]
+}

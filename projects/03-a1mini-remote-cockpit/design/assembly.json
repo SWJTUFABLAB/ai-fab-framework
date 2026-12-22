@@ -1,0 +1,15 @@
+{
+  "schema": "fab-assembly-transforms/v1",
+  "units": "mm",
+  "coordinate_system": "Z up; box front Y=45; fascia/laser local front Y=0 and rearward=-Y; A1 sleeve shown separately at Y=150",
+  "parts": [
+    {"file": "01-base-shell.stl", "pos": [0, 0, 0]},
+    {"file": "02-locking-lid.stl", "pos": [0, 0, 0]},
+    {"file": "03-front-fascia.stl", "pos": [0, 45, 0]},
+    {"file": "04-a1-sleeve-boom.stl", "pos": [0, 150, 0]},
+    {"file": "05-zero3-mount-frame.stl", "pos": [0, 0, 9]},
+    {"file": "01-tft-window-assembly.stl", "pos": [0, 45, 0]},
+    {"file": "02-light-guide-assembly.stl", "pos": [0, 45, 0]},
+    {"file": "03-front-panel-assembly.stl", "pos": [0, 45, 0]}
+  ]
+}

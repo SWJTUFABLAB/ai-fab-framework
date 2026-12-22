@@ -1,0 +1,572 @@
+{
+  "schema": "fab-laser-spec/v1",
+  "project": "03-a1mini-remote-cockpit",
+  "units": "mm",
+  "status": "parametric_nominal__not_released_for_full_sheet_production",
+  "material": {
+    "name": "clear cast acrylic (primary 3 mm optical sheet; per-part schedule below)",
+    "family": "cast_acrylic",
+    "type": "acrylic",
+    "grade": "PMMA-GS",
+    "color_opacity": "clear",
+    "thickness_nominal_mm": 3.0,
+    "thickness_measured_mm": null,
+    "thickness_status": "nominal__four_point_caliper_measurement_pending",
+    "kerf_mm": 0.15,
+    "kerf_source": "waived_nominal",
+    "kerf_status": "waived_nominal__not_measured",
+    "scope_note": "The main gate evaluates the 3 mm optical sheet. L1/L3 are 2 mm; per-part SVG gates supplement the mixed-thickness audit."
+  },
+  "machine": {
+    "name": "xTool P2S",
+    "laser_source": "co2_10600nm",
+    "wavelength_nm": 10600.0,
+    "bed_mm": [
+      300.0,
+      200.0
+    ],
+    "kerf_mm": 0.15,
+    "kerf_status": "waived_nominal__not_measured",
+    "bed_type": "honeycomb",
+    "air_assist": true,
+    "cam_kerf_offset_mm": 0.0
+  },
+  "process": {
+    "kerf_compensation_owner": "cam_pending_first_article",
+    "geometry_compensation": "none_baked__SVG_is_exact_nominal_interface_geometry",
+    "cam_kerf_offset_mm": 0.0,
+    "cleaner": "mild_soapy_water",
+    "adhesive": "none",
+    "protective_film_status": "required_but_not_physically_verified",
+    "first_article_only": true
+  },
+  "product": {
+    "has_edge_lit_panel": true,
+    "has_led_diffuser": false,
+    "has_embedded_electronics": true
+  },
+  "optics": {
+    "has_edge_lit_panel": true,
+    "rear_mirrored_engrave": true,
+    "visible_area_mm": [
+      46.0,
+      6.0
+    ],
+    "zone_count": 8,
+    "zone_width_mm": 5.75,
+    "ws2812_measurement_status": "waived_deferred_to_first_article",
+    "ws2812_pitch_assumed": false
+  },
+  "joints": [],
+  "joint_scope": "No laser-cut joints: all three flat parts locate in the printed fascia pockets; none added here.",
+  "nesting": {
+    "bed_mm": [
+      300.0,
+      200.0
+    ],
+    "margin_mm": 10.0,
+    "min_spacing_mm": 2.5,
+    "cut_order": "inner_first",
+    "machine_operation_order": [
+      "engrave",
+      "inner_cut",
+      "outer_cut"
+    ],
+    "layers": {
+      "engrave": "#00FF00",
+      "inner_cut": "#0000FF",
+      "outer_cut": "#FF0000"
+    },
+    "open_path_count": 0,
+    "duplicate_line_count": 0,
+    "panels": [
+      {
+        "name": "03-front-panel",
+        "x_mm": 10.0,
+        "y_mm": 10.0,
+        "w_mm": 130.0,
+        "h_mm": 97.0,
+        "rotated": false,
+        "subassembly": "a1mini-front"
+      },
+      {
+        "name": "01-tft-window",
+        "x_mm": 142.5,
+        "y_mm": 10.0,
+        "w_mm": 34.4,
+        "h_mm": 56.4,
+        "rotated": false,
+        "subassembly": "a1mini-front"
+      },
+      {
+        "name": "02-light-guide",
+        "x_mm": 179.4,
+        "y_mm": 10.0,
+        "w_mm": 54.0,
+        "h_mm": 12.0,
+        "rotated": false,
+        "subassembly": "a1mini-front"
+      }
+    ]
+  },
+  "parts": [
+    {
+      "name": "01-tft-window",
+      "part_id": "L1",
+      "subassembly": "a1mini-front",
+      "w_mm": 34.4,
+      "h_mm": 56.4,
+      "thickness_mm": 2.0,
+      "material": "clear_cast_acrylic",
+      "color_opacity": "clear",
+      "assembly": {
+        "fascia_center_mm": [
+          -38.0,
+          55.0
+        ],
+        "rear_pocket_mm": [
+          34.4,
+          56.4
+        ]
+      },
+      "outer_corner_radius_mm": 1.5,
+      "hole_count": 0,
+      "holes": [],
+      "svg": "01-tft-window.svg",
+      "stl": "01-tft-window.stl"
+    },
+    {
+      "name": "02-light-guide",
+      "part_id": "L2",
+      "subassembly": "a1mini-front",
+      "w_mm": 54.0,
+      "h_mm": 12.0,
+      "thickness_mm": 3.0,
+      "material": "clear_cast_acrylic",
+      "color_opacity": "clear",
+      "rear_mirrored_engrave": true,
+      "visible_area_mm": [
+        46.0,
+        6.0
+      ],
+      "optical_zones": [
+        {
+          "zone": 1,
+          "front_bounds_mm": [
+            4.0,
+            3.0,
+            9.75,
+            9.0
+          ],
+          "width_mm": 5.75
+        },
+        {
+          "zone": 2,
+          "front_bounds_mm": [
+            9.75,
+            3.0,
+            15.5,
+            9.0
+          ],
+          "width_mm": 5.75
+        },
+        {
+          "zone": 3,
+          "front_bounds_mm": [
+            15.5,
+            3.0,
+            21.25,
+            9.0
+          ],
+          "width_mm": 5.75
+        },
+        {
+          "zone": 4,
+          "front_bounds_mm": [
+            21.25,
+            3.0,
+            27.0,
+            9.0
+          ],
+          "width_mm": 5.75
+        },
+        {
+          "zone": 5,
+          "front_bounds_mm": [
+            27.0,
+            3.0,
+            32.75,
+            9.0
+          ],
+          "width_mm": 5.75
+        },
+        {
+          "zone": 6,
+          "front_bounds_mm": [
+            32.75,
+            3.0,
+            38.5,
+            9.0
+          ],
+          "width_mm": 5.75
+        },
+        {
+          "zone": 7,
+          "front_bounds_mm": [
+            38.5,
+            3.0,
+            44.25,
+            9.0
+          ],
+          "width_mm": 5.75
+        },
+        {
+          "zone": 8,
+          "front_bounds_mm": [
+            44.25,
+            3.0,
+            50.0,
+            9.0
+          ],
+          "width_mm": 5.75
+        }
+      ],
+      "ws2812_pitch_assumed": false,
+      "assembly": {
+        "fascia_bounds_mm": {
+          "x": [
+            -57.0,
+            -3.0
+          ],
+          "y": [
+            6.0,
+            18.0
+          ]
+        },
+        "visible_fascia_bounds_mm": {
+          "x": [
+            -53.0,
+            -7.0
+          ],
+          "y": [
+            9.0,
+            15.0
+          ]
+        }
+      },
+      "outer_corner_radius_mm": 1.5,
+      "hole_count": 0,
+      "holes": [],
+      "svg": "02-light-guide.svg",
+      "stl": "02-light-guide.stl"
+    },
+    {
+      "name": "03-front-panel",
+      "part_id": "L3",
+      "subassembly": "a1mini-front",
+      "w_mm": 130.0,
+      "h_mm": 97.0,
+      "thickness_mm": 2.0,
+      "material": "opaque_cast_acrylic",
+      "color_opacity": "opaque",
+      "fascia_datum": "local_x = fascia_x + 65; local_y = fascia_y",
+      "outer_corner_radius_mm": 1.5,
+      "hole_count": 5,
+      "holes": [
+        {
+          "fascia_center_mm": [
+            -38.0,
+            55.0
+          ],
+          "size_mm": [
+            29.3,
+            35.58
+          ],
+          "id": "tft-visible-aperture"
+        },
+        {
+          "fascia_center_mm": [
+            31.0,
+            56.0
+          ],
+          "diameter_mm": 24.0,
+          "id": "camera-lens-aperture"
+        },
+        {
+          "fascia_bounds_mm": {
+            "x": [
+              -53.0,
+              -7.0
+            ],
+            "y": [
+              9.0,
+              15.0
+            ]
+          },
+          "size_mm": [
+            46.0,
+            6.0
+          ],
+          "id": "led-visible-aperture"
+        },
+        {
+          "fascia_center_mm": [
+            10.0,
+            14.0
+          ],
+          "diameter_mm": 8.0,
+          "id": "ec11-service-aperture"
+        },
+        {
+          "fascia_bounds_mm": {
+            "x": [
+              40.0,
+              52.0
+            ],
+            "y": [
+              9.0,
+              15.0
+            ]
+          },
+          "size_mm": [
+            12.0,
+            6.0
+          ],
+          "id": "usb-service-aperture"
+        }
+      ],
+      "svg": "03-front-panel.svg",
+      "stl": "03-front-panel.stl"
+    }
+  ],
+  "inner_corner_radius_mm": 1.0,
+  "cut_paths": [
+    {
+      "id": "01-tft-window-outer",
+      "part": "01-tft-window",
+      "role": "outer_contour",
+      "kerf_side": "out",
+      "compensation_status": "not_baked__cam_after_first_article"
+    },
+    {
+      "id": "02-light-guide-outer",
+      "part": "02-light-guide",
+      "role": "outer_contour",
+      "kerf_side": "out",
+      "compensation_status": "not_baked__cam_after_first_article"
+    },
+    {
+      "id": "03-front-panel-outer",
+      "part": "03-front-panel",
+      "role": "outer_contour",
+      "kerf_side": "out",
+      "compensation_status": "not_baked__cam_after_first_article"
+    },
+    {
+      "id": "03-front-panel-tft-visible-aperture",
+      "part": "03-front-panel",
+      "role": "inner_cut",
+      "kerf_side": "in",
+      "compensation_status": "not_baked__cam_after_first_article"
+    },
+    {
+      "id": "03-front-panel-camera-lens-aperture",
+      "part": "03-front-panel",
+      "role": "inner_cut",
+      "kerf_side": "in",
+      "compensation_status": "not_baked__cam_after_first_article"
+    },
+    {
+      "id": "03-front-panel-led-visible-aperture",
+      "part": "03-front-panel",
+      "role": "inner_cut",
+      "kerf_side": "in",
+      "compensation_status": "not_baked__cam_after_first_article"
+    },
+    {
+      "id": "03-front-panel-ec11-service-aperture",
+      "part": "03-front-panel",
+      "role": "inner_cut",
+      "kerf_side": "in",
+      "compensation_status": "not_baked__cam_after_first_article"
+    },
+    {
+      "id": "03-front-panel-usb-service-aperture",
+      "part": "03-front-panel",
+      "role": "inner_cut",
+      "kerf_side": "in",
+      "compensation_status": "not_baked__cam_after_first_article"
+    }
+  ],
+  "exports": {
+    "parts": [
+      {
+        "part": "01-tft-window",
+        "svg": "01-tft-window.svg",
+        "svg_layer_counts": {
+          "inner_cut": 0,
+          "outer_cut": 1,
+          "engrave": 4
+        },
+        "stl": "01-tft-window.stl",
+        "stl_triangle_count": 140,
+        "stl_bbox_mm": [
+          0.0,
+          0.0,
+          0.0,
+          34.4,
+          56.4,
+          2.0
+        ],
+        "stl_volume_mm3": 3876.367
+      },
+      {
+        "part": "02-light-guide",
+        "svg": "02-light-guide.svg",
+        "svg_layer_counts": {
+          "inner_cut": 0,
+          "outer_cut": 1,
+          "engrave": 52
+        },
+        "stl": "02-light-guide.stl",
+        "stl_triangle_count": 140,
+        "stl_bbox_mm": [
+          0.0,
+          0.0,
+          0.0,
+          54.0,
+          12.0,
+          3.0
+        ],
+        "stl_volume_mm3": 1938.07
+      },
+      {
+        "part": "03-front-panel",
+        "svg": "03-front-panel.svg",
+        "svg_layer_counts": {
+          "inner_cut": 5,
+          "outer_cut": 1,
+          "engrave": 7
+        },
+        "stl": "03-front-panel.stl",
+        "stl_triangle_count": 1104,
+        "stl_bbox_mm": [
+          0.0,
+          0.0,
+          0.0,
+          130.0,
+          97.0,
+          2.0
+        ],
+        "stl_volume_mm3": 21436.634
+      }
+    ],
+    "assembly_stl": "laser-panels-assembly.stl",
+    "assembly_panel_count": 3,
+    "assembly_bbox_mm": [
+      -65.0,
+      -6.0,
+      0.0,
+      65.0,
+      2.0,
+      97.0
+    ],
+    "assembly_thickness_by_part_mm": {
+      "01-tft-window": 2.0,
+      "02-light-guide": 3.0,
+      "03-front-panel": 2.0
+    },
+    "nesting": [
+      {
+        "bed_mm": [
+          300.0,
+          200.0
+        ],
+        "sheet_index": 1,
+        "svg": "nesting-300x200.svg",
+        "layer_counts": {
+          "inner_cut": 5,
+          "outer_cut": 3,
+          "engrave": 63
+        },
+        "panel_boxes_mm": {
+          "03-front-panel": [
+            10.0,
+            10.0,
+            140.0,
+            107.0
+          ],
+          "01-tft-window": [
+            142.5,
+            10.0,
+            176.9,
+            66.4
+          ],
+          "02-light-guide": [
+            179.4,
+            10.0,
+            233.4,
+            22.0
+          ]
+        }
+      },
+      {
+        "bed_mm": [
+          600.0,
+          400.0
+        ],
+        "sheet_index": 1,
+        "svg": "nesting-600x400.svg",
+        "layer_counts": {
+          "inner_cut": 5,
+          "outer_cut": 3,
+          "engrave": 63
+        },
+        "panel_boxes_mm": {
+          "03-front-panel": [
+            10.0,
+            10.0,
+            140.0,
+            107.0
+          ],
+          "01-tft-window": [
+            142.5,
+            10.0,
+            176.9,
+            66.4
+          ],
+          "02-light-guide": [
+            179.4,
+            10.0,
+            233.4,
+            22.0
+          ]
+        }
+      }
+    ],
+    "nesting_plan": "nesting-plan.json"
+  },
+  "waivers": [
+    {
+      "id": "W-02",
+      "item": "xTool P2S kerf and sheet-thickness coupon",
+      "status": "waived_nominal",
+      "measured": false,
+      "nominal_kerf_mm": 0.15,
+      "residual_risk": "As-cut size and fit remain unverified; cut one first article, measure, then set CAM compensation."
+    },
+    {
+      "id": "W-08",
+      "item": "WS2812 strip and EC11 physical dimensions",
+      "status": "waived_deferred_to_first_article",
+      "measured": false,
+      "design_response": "Keep service apertures parametric; eight equal optical zones do not assume LED pitch or count."
+    }
+  ],
+  "evidence": {
+    "geometry": "E2_cad_verified",
+    "kerf": "waived_nominal__not_E3",
+    "sheet_thickness": "nominal__not_E3",
+    "physical_manufacturing_release": false
+  }
+}

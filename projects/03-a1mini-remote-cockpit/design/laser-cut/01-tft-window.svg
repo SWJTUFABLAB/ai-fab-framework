@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- laser-enclosure nesting: 1 SVG user unit = 1 mm; blue = inner cut (first), red = outer cut, green = engrave -->
+<svg xmlns="http://www.w3.org/2000/svg" width="54.4mm" height="76.4mm" viewBox="0 0 54.4 76.4">
+  <title>laser-enclosure nesting</title>
+  <g id="layer-inner-cut" data-layer="inner_cut" fill="none" stroke="#0000FF" stroke-width="0.1">
+  </g>
+  <g id="layer-outer-cut" data-layer="outer_cut" fill="none" stroke="#FF0000" stroke-width="0.1">
+    <g id="outer-01-tft-window" data-panel="01-tft-window" data-part-id="L1" data-subassembly="a1mini-front">
+      <path d="M 42.9 10 L 43.1926 10.0288 L 43.474 10.1142 L 43.7334 10.2528 L 43.9607 10.4393 L 44.1472 10.6666 L 44.2858 10.926 L 44.3712 11.2074 L 44.4 11.5 L 44.4 64.9 L 44.3712 65.1926 L 44.2858 65.474 L 44.1472 65.7334 L 43.9607 65.9607 L 43.7334 66.1472 L 43.474 66.2858 L 43.1926 66.3712 L 42.9 66.4 L 11.5 66.4 L 11.2074 66.3712 L 10.926 66.2858 L 10.6666 66.1472 L 10.4393 65.9607 L 10.2528 65.7334 L 10.1142 65.474 L 10.0288 65.1926 L 10 64.9 L 10 11.5 L 10.0288 11.2074 L 10.1142 10.926 L 10.2528 10.6666 L 10.4393 10.4393 L 10.6666 10.2528 L 10.926 10.1142 L 11.2074 10.0288 L 11.5 10 Z"/>
+    </g>
+  </g>
+  <g id="layer-engrave" data-layer="engrave" fill="none" stroke="#00FF00" stroke-width="0.1">
+    <g id="engrave-01-tft-window" data-panel="01-tft-window" data-part-id="L1" data-subassembly="a1mini-front">
+      <path fill="none" d="M 25.5 14 L 25.72 14 L 25.72 16.4 L 25.5 16.4 Z"/>
+      <path fill="none" d="M 25.5 14 L 26.9 14 L 26.9 14.22 L 25.5 14.22 Z"/>
+      <path fill="none" d="M 28.68 15.2 L 28.9 15.2 L 28.9 16.18 L 28.68 16.18 Z"/>
+      <path fill="none" d="M 28.68 14.22 L 28.9 14.22 L 28.9 15.2 L 28.68 15.2 Z"/>
+    </g>
+  </g>
+</svg>

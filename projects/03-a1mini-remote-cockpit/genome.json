@@ -1,0 +1,194 @@
+{
+  "schema": "fab-genome/v1",
+  "project": "03-a1mini-remote-cockpit",
+  "title": "A1 mini 远程驾驶舱盒子",
+  "version": "0.1.0",
+  "updated": "2026-12-21",
+  "current_stage": "Stage 3",
+  "stage_2_closeout": {
+    "status": "constraints_locked_ready_for_stage3",
+    "waivers": [
+      {
+        "item": "雕刻机试刻梳（0.3/0.4/0.5 mm 线宽与间距）",
+        "by": "human",
+        "date": "2026-12-21",
+        "reason": "设备为高端机，跳过实测",
+        "design_margin": "隔离 0.4 mm（2×刀尖 0.2）/ 信号线 0.5 mm / 5V 1.5 mm / 焊盘环 0.3 mm；首件逐网络通断"
+      },
+      {
+        "item": "xTool P2S 激光 kerf 与亚克力板厚梳尺",
+        "by": "human",
+        "date": "2026-12-21",
+        "reason": "设备为高端机，跳过实测",
+        "design_margin": "kerf 标称 0.15 mm（光斑 0.15×0.20）；配合留总间隙 >=0.10 mm；首件先切 1 件试配"
+      }
+    ],
+    "power_budget": {"peak_5v_a": 2.31, "capacity_a": 3.0, "headroom_pct": 23, "rail_3v3_ma": 33, "note": "Zero 3 峰值按 1.80A 估算，待首件实测 W-07"},
+    "pin_map": {
+      "rows": 16,
+      "header_26pin": 26,
+      "authority": "Orange Pi Zero 3 v1.3.1 官方 26pin+13pin 引脚图（用户提供 2026-12-21）",
+      "numbering_basis": "derived_from_image_row_order_odd_even",
+      "numbering_verified": false,
+      "open": "pin 4 图中未标注，待通断复核",
+      "spi1": {"clk": "PH6(23)", "mosi": "PH7(19)", "cs": "hard-wired GND; PH9(24) NC"},
+      "tft_ctrl": {"dc": "PC9(7)", "res": "PC6(11)", "bl": "hard-wired 3V3; PC5(13) NC"},
+      "ws2812_din": "PC8(15)",
+      "ec11": {"a": "PC11(12)", "b": "PC10(26)", "sw": "PC15(16)"},
+      "gnd_pins": [6, 9, 14, 20, 25],
+      "carrier_gnd_pins": [20, 25],
+      "carrier_nc_ground_pins": [6, 9, 14]
+    },
+    "op_board": {"model": "Orange Pi Zero 3 v1.3.1 (H618, 1.5GB LPDDR4)", "bbox_mm": [60, 55, 8], "hole_pitch_mm": [53, 48], "hole_diameter_mm": 3.0, "screw": "M3", "header_geometry": {"frame": "top view, origin top-left, X right, Y down", "h26": {"odd_x": 3.0, "even_x": 5.54, "pin1_y": 6.5, "pitch": 2.54}, "h13": {"x": 56.6, "pin13_y": 6.5, "pin1_y": 36.98, "pitch": 2.54}, "dx_pin1_to_pin13": 53.6, "dy_pin1_to_pin13": 0.0, "assumption": "卡尺照片读数约 6.5–6.6mm（用户口述 6mm）；两排针列距左右边 3.0/3.4mm 为官方图比例估读，首件复核"}, "waiver": "W-07"},
+    "carrier_bom": {"items": 15, "jumper_budget": 3, "jumpers": ["W1 GND", "W2 GND", "W3 WS2812_DATA_3V3"], "process": "single-side THT milling"},
+    "laser_parts": 3,
+    "laser_machine": {
+      "model": "xTool P2S",
+      "type": "55W CO2",
+      "work_area_mm": [600, 305],
+      "spot_size_mm": [0.15, 0.20],
+      "kerf_nominal_mm": 0.15,
+      "kerf_status": "waived_nominal",
+      "max_work_height_mm": 64,
+      "software": "xTool Studio",
+      "file_formats": ["SVG", "DXF"]
+    },
+    "laser_rules_applied": ["LASER-KERF-01", "LASER-KERF-02", "LASER-KERF-03", "LASER-JOINT-03", "LASER-JOINT-05", "LASER-OPT-01", "LASER-MAT-01", "LASER-MAT-03", "LASER-POST-01"],
+    "open_items": [
+      "26pin 物理序号通断复核（图中未印序号，pin4/pin6 未标注）",
+      "H.264 软编 720p@15fps 双路并发 CPU/内存压测",
+      "打印机 LAN 模式与云端功能并存性",
+      "TFT 最佳视角朝向（通电目视）"
+    ],
+    "stage2_measurement_waivers": {
+      "decision_by": "human",
+      "date": "2026-12-21",
+      "statement": "Stage 2 的实测都先跳过；3D 打印出来一起测试。",
+      "status": "waived_deferred_to_first_article",
+      "items": ["W-01 试刻梳(waived_nominal)", "W-02 激光kerf梳尺(waived_nominal)", "W-03 26pin/13pin通断(waived_deferred)", "W-04 H.264压测(waived_deferred)", "W-05 LAN模式并存(waived_deferred)", "W-06 TFT视角朝向(waived_deferred)", "W-07 排针列距左右边/板厚/5V峰值(waived_deferred；pin1/pin13距上边6.5mm已读图)", "W-08 WS2812灯条与EC11外形(waived_deferred)"],
+      "rule": "全部不写成 measured/true；首件 3D 打印/铣板/切割后逐项实测回写"
+    }
+  },
+  "gate_1_signoff": {
+    "date": "2026-12-21",
+    "signer": "human",
+    "decision": "concept_a_sleeve_selected",
+    "reasoning": "套筒套 Z 立柱顶板（50×50 mm 实测 ✅），前壁开口卡导轨端头盖子（17.5 mm 实测 ✅），Z 方向零重叠（盖子向下 15 mm vs 套筒向上 20 mm，横梁天然安全 PIT-004）。H/D≈1 重心最低，比立杆+悬臂省料 40%+。"
+  },
+  "anchor_system": {
+    "printer": "Bambu Lab A1 mini",
+    "architecture": "single-column-cantilever-gantry",
+    "mounting_point": "Z-pillar-top-plate",
+    "anchor_type": "56x56x20mm-square-sleeve",
+    "inner_bore_mm": 50,
+    "wall_thickness_mm": 3,
+    "locking": "dual-lock: friction + rail-end-cap-clasp",
+    "safety_envelope": {
+      "z_overlap_with_motion": "zero_by_geometry",
+      "evidence": "PIT-004: Z-axis max-travel = rail-end-cap bottom = sleeve_bottom - 15mm; sleeve_top = sleeve_bottom + 20mm"
+    }
+  },
+  "box_core": {
+    "bbox_mm": {"W": 130, "D": 90, "H": 100},
+    "hd_ratio": 1.11,
+    "weight_estimate_g": 350,
+    "manufacturing_target": [
+      {"process": "FDM-PLA", "parts": ["sleeve", "boom", "boom-tie", "knob-screw"]},
+      {"process": "laser-cut-acrylic", "parts": ["light-guide", "tft-window"]}
+    ],
+    "cross_machine_compatibility": {
+      "A1-mini": {"adapter": "sleeve", "status": "MVP"},
+      "P1S": {"adapter": "dual-hook-clamp", "status": "v1.1"}
+    }
+  },
+  "electronics_carrier": {
+    "designation": "single-panel-adaptor-protection-board",
+    "layers": 1,
+    "process": "desktop-mill",
+    "fab_target": "DESKTOP-MILL-1L-FR4-1.6mm",
+    "max_jumpers": 3,
+    "scope": [
+      "power-input-protection",
+      "USB-5V-to-3V3-LDO",
+      "74AHCT125-level-shifter",
+      "USB-C-receptacle-fwd-bwd-plug"
+    ],
+    "excludes": [
+      "WS2812-array",
+      "TFT-driver",
+      "DC-DC-stepdown",
+      "Bambu-Control-Commands"
+    ],
+    "known_gate_conflict": {
+      "build_pcb_py_strictly_2layer": "This project bypasses tools/fab_pcb/build_pcb.py (2-layer compiler); uses KiCad manual routing + kicad_gate.py 1L DRC + net-continuity assertions instead"
+    }
+  },
+  "remote_streaming": {
+    "boundary": "盒子仅作推流客户端 + 状态上报客户端；公网服务端（Rust）由用户独立项目实现",
+    "local_path": {"protocol": "MJPEG/HTTP", "resolution": "1080p", "transcode": false},
+    "remote_path": {
+      "protocol": "RTMP push",
+      "codec": "H.264 x264 ultrafast/zerolatency (software)",
+      "resolution": [1280, 720],
+      "fps": 15,
+      "bitrate_mbps": [2, 3]
+    },
+    "hardware_encode": {"status": "unverified_bonus", "note": "H616 Cedar VE 存在但 Linux 编码驱动不成熟"},
+    "control_plane": {"transport": "HTTPS", "interval_s": 30},
+    "auth": {"push": "per-device stream key", "pull": "server-side login"},
+    "inbound_ports": []
+  },
+  "cots_inventory": [
+    {
+      "name": "Orange Pi Zero 3", "ram": "1.5GB", "status": "available", "catalog_id": "OPZ3-1P5G",
+      "supersedes": "Orange Pi Zero 2 1GB",
+      "dimensions_measured": true,
+      "bbox_mm": [60, 55, 8],
+      "mount_hole_pitch_mm": [53, 48],
+      "mount_hole_dia_mm": 3.0,
+      "header_relative_xy": {"dx_pin1_to_pin13": 53.6, "dy_pin1_to_pin13": 0.0, "end_pin_to_top_edge_mm": 6.5},
+      "evidence": "PIT-014/PIT-015 · 官方引脚图 + 背面尺寸图 + 卡尺照片；列距左右边/板厚/峰值仍属 W-07 waived_deferred"
+    },
+    {
+      "name": "58M24 USB Camera Module", "status": "available", "catalog_id": "CAM-58M24",
+      "dimensions_measured": true,
+      "pcb_mm": [52.0, 52.0],
+      "total_height_mm": 23.7,
+      "lens_protrusion_mm": 19.8,
+      "interface": "USB 2.0 (UVC + UAC)",
+      "pins": 4,
+      "pin_def": ["5V", "DM/D-", "DP/D+", "GND"],
+      "mount_holes": 4,
+      "mount_hole_pitch_mm": [52.0, 52.0],
+      "mic": "board-mounted dual mic",
+      "mounting": "internal, lens through front wall",
+      "evidence": "PIT-008 · 58M24 厂家图纸（TOP/SIDE/BOTTOM VIEW + PIN DEFINITION）"
+    },
+    {"name": "WS2812B-8", "status": "tbd", "catalog_id": "WS2812-8", "dimensions_measured": false, "measurement_status": "waived_deferred_to_first_article"},
+    {"name": "EC11-encoder", "status": "tbd", "catalog_id": "EC11", "dimensions_measured": false, "measurement_status": "waived_deferred_to_first_article"},
+    {
+      "name": "1.8inch-TFT-ST7735S", "status": "tbd", "catalog_id": "ST7735S-1P8",
+      "dimensions_measured": true,
+      "outline_mm": [34.00, 56.00, 3.65],
+      "depth_with_header_max_mm": 12.10,
+      "active_area_mm": [28.03, 35.04],
+      "viewing_area_mm": [29.30, 35.58],
+      "driver_ic": "ST7735S",
+      "interface": "SPI-4wire",
+      "pins": 8,
+      "pin_pitch_mm": 2.54,
+      "pin_span_mm": 17.78,
+      "supply_v": 3.3,
+      "current_ma": 30,
+      "evidence": "PIT-007 · 厂家图纸（产品参数 + 结构参数 + 接口定义）"
+    },
+    {"name": "USB-C-receptacle", "status": "tbd", "catalog_id": "USB-C-RCPT", "dimensions_measured": true}
+  ],
+  "verified_pitfalls": ["PIT-001", "PIT-002", "PIT-003", "PIT-004", "PIT-005", "PIT-006"],
+  "stage_1b_freeze": {
+    "ortho_3view": "design/concept-ortho-3view.png",
+    "metrics": "design/massing/concept-metrics.json",
+    "constraints_yaml": "electronics/pcb/constraints.yaml",
+    "massing_gen": "generators/massing_gen.py"
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "status": "WARN",
+  "failure_count": 0,
+  "warning_count": 1,
+  "failures": [],
+  "warnings": [
+    "LASER-NEST-02 [WARN] [E4_layout]: The SVG has no blue inner-cut geometry; inner-first ordering is vacuous."
+  ],
+  "metrics": {
+    "svg": {
+      "path": "projects\\03-a1mini-remote-cockpit\\design\\laser-cut\\02-light-guide.svg",
+      "error": null,
+      "svg_bed_mm": [
+        74.0,
+        32.0
+      ],
+      "panel_count": 1,
+      "panel_names": [
+        "02-light-guide"
+      ],
+      "parts_area_mm2": 646.02,
+      "sheet_area_mm2": 2368.0,
+      "utilization_pct": 27.28,
+      "cut_length_mm": 129.41,
+      "counts": {
+        "inner_cut": 0,
+        "outer_cut": 1,
+        "hinge_slit": 0,
+        "engrave": 52,
+        "unclassified": 0,
+        "unparsed": 0
+      },
+      "open_cut_count": 0,
+      "hinge_open_slit_count": 0,
+      "duplicate_cut_count": 0,
+      "inner_before_outer": null,
+      "panel_boxes": {
+        "02-light-guide": [
+          10.0,
+          10.0,
+          64.0,
+          22.0
+        ]
+      },
+      "cut_bbox": [
+        10.0,
+        10.0,
+        64.0,
+        22.0
+      ],
+      "layers_classified": [
+        "engrave",
+        "outer_cut"
+      ],
+      "geometry_audit": {
+        "contain_violations": [],
+        "open_slot_violations": [],
+        "overlap_violations": [],
+        "ligament_violations": [],
+        "ligament_warnings": [],
+        "contain_violation_count": 0,
+        "open_slot_violation_count": 0,
+        "overlap_violation_count": 0,
+        "ligament_violation_count": 0,
+        "ligament_warning_count": 0,
+        "ligament_thresholds_mm": {
+          "fail_mm": 3.0,
+          "warn_mm": 4.5
+        },
+        "geometry_rule_coverage": {
+          "SVG-CONTAIN-01": "NOT_EVALUATED",
+          "SVG-OPEN-SLOT-01": "NOT_EVALUATED",
+          "SVG-OVERLAP-01": "NOT_EVALUATED",
+          "SVG-LIGAMENT-01": "NOT_EVALUATED"
+        }
+      }
+    },
+    "svg_geometry_rule_coverage": {
+      "SVG-CONTAIN-01": "NOT_EVALUATED",
+      "SVG-OPEN-SLOT-01": "NOT_EVALUATED",
+      "SVG-OVERLAP-01": "NOT_EVALUATED",
+      "SVG-LIGAMENT-01": "NOT_EVALUATED"
+    }
+  }
+}

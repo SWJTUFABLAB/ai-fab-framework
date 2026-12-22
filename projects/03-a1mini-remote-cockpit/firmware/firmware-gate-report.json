@@ -1,0 +1,27 @@
+{
+  "status": "SKIPPED_NO_TOOLCHAIN",
+  "static_sanity_ok": true,
+  "has_arduino_entry": false,
+  "has_cpp_main": true,
+  "has_host_tests": true,
+  "has_platformio_ini": false,
+  "host_sil_tests": {
+    "status": "SKIPPED_NO_CXX",
+    "test_file": "state_machine_test.cpp",
+    "output_tail": ""
+  },
+  "source_count": 5,
+  "source_files": [
+    "firmware\\src\\linux_main.cpp",
+    "firmware\\src\\state_machine.cpp",
+    "firmware\\test\\state_machine_test.cpp",
+    "firmware\\include\\zero3_pins.h",
+    "firmware\\src\\state_machine.h"
+  ],
+  "compiler_used": null,
+  "compiler_path": null,
+  "compile_status": "SKIPPED_NO_TOOLCHAIN",
+  "firmware_artifact": null,
+  "compile_log_tail": "",
+  "install_hint": "Install `brew install arduino-cli` (and `arduino-cli core install esp32:esp32`) or `pip install platformio` to enable real MCU compilation."
+}

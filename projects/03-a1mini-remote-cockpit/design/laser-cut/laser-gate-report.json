@@ -1,0 +1,144 @@
+{
+  "status": "WARN",
+  "failure_count": 0,
+  "warning_count": 4,
+  "failures": [],
+  "warnings": [
+    "LASER-KERF-01 [WARN] [E3_measured]: material.kerf_source is not 'measured'/'test_coupon'; cut a kerf comb coupon first and lock kerf to the measured value.",
+    "LASER-KERF-03 [WARN] [E3_measured]: No measured sheet thickness (caliper, several points); slots sized on nominal thickness drift loose or too tight.",
+    "LASER-MAT-03 [WARN] [E1_datasheet]: material.protective_film is not declared true; keep the paper/poly masking on to stop smoke stains and re-flash.",
+    "LASER-JOINT-01 [WARN] [E1_datasheet]: No joints declared; enclosure assembly (finger / T-slot / living hinge) is unverified."
+  ],
+  "metrics": {
+    "thresholds": {
+      "kerf_range_mm": [
+        0.05,
+        0.4
+      ],
+      "min_finger_w_mm": 5.0,
+      "finger_w_thickness_factor": 1.5,
+      "min_shoulder_mm": 6.0,
+      "min_acrylic_inner_r_mm": 1.0,
+      "min_acrylic_fit_clearance_mm": 0.05,
+      "tslot_nut_clearance_mm": [
+        0.0,
+        0.6
+      ],
+      "max_thickness_drift_pct": 10.0,
+      "min_hinge_bridge_mm": 2.0,
+      "hinge_bend_radius_factor": 2.0,
+      "min_panel_spacing_mm": 2.0,
+      "min_bed_margin_mm": 10.0,
+      "banned_materials": [
+        "ABS",
+        "PC",
+        "PVC"
+      ]
+    },
+    "material": {
+      "tokens": [
+        "3",
+        "acrylic",
+        "below",
+        "cast",
+        "clear",
+        "gs",
+        "mm",
+        "optical",
+        "part",
+        "per",
+        "pmma",
+        "primary",
+        "schedule",
+        "sheet"
+      ],
+      "banned_matches": [],
+      "is_acrylic": true,
+      "is_wood": false,
+      "kerf_mm": 0.15,
+      "kerf_source": "waived_nominal",
+      "machine_kerf_mm": 0.15,
+      "thickness_nominal_mm": 3.0,
+      "thickness_measured_mm": null,
+      "thickness_reference_mm": 3.0,
+      "protective_film": null,
+      "machine_bed_type": "honeycomb",
+      "machine_air_assist": true,
+      "grain_angle_deg": null,
+      "grain_neutral": false
+    },
+    "machine": {
+      "bed_mm": [
+        300.0,
+        200.0
+      ],
+      "kerf_mm": 0.15
+    },
+    "joints": {
+      "finger": [],
+      "tslot": [],
+      "living_hinge": []
+    },
+    "nesting": {
+      "bed_mm": [
+        300.0,
+        200.0
+      ],
+      "declared_open_paths": 0.0,
+      "declared_duplicate_lines": 0.0,
+      "cut_order": "inner_first",
+      "layers": {
+        "engrave": "#00ff00",
+        "inner_cut": "#0000ff",
+        "outer_cut": "#ff0000"
+      },
+      "distinct_layer_colors": 3,
+      "declared_min_spacing_mm": 2.5,
+      "spacing": {
+        "panel_count": 3,
+        "min_panel_gap_mm": 2.5,
+        "pairs_below_min": []
+      },
+      "margin": {
+        "bed_mm": [
+          300.0,
+          200.0
+        ],
+        "margin_mm": 10.0,
+        "panels_outside_usable_area": []
+      }
+    },
+    "svg": {},
+    "extended_process": {
+      "laser_source": "co2_10600nm",
+      "color_opacity": "clear",
+      "adhesive": "none",
+      "cleaner": "mild_soapy_water",
+      "annealed_80c": null
+    },
+    "rule_coverage": {
+      "LASER-KERF-01": "WARN",
+      "LASER-KERF-02": "PASS",
+      "LASER-KERF-03": "WARN",
+      "LASER-JOINT-01": "WARN",
+      "LASER-JOINT-02": "PASS",
+      "LASER-JOINT-03": "PASS",
+      "LASER-JOINT-04": "PASS",
+      "LASER-JOINT-05": "PASS",
+      "LASER-NEST-01": "PASS",
+      "LASER-NEST-02": "PASS",
+      "LASER-NEST-03": "PASS",
+      "LASER-NEST-04": "PASS",
+      "LASER-MAT-01": "PASS",
+      "LASER-MAT-02": "NOT_EVALUATED",
+      "LASER-MAT-03": "WARN"
+    },
+    "extended_rule_coverage": {
+      "LASER-MAT-04": "PASS",
+      "LASER-POST-01": "PASS",
+      "LASER-OPT-01": "PASS",
+      "LASER-THERM-01": "NOT_EVALUATED"
+    },
+    "rules_evaluated": 14
+  }
+}

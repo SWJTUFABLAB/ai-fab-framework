@@ -1,0 +1,29 @@
+Category,Designator,Part,Value/Spec,Package/Pitch,Qty,Function,Notes
+PCB,PCB1,Single-side FR-4 carrier,99.06 x 76.20 x 1.6 mm,1 oz copper / no solder mask,1,Carrier substrate,Desktop isolation milling; 0.4 mm minimum isolation
+PCB,J1,USB-C receptacle,16P power-only 5V/GND + CC1/CC2,THT,1,5V power input,R2/R3 provide mandatory 5.1k sink pull-downs
+PCB,F1,Resettable fuse,PTC 3A,THT,1,Input overcurrent protection,VBUS_IN to +5V
+PCB,D1,TVS diode,SMBJ5.0A,SMB THT adapter,1,5V surge clamp,Across +5V/GND
+PCB,U1,Quad tri-state buffer,74AHCT125N,DIP-14,1,WS2812 3.3V to 5V level shift,Channel 4: 4OE=GND / 4A=pin12 / 4Y=pin11
+PCB,JP1,Female header,2x13P 2.54 mm,THT,1,Orange Pi Zero 3 26pin mate,pin1=3V3 / pin2=5V
+PCB,JP2,Female header,1x13P 2.54 mm,THT,1,Orange Pi Zero 3 13pin mate,Square pad pin1=5V at bottom; camera uses pins 1-4
+PCB,J2,Female header,1x8P 2.54 mm,THT,1,TFT direct plug,Rotated 180 degrees on carrier; pin1=GND at bottom
+PCB,J3,Pluggable terminal,1x3P 2.54 mm,THT,1,WS2812 5V/DIN/GND,External LED strip
+PCB,J4,Pluggable terminal,1x4P 2.54 mm,THT,1,EC11 A/SW/GND/B,Flying-lead terminal; SoC internal pull-ups
+PCB,J5,Pluggable terminal,1x4P 2.54 mm,THT,1,Camera 5V/GND/DM/DP,Same order as JP2 pins 1-4
+PCB,C1,Electrolytic capacitor,470 uF / 10 V,Radial THT,1,5V bulk decoupling,Observe polarity
+PCB,C2-C4,Ceramic capacitor,0.1 uF / 50 V,Disc THT,3,Local decoupling,U1 / 5V input / TFT 3V3
+PCB,R1,Axial resistor,330 ohm,DIN0207 THT,1,WS2812 DIN series damping,U1.11 to J3.2
+PCB,R2-R3,Axial resistor,5.1 kohm,DIN0207 THT,2,USB-C CC1/CC2 pull-downs,Required for USB-C sink
+PCB,W1-W3,Insulated bridges,W1/W2=GND; W3=WS2812_DATA_3V3,Axial 0R or insulated wire,3,Single-layer crossings,Dress GND bridges clear of headers and mounting holes
+OFFBOARD,SBC1,Orange Pi Zero 3,1.5GB LPDDR4 / H618,60 x 55 mm / hole pitch 53 x 48 mm,1,Main controller,13pin camera: #1 5V #2 GND #3 DM #4 DP
+OFFBOARD,CAM1,58M24 USB camera module,UVC 1080p + UAC audio,52 x 52 x 23.7 mm,1,Print-bed video,4-wire USB cable <=80 mm
+OFFBOARD,DISP1,1.8 inch SPI TFT,ST7735S 128x160,34.00 x 56.00 x 3.65 mm,1,Local status display,VA window 29.30 x 35.58 mm
+OFFBOARD,LED1,WS2812B strip,8 LEDs / 5V / brightness <=50 percent,3-wire pigtail,1,Progress and alert light,Data through 74AHCT125 and 330R
+OFFBOARD,ENC1,EC11 rotary encoder,With push switch,Flying leads,1,Page/brightness/config input,A/SW/GND/B; SoC internal pull-ups and software debounce
+OFFBOARD,PSU1,USB-C power adapter,5V / 3A,USB-C,1,Independent power supply,Estimated peak 2.31A pending first-article measurement
+HARDWARE,M3-INS-M3X8,Brass heat-set inserts + screws,M3 insert + M3x8,FDM boss 4.0 mm insert hole,8,Pod and carrier fastening,Verify actual boss engagement before fabrication
+HARDWARE,M3-STANDOFF,M3 standoffs,6 mm body / M3 thread,M3,4,Carrier board support,Final length follows first-article stack-up
+HARDWARE,M2-CAM,M2 self-tapping screws,M2 x 6 mm,Camera corner holes,4,Camera module front-wall fixing,Do not overtighten module PCB
+LASER,WIN1,Clear cast acrylic TFT window,34.40 x 56.40 x 2 mm,Cast clear acrylic,1,Display protection window,Kerf nominal 0.15 mm waived_nominal
+LASER,LIGHT1,Edge-lit light guide,54 x 12 x 3 mm clear cast acrylic,Laser cut + mirrored back engraving,1,8-zone light diffusion; 46 x 6 mm visible area,LASER-OPT-01; no measured LED pitch assumed
+LASER,FRONT1,Opaque front trim/light-block sheet,130 x 97 x 2 mm black acrylic,Laser cut,1,Front light blocking and trim,No PVC/ABS/PC; protective film both sides
