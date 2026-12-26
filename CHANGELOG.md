@@ -4,6 +4,29 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.21.0] - 2026-12-26
+
+### Added (PRD v0.5 Stage 0 Discovery & Preflight, Wave 5 COTS 3D Twin Library & Physical Mount Gates)
+- **Stage 0 Hardware Path Routing, Capability Index v1.1 & BOM Preflight (`docs/PRD-v0.5-hardware-path-and-module-discovery.md`, `scripts/build_capability_index.py`, `scripts/query_catalog.py`, `tools/fab_gates/bom_preflight.py`, `scripts/harvest_catalog_gaps.py`)**:
+  - Added two-tier low-token module discovery: `catalog/capability_summary.md` (`< 4 KB`) + `catalog/capability_index.json` (`interface_version: "1.1"`, **238** canonical modules, **207** with 3D twins, **103** `E2+`, **30** curated flagships, **9** canonical aliases merged via `catalog/capability_overrides.yaml`, `alt_skus`, and `assets` poly-budget metadata) + `< 50 ms` `query_catalog.py` CLI.
+  - Added tri-state (`PASS / WARN / UNKNOWN`) `bom_preflight.py` checking pin budgets, I2C address collisions, peak current/voltage, mode-aware approximate envelopes (`cots-modular` / `hybrid-carrier` / `custom-pcb`), active faces/multi-body hints, and model trust levels.
+  - Added reusable scene profiles (`catalog/profiles/{general,edu-aks-v2,fusion-badge}.yaml`) and `harvest_catalog_gaps.py` for `log/catalog-gaps.yaml` gap feedback.
+- **Cockpit v2.2 Stage 0 3D BOM Workbench & Path-Aware Manufacturing Plan (`tools/fab_cockpit/build_cockpit.py`, `glb_mesh_loader.py`, `subpages.py`, `manifest-schema.md`)**:
+  - Upgraded Section `00` with `hardware_mode` comparison cards, collapsible `bom_preflight` diagnostics, and `bom_slots` cards; upgraded Section `02` with a 1:1 Stage 0 3D BOM workbench (`stage0_max_tris=8000` high-poly bbox fallback keeping offline HTML `< 1.5 MB`); and dynamically trimmed `manufacturing.html` for `cots-modular` (0-solder) builds.
+  - Wired `$.hardware_mode` and `$.bom_slots` into `tools/fab_ssot/dag.py` for incremental cross-path re-builds without invalidating untouched domains.
+- **Wave 5 Seeed COTS Catalog & 3D Twin Expansion (`catalog/seeed-cots/`, `catalog/models/`, `tools/fab_models/build_proxy_glb.py`, `scripts/validate_catalog.py`)**:
+  - Expanded the verified catalog to **278** COTS YAML cards and **211** normalized multi-material `.glb` models (**181** port-calibrated, **865** verified ports, `calibrate_ports.py --audit-all` **211/211 PASS**).
+  - Upgraded SKU `104030087` (`round-display-xiao`) to a CAD-accurate twin (`Ø43.00 mm` PCB/lens, 3× `M2*3.5*1.2 mm` SMD blind nuts, 3D vector port axes) and calibrated Grove Beginner Kit (`110061162`) contour/ports/M3 holes.
+  - Added `tools/fab_models/build_proxy_glb.py` (`seeed-proxy-spec/v1` parametric proxy compiler) and `validate_catalog.py` YAML↔GLB twin bbox & unit parity checks (`TWIN-SKU-01`, `TWIN-BBOX-01`, `GLB-UNIT-01`).
+- **E3 Physical Mounting & Connector Keepout Hard Gates (`tools/fab_cad/cots_mount_boss.py`, `tools/fab_gates/cots_mount_gate.py`, `cots_clearance_gate.py`, `fab_check.py`, `AGENTS.md`)**:
+  - Added Bambu Lab A1 E3-calibrated metal M2 self-tap boss generator (`Ø1.85 mm` default, nylon self-tap ban, PCB contact & floor-thickness checks) and `cots_mount_gate.py` (`COTS-M2-BORE-01`, `COTS-M2-FLOOR-01`, `COTS-M2-CONTACT-01`, `COTS-CONN-KEEPOUT-01`, `COTS-SHIELD-CANTILEVER-01`, SMD blind-nut depth enforcement), auto-wired into `fab_check.py`.
+  - Extended `cots_clearance_gate.py` and `wiring_3d.py` with TF-slot / JST 1.25 / arbitrary 3D vector port axes and Grove Shield / stacked XIAO alias routing.
+
+### Fixed (Upstream Toolchain Backports from `test24` & `DS-test6`)
+- **Multi-Material COTS Submesh Step Propagation (`tools/fab_cockpit/build_cockpit.py`)**: `_expand_context_volumes()` now propagates numeric `step` to all `#m1..` submeshes so progressive assembly reveal keeps multi-material COTS models together.
+- **Per-Component `ref_offset`, EC11 Inset Silkscreen & Custom Footprint Fields (`tools/fab_pcb/build_pcb.py`, `footprints.py`)**: added per-component `comp["ref_offset"]` override, inset `EC11_ENCODER` `F.SilkS` (`9.0 mm` width, `y = -5.8` top) clearing mounting legs while retaining `12.0×12.4 mm` on `F.Fab`, and optional `silk_lines` / `ref_offset` on `CUSTOM` footprints.
+- **Visual Gate Nested Multi-Board PCB Discovery & Headless Chrome SVG Fallback (`tools/fab_gates/visual_gate.py`)**: added headless Chrome SVG-to-PNG fallback (`chrome-headless-svg`), recursive `rglob("*.kicad_pcb")` & nested `electronics/pcb/**/blueprint-*.svg` discovery, and `design/*concept*.png` `direct-png` fallback.
+
 ## [0.20.1] - 2026-12-25
 
 ### Fixed (KiCad 9 DRC Compatibility, Rotated Primitive 3D Rendering & Visual Gate Anchor Scrolling)
