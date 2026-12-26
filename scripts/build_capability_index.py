@@ -192,7 +192,18 @@ def build_index(
     if overrides_path.exists():
         overrides_doc = yaml.safe_load(overrides_path.read_text(encoding="utf-8")) or {}
     overrides: dict[str, dict[str, Any]] = overrides_doc.get("overrides") or {}
+    canonical_aliases: dict[str, str] = {
+        str(k).strip(): str(v).strip()
+        for k, v in (overrides_doc.get("canonical_aliases") or {}).items()
+        if str(k).strip() and str(v).strip()
+    }
+    aliases_by_canonical: dict[str, list[str]] = defaultdict(list)
+    for alias_slug, canon_id in canonical_aliases.items():
+        if alias_slug != canon_id and alias_slug not in aliases_by_canonical[canon_id]:
+            aliases_by_canonical[canon_id].append(alias_slug)
+
     profiles: dict[str, dict[str, Any]] = dict(overrides_doc.get("profiles") or {})
+    warnings: list[str] = []
     profiles_dir = overrides_path.parent / "profiles"
     if profiles_dir.is_dir():
         for pp in sorted(profiles_dir.glob("*.yaml")):
@@ -205,15 +216,23 @@ def build_index(
                 warnings.append(f"Skipped malformed profile {pp.name}: {exc}")
 
     cots_by_id: dict[str, dict[str, Any]] = {}
-    warnings: list[str] = []
     if cots_dir.exists():
         for yp in sorted(cots_dir.glob("*.yaml")):
             try:
                 data = yaml.safe_load(yp.read_text(encoding="utf-8"))
                 if not isinstance(data, dict):
                     continue
-                cid = str(data.get("id") or yp.stem).strip()
-                cots_by_id[cid] = data
+                raw_cid = str(data.get("id") or yp.stem).strip()
+                cid = canonical_aliases.get(raw_cid, raw_cid)
+                if cid in cots_by_id:
+                    existing = cots_by_id[cid]
+                    for k, v in data.items():
+                        if k == "id":
+                            continue
+                        if k not in existing or not existing[k]:
+                            existing[k] = v
+                else:
+                    cots_by_id[cid] = data
             except Exception as exc:
                 warnings.append(f"Skipped malformed YAML {yp.name}: {exc}")
 
@@ -224,6 +243,9 @@ def build_index(
         # Skip sub-parts of multi-body SKUs (e.g. scs0009-servo__jst-board) as standalone catalog entries
         if "__" in cid:
             continue
+        # Skip secondary slugs already merged into their canonical ID
+        if cid in canonical_aliases and canonical_aliases[cid] != cid:
+            continue
         cots = cots_by_id.get(cid, {})
         mdl = model_by_id.get(cid, {})
         meta = meta_by_id.get(cid, {})
@@ -231,6 +253,20 @@ def build_index(
 
         name = str(ovr.get("name") or cots.get("name") or mdl.get("name") or meta.get("name") or cid).strip()
         sku = str(cots.get("sku") or mdl.get("sku") or meta.get("sku") or "").strip()
+        alt_skus_raw: list[str] = []
+        for s in (ovr.get("alt_skus") or []):
+            sv = str(s).strip()
+            if sv and sv != sku and sv not in alt_skus_raw:
+                alt_skus_raw.append(sv)
+        for s in (cots.get("alt_skus") or []):
+            sv = str(s).strip()
+            if sv and sv != sku and sv not in alt_skus_raw:
+                alt_skus_raw.append(sv)
+        aliases_list = sorted(
+            set(aliases_by_canonical.get(cid, []))
+            | {str(a).strip() for a in (ovr.get("aliases") or []) if str(a).strip()}
+        )
+
         category = str(mdl.get("category") or meta.get("category") or ("grove" if cid.startswith("grove-") else "xiao" if cid.startswith("xiao-") else "module")).strip()
         evidence = str(cots.get("evidence_level") or meta.get("evidence_level") or ("E1_photo_proxy" if mdl else "E1_wiki_only")).strip()
         ev_rank = EVIDENCE_RANK.get(evidence, 1)
@@ -241,7 +277,8 @@ def build_index(
 
         elec = cots.get("electrical") if isinstance(cots.get("electrical"), dict) else {}
         iface_text = str(elec.get("interface") or "") + " " + str(cots.get("notes") or "")
-        ports_list = [str(p) for p in (mdl.get("ports") or [])]
+        ports_raw = mdl.get("ports") or []
+        ports_list = [str(p) for p in (ports_raw.keys() if isinstance(ports_raw, dict) else ports_raw)]
 
         bus = list(ovr.get("bus") or _infer_bus(iface_text, ports_list))
         i2c_addrs = list(ovr.get("i2c_addr") or sorted(set(I2C_HEX_RE.findall(iface_text))))
@@ -275,12 +312,30 @@ def build_index(
                 ]
 
         mode_fit = list(ovr.get("mode_fit") or _infer_mode_fit(cid, category, domain))
-        keywords = sorted({str(k).lower() for k in (ovr.get("keywords") or [])} | set(_extract_tokens(f"{cid.replace('-', ' ')} {name} {' '.join(capabilities)}")))
+        keywords = sorted(
+            {str(k).lower() for k in (ovr.get("keywords") or [])}
+            | {a.lower() for a in aliases_list}
+            | set(_extract_tokens(f"{cid.replace('-', ' ')} {name} {' '.join(capabilities)}"))
+        )
+
+        glb_tris = mdl.get("glb_tris") if mdl.get("glb_tris") is not None else mdl.get("tris")
+        glb_size_kb = mdl.get("glb_size_kb") if mdl.get("glb_size_kb") is not None else mdl.get("size_kb")
+        assets_info: dict[str, Any] = {
+            "has_3d_model": bool(mdl),
+            "glb_relpath": f"catalog/models/{mdl['glb']}" if mdl.get("glb") else "",
+            "meta_relpath": f"catalog/models/{mdl['meta']}" if mdl.get("meta") else "",
+            "tris": int(glb_tris) if glb_tris is not None else 0,
+            "size_kb": round(float(glb_size_kb), 2) if glb_size_kb is not None else 0.0,
+            "port_count": len(ports_list),
+            "high_poly_fallback": bool(glb_tris is not None and int(glb_tris) > 8000),
+        }
 
         entry: dict[str, Any] = {
             "id": cid,
+            "aliases": aliases_list,
             "name": name,
             "sku": sku,
+            "alt_skus": alt_skus_raw,
             "category": category,
             "domain": domain,
             "capabilities": capabilities,
@@ -291,6 +346,7 @@ def build_index(
             "port_count": len(ports_list),
             "ports": ports_list,
             "bbox_zup_mm": bbox,
+            "assets": assets_info,
             "mode_fit": mode_fit,
             "bus": bus,
             "i2c_addr": i2c_addrs,
@@ -314,11 +370,13 @@ def build_index(
 
     index_payload = {
         "schema": "fab-capability-index/v1",
+        "interface_version": "1.1",
         "stats": {
             "total_modules": len(modules),
             "with_3d_model": sum(1 for m in modules if m["has_3d_model"]),
             "e2_or_higher": sum(1 for m in modules if m["evidence_rank"] >= 3),
             "curated_flagships": sum(1 for m in modules if m["curated"]),
+            "canonical_aliases_merged": len(canonical_aliases),
             "skipped_warnings": len(warnings),
         },
         "profiles": profiles,

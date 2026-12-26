@@ -55,7 +55,17 @@ def _round5(val: float) -> int:
 
 def _load_index_map(index_path: Path = DEFAULT_INDEX) -> dict[str, dict[str, Any]]:
     data = json.loads(index_path.read_text(encoding="utf-8"))
-    return {m["id"]: m for m in data.get("modules", [])}
+    mapping: dict[str, dict[str, Any]] = {}
+    for m in data.get("modules", []):
+        mapping[m["id"]] = m
+        for alias in (m.get("aliases") or []):
+            if alias and alias not in mapping:
+                mapping[str(alias)] = m
+        for sku_val in ([m.get("sku")] + list(m.get("alt_skus") or [])):
+            sv = str(sku_val or "").strip()
+            if sv and sv not in mapping:
+                mapping[sv] = m
+    return mapping
 
 
 def _match_high_risk(cid: str) -> dict[str, Any] | None:

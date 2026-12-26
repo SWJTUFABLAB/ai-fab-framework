@@ -4,6 +4,19 @@
 
 schema: fab-capability-overrides/v1
 
+# Canonical alias map (v1.1): merges secondary/legacy YAML slugs into their canonical 3D-backed ID
+# so build_capability_index.py never emits split records (one with YAML specs, one with 3D model).
+canonical_aliases:
+  xiao-epaper-ee05: xiao-epaper-display-board-esp32-s3-ee05
+  xiao-epaper-ee04: xiao-epaper-display-board-esp32-s3-ee04
+  grove-vl53l0x: grove-vl53l0x-tof
+  grove-vision-ai-v2: grove-vision-ai-module-v2
+  grove-oled-0p66-ssd1306: grove-oled-0p66
+  xiao-round-display: round-display-xiao
+  grove-servo-es08a: grove-servo
+  switch-tact-6x6: tact-switch-6x6
+  ec11-rotary-encoder: rotary-encoder-ec11
+
 profiles:
   general:
     description: Full Seeed AI-Ready hardware catalog
@@ -17,6 +30,7 @@ profiles:
 
 overrides:
   xiao-esp32c6:
+    alt_skus: ["102010636"]
     domain: mcu_wireless
     capabilities: [mcu, wifi6, ble, zigbee, matter, thread, iot, wireless, low_power]
     keywords: [主控, 控制器, wifi, 蓝牙, 无线, 物联网, esp32, c6, matter, zigbee, xiao]
@@ -28,6 +42,7 @@ overrides:
     reason: Wi-Fi 6 / BLE / Zigbee / Matter 全能无线主控，与 Grove Shield 免焊直插或邮票孔贴载板均极佳
 
   xiao-esp32s3-sense:
+    alt_skus: ["102010635"]
     domain: mcu_ai_vision_audio
     capabilities: [mcu, wifi, ble, camera, mic, voice, tinyml, ai_vision, sd_card]
     keywords: [主控, 摄像头, 拍照, 视觉, 麦克风, 语音, 录音, tinyml, ai, 识别, esp32s3, sense]
@@ -61,6 +76,7 @@ overrides:
     reason: 微安级休眠 + 板载 6 轴 IMU 与数字麦 + 锂电充电，可穿戴与电池设备首选
 
   grove-shield-xiao:
+    alt_skus: ["103030356"]
     domain: shield_expansion
     capabilities: [grove_shield, solderless, battery_charger, power_switch, expansion]
     keywords: [扩展板, 免焊, grove, 底座, 电池充电, 电源开关, 积木, shield]
@@ -138,6 +154,7 @@ overrides:
     reason: 24GHz 人体静态存在感知雷达，解决传统 PIR 久坐熄灯痛点
 
   grove-oled-0p96-ssd1315:
+    alt_skus: ["104030008"]
     domain: display_oled
     capabilities: [display, oled, screen, status_ui, i2c_display]
     keywords: [屏幕, 显示屏, oled, 0.96, 状态显示, 仪表, 表情, screen, display]
@@ -313,6 +330,7 @@ overrides:
     reason: I2C 16 路 12-bit PWM 扩展板，轻松解决 XIAO 引脚不够驱动多路舵机/灯珠问题
 
   grove-vision-ai-module-v2:
+    alt_skus: ["E23011220"]
     domain: ai_vision
     capabilities: [ai_vision, object_detection, face_detection, gesture, camera, tinyml]
     keywords: [视觉, ai识别, 人脸, 手势, 物体检测, 摄像头, 计数, vision, camera, ai]
