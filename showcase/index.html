@@ -278,7 +278,7 @@
         <button class="lang-btn active" id="btnZh" type="button">中文</button>
         <button class="lang-btn" id="btnEn" type="button">English</button>
       </div>
-      <div class="kicker">Chaihuo Makerspace × Seeed Studio · AI Digital Fabrication v0.19.0</div>
+      <div class="kicker">Chaihuo Makerspace × Seeed Studio · AI Digital Fabrication v0.21.0</div>
       <h1 data-en="AI Digital Fabrication Showcase">AI 数字制造成果陈列馆</h1>
       <p class="sub" data-en="These are not concept renders—they are real engineering deliverables built by human makers and AI Agents on our Fab Academy hard-gate foundation: interactive offline WebGL 3D assemblies, one-click Parts Matrix, step-by-step assembly guides, native KiCad 9 schematics, and 2-layer copper-pour PCB blueprints.">
         这里展示的不是概念渲染图，而是由人类创客与 AI Agent 基于同一套 Fab Academy 硬门禁底座生成的真实工程交付包：
@@ -304,6 +304,32 @@
     </div>
 
     <section class="grid">
+      <article class="card featured">
+        <div>
+          <a class="card-thumb dual cockpit-link" data-base="minecraft-smart-sword/index.html" href="minecraft-smart-sword/index.html">
+            <img class="thumb-render" src="thumbs/thumb-minecraft-smart-sword.jpg" alt="Minecraft Pixel-Sensing Light Sword (Selected ID Render)" loading="lazy" />
+            <img class="thumb-cad" src="thumbs/thumb-minecraft-smart-sword-3d.png" alt="Minecraft Pixel-Sensing Light Sword (3D Clay Massing)" loading="lazy" />
+            <span class="thumb-badge render-label" data-en="ID Render · Hover for 3D Massing">选定效果图 · 悬停看 3D 体量</span>
+            <span class="thumb-badge cad-label" data-en="v0.21.0 4-Color Flush 3MF + COTS">v0.21.0 四色平嵌 3MF + 免焊 COTS</span>
+          </a>
+          <div class="tag-row">
+            <span class="tag ok" data-en="First v0.21.0 4-Color Flush 3MF · Real A1 Verified">首个 v0.21.0 四色平嵌 3MF · A1 实测开打</span>
+            <span class="tag v12" data-en="12 Swaps · 3.46 g Waste · 0-Solder Grove">12 次换料 · 3.46 g 废料 · 0 焊接 Grove</span>
+          </div>
+          <h3 data-en="Minecraft Pixel-Sensing Light Sword">Minecraft 像素感应光剑（单盘四色 3MF 范例）</h3>
+          <p data-en="First real-world Bambu Lab A1 + AMS lite 4-color face-down flush 3MF showcase: 240×240×22 mm pixel-relief sword with 0.8 mm face-down 4-color inlay (12 swaps, 3.46 g waste, 8h6m, zero collision), dual-side LED trough clamping (4 front bridges + dual-rib cover, 0.35 mm gap), and 0-solder XIAO ESP32-C6 + Grove Shield + MMA7660 + WS2813 Stick.">首个 Bambu Lab A1 + AMS lite 单盘四色 0.8 mm 朝下平嵌 3MF 实测范例：240×240×22 mm 像素浮雕宝剑仅前 4 层换色（12 次换料 / 3.46 g 废料 / 8h6m / 擦料塔零碰撞），LED 灯槽 4 根正面承托桥 + 盖板双压筋 0.35 mm 双侧夹持，纯 Grove 免焊直插（XIAO ESP32-C6 + MMA7660 + 10×WS2813）。</p>
+          <ul class="metrics">
+            <li data-en="&lt;strong&gt;4-Color 3MF (Real A1)&lt;/strong&gt;: 12 swaps (down from 78) · 3.46 g waste (2.32 g flush + 1.14 g tower) · 95.76 g total · 8h6m · separate flat LED cover"><strong>四色平嵌 3MF（A1 实测）</strong>：12 次换料（78→12）· 3.46 g 废料（冲刷 2.32 g + 擦料塔 1.14 g）· 总耗材 95.76 g · 8h6m · 含独立平放盖板</li>
+            <li data-en="&lt;strong&gt;Mechanics &amp; COTS&lt;/strong&gt;: 55 watertight STLs · dual-side 0.35 mm LED clamping (cots_mount_gate PASS) · 0-solder Grove Shield + MMA7660 + WS2813 · SIL 21/21 PASS"><strong>结构与电控</strong>：55 件水密 STL · 灯槽前后 0.35 mm 双侧夹持（<code>cots_mount_gate</code> PASS）· 0 焊接 Grove 方案 · 真编译固件 + SIL 21 断言</li>
+            <li data-en="&lt;strong&gt;Interactive &amp; Docs&lt;/strong&gt;: v2.3 Printer Profile &amp; Plate Workbench + 3D Wiring · 5 pages (&lt;a href=&quot;minecraft-smart-sword/manufacturing.html&quot;&gt;MFG&lt;/a&gt; · &lt;a href=&quot;minecraft-smart-sword/doc-prd.html&quot;&gt;PRD&lt;/a&gt; · &lt;a href=&quot;minecraft-smart-sword/doc-firmware.html&quot;&gt;FW&lt;/a&gt;)"><strong>交互与多页文档</strong>：v2.3 打印机料盘画像与按盘工作台 + 3D 接线 · 内置离线子页（<a href="minecraft-smart-sword/manufacturing.html">制造计划</a> · <a href="minecraft-smart-sword/doc-prd.html">需求书</a> · <a href="minecraft-smart-sword/doc-firmware.html">固件指引</a>）</li>
+          </ul>
+        </div>
+        <div class="card-foot">
+          <a class="open-link cockpit-link" data-base="minecraft-smart-sword/index.html" data-en="Open v2.3 Cockpit →" href="minecraft-smart-sword/index.html">打开 v2.3 驾驶舱 →</a>
+          <span class="meta-note" data-en="08-minecraft-smart-sword · v0.21.0 4-Color 3MF">08-minecraft-smart-sword · v0.21.0 四色 3MF</span>
+        </div>
+      </article>
+
       <article class="card featured">
         <div>
           <a class="card-thumb dual cockpit-link" data-base="aerodial-weather-dial/index.html" href="aerodial-weather-dial/index.html">

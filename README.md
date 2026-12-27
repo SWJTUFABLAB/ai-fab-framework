@@ -2,7 +2,7 @@
 
 **简体中文** ｜ [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-v0.21.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-15_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v2.2_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
+[![Version](https://img.shields.io/badge/version-v0.21.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-16_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v2.3_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
 
 > **柴火创客空间 × Seeed Studio 开源共创计划（v0.21.0）**  
 > 让人类创客、一线教师与 AI Agent 协同打造**真实可制造的开源硬件**——从 Stage 0 硬件路径分流、两级低开销能力检索（`query_catalog.py`）与静默 BOM 预检（`bom_preflight.py`），到单主干灰模优先概念渲染（支持无生图 API 自动降级），到可打印的 3D 结构与激光真轮廓自动排料、COTS 实模碰撞/插拔与引脚/3D 线束防穿模门禁、可直出 JLCPCB SMT BOM/CPL 的 2 层 PCB 编译器与可扩展专业工具箱适配器（`tools/adapters/`，含 EasyEDA Pro / Slicer / Sculta / Ngspice / vpype）、可烧录的固件，统一 `fab_check` 硬门禁编排与切片耗材估算（`slicer_cli`），以及集成 211 款真实 COTS 3D 实模（181 款端口标定、865 个已核验接口）、Stage 0 1:1 3D 实模工作台（`fab_cockpit v2.2`）、自动机械运动模拟（滑块 + 自动演示 + 耦合读数）、分步装配聚焦与 2D/3D 物理接线图的离线交互驾驶舱（含 `COCKPIT-KINEMATICS-01` / `COCKPIT-STEPS-01` 离线回归门禁，支持[自定义 3D 模型引入规范](docs/3d-model-ingestion-guide.md)）。
@@ -31,14 +31,15 @@
 
 ---
 
-## 2. 先看成果：15 个可直接在线体验的 3D 工程驾驶舱
+## 2. 先看成果：16 个可直接在线体验的 3D 工程驾驶舱
 
 不需要安装任何软件，点击下方链接即可在桌面浏览器中 **360° 旋转模型、一键拆解零件矩阵、切换分步装配引导、查看 KiCad 9 原理图与 PCB 蓝图**：
 
-- 👉 **[打开 AI 数字制造成果陈列馆（全部 15 个项目总览）](https://mouseart2025.github.io/ai-digital-fabrication/showcase/)**（本地克隆后也可双击 `showcase/index.html` 离线打开）
+- 👉 **[打开 AI 数字制造成果陈列馆（全部 16 个项目总览）](https://mouseart2025.github.io/ai-digital-fabrication/showcase/)**（本地克隆后也可双击 `showcase/index.html` 离线打开）
 
 | 精选项目 | 生成方式 | 核心硬件与工艺 | 真引擎硬门禁实测 | 在线体验 |
 |---|---|---|---|---|
+| **Minecraft 像素感应光剑（单盘四色 3MF 范例）** | 首个 v0.21.0 单盘四色 0.8 mm 朝下平嵌 3MF 实测范例（Bambu Lab A1 + AMS lite） | 240×240×22 mm 像素浮雕宝剑 + 0.8 mm 平嵌四色（黑/灰/蓝透 PETG/白透 PLA）· LED 灯槽 4 正面承托桥 + 双压筋盖板（0.35 mm 双侧夹持）· 纯 Grove 免焊直插（XIAO ESP32-C6 + Grove Shield + MMA7660 + 10×WS2813） | A1 实测 12 次换料 / 3.46 g 废料 / 95.76 g 总耗材 / 8h6m 零碰撞 · 55×水密 STL · `cots_mount_gate` & `cockpit_gate` 6/6 PASS · 真编译固件 & SIL 21 断言 | [打开 v2.3 驾驶舱](showcase/minecraft-smart-sword/index.html) |
 | **AeroDial 指针式空气质量温湿度气象仪** | 首个 v0.18.0 自动运动模拟 + 2 层 PCB + 激光表盘全栈范例 | 28BYJ-48 z18/z54 指针齿轮传动（3:1，自动运动模拟 + 自动演示）· 608ZZ Ø22.16 mm PETG 轴承座 · 激光雕刻表盘 · 自制 2 层 FR-4 载板（XIAO ESP32-C3 + ULN2003A + SHT40 + OLED + JST XH-5P） | 10×PETG STL（E2 估算 123.82 g / 12h 11m）· 2 组联动关节 & 7 步 10/10 零件覆盖 · KiCad DRC 0 错误 · 27 条 3D 走线 0 碰撞 · `cockpit_gate` 6/6 PASS | [打开 v2.1 驾驶舱](showcase/aerodial-weather-dial/index.html) |
 | **DoseDial 6 桌面 6 格定时补剂转盘盒** | 全栈机电软 + 2 层 KiCad PCB + 切片估算（已同步 v0.18.0 运动模拟） | 28BYJ-48 双面扁轴 z20/z60 分度齿轮（3:1，自动运动模拟）· 608ZZ 轮毂轴承塔轴 · KW12 限位归零 · 自制 120×105 mm 2 层 FR-4 载板（ULN2003A + XIAO ESP32-C3 + OLED + EC11） | 10×PETG STL（E2 估算 222.6 g / 21h 54m）· 6/6 不变量 & 15 项 COTS 0 干涉 · KiCad DRC 0 错误 · 18 条 3D 走线 0 碰撞 · `cockpit_gate` 6/6 PASS | [打开 v2.1 驾驶舱](showcase/dosedial-6/index.html) |
 | **FOCUS FLIP-90 桌面自动翻盖专注提醒盒** | 首个 v0.15.1 传动机构 + 电动卡扣全门禁范例 | 卧装 MG90S + 原厂舵盘沉槽 24T/36T 渐开线直齿轮（0°~90° 自动翻盖）· 方榫防转 · 左右独立 M3 短轴 · 45° 双向斜面卡扣 · XIAO ESP32-C3 + WS2812B | 6×水密零支撑 PETG STL · 25 姿态扫掠 0 干涉 · `fab_check` 8/8 门禁全过（含 `COTS-PRIM-01`）· SIL 7/7 PASS | [打开 v2.1 驾驶舱](showcase/focus-flip-90/index.html) |
@@ -191,7 +192,7 @@ AI 时代最稀缺的不是“更会聊天的模型”，而是**一线教师用
 .
 ├── AGENTS.md             # 面向 AI Agent 的统一工程契约与安全红线（AI 入口）
 ├── CONTRIBUTING.md       # 创客教师与开源伙伴共创指南（含零代码与通用 AI 参与法）
-├── showcase/             # 精选离线/在线交互式 3D 驾驶舱成果陈列馆（14 个陈列项目 + Project 01 共 15 个）
+├── showcase/             # 精选离线/在线交互式 3D 驾驶舱成果陈列馆（15 个陈列项目 + Project 01 共 16 个）
 ├── catalog/              # 278 张实测 Seeed 与域包 COTS YAML 卡 + 211 款 3D 实模 + 能力索引 v1.1 + 场景 Profile + 实验室公差表
 │   ├── seeed-cots/       #   Seeed XIAO / Grove 基线卡
 │   ├── models/           #   211 款归一化多材质 .glb 实模（181 款标定接口坐标、865 个已核验接口）

@@ -2,7 +2,7 @@
 
 [简体中文](README.md) ｜ **English**
 
-[![Version](https://img.shields.io/badge/version-v0.21.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-15_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v2.2_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
+[![Version](https://img.shields.io/badge/version-v0.21.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-16_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v2.3_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
 
 > **Chaihuo Makerspace × Seeed Studio Open Co-Creation Initiative (v0.21.0)**  
 > An open-source engineering foundation that lets human makers, educators, and AI Agents build **real, printable, manufacturable, and inspectable hardware** together—from Stage 0 hardware path routing, low-token capability discovery (`query_catalog.py`), and silent BOM preflight (`bom_preflight.py`), to single-backbone massing-first concept rendering (with graceful clay fallback) to 3D-printable STLs, true-shape laser nesting, real-mesh COTS collision/port-corridor/pinmap/3D-wiring gates, KiCad 9 schematics & 2-layer PCBs with zero-dependency JLCPCB SMT BOM/CPL export, extensible optional capability adapters (`tools/adapters/` for EasyEDA Pro, headless slicers, Sculta, Ngspice, and vpype), compiled firmware, unified `fab_check` orchestration with `slicer_cli` filament/time estimates, and an interactive offline 3D cockpit (`fab_cockpit v2.2`) featuring 211 normalized COTS 3D models (181 port-calibrated, 865 verified ports), Stage 0 1:1 3D BOM workbench, auto-discovered mechanical motion simulation (sliders + auto-play + coupled joint readouts), enhanced step-by-step assembly focus, 2D/3D physical wiring, offline cockpit regression gates (`COCKPIT-KINEMATICS-01` / `COCKPIT-STEPS-01`), and a [3D Model Ingestion Guide](docs/3d-model-ingestion-guide.md).
@@ -31,14 +31,15 @@ If you have ever asked a general-purpose AI to design a piece of hardware, you p
 
 ---
 
-## 2. Live Showcase: 15 Interactive 3D Engineering Cockpits
+## 2. Live Showcase: 16 Interactive 3D Engineering Cockpits
 
 No installation required. Click any link below to **orbit the 3D assembly, toggle the Parts Matrix, step through assembly instructions, and inspect native KiCad 9 schematics & PCB layers** right in your browser:
 
-- 👉 **[Open the AI Digital Fabrication Showcase Gallery (All 15 Projects)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en)** *(or open `showcase/index.html` locally offline)*
+- 👉 **[Open the AI Digital Fabrication Showcase Gallery (All 16 Projects)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/?lang=en)** *(or open `showcase/index.html` locally offline)*
 
 | Featured Project | Mode | Core Hardware & Process | Verified Hard-Gate Results | Live 3D Cockpit |
 |---|---|---|---|---|
+| **Minecraft Pixel-Sensing Light Sword (4-Color 3MF)** | First v0.21.0 single-plate 0.8 mm face-down flush 4-color 3MF showcase (Bambu Lab A1 + AMS lite) | 240×240×22 mm pixel-relief sword + 0.8 mm flush 4-color inlay (Black/Grey/Translucent Blue PETG/Translucent White PLA) · LED trough 4 front bridges + dual-rib cover (0.35 mm dual-side clamping) · 0-solder Grove (XIAO ESP32-C6 + Grove Shield + MMA7660 + 10×WS2813) | Real A1 slice: 12 swaps / 3.46 g waste / 95.76 g total / 8h6m zero collision · 55 watertight STLs · `cots_mount_gate` & `cockpit_gate` 6/6 PASS · real firmware compile & 21 SIL assertions | [Open v2.3 Cockpit](showcase/minecraft-smart-sword/index.html) |
 | **AeroDial · Analog Air-Quality & Weather Gauge** | First v0.18.0 auto motion-sim + 2-layer PCB + laser dial full-stack showcase | 28BYJ-48 z18/z54 pointer gear train (3:1, auto motion sim + auto-play) · 608ZZ Ø22.16 mm PETG bearing seat · laser-engraved dial · custom 2-layer FR-4 carrier PCB (XIAO ESP32-C3 + ULN2003A + SHT40 + OLED + JST XH-5P) | 10× PETG STLs (123.82 g / 12h 11m E2) · 2 coupled joints & 7-step 10/10 part coverage · KiCad DRC 0 errors · 27-wire 3D harness 0 collisions · `cockpit_gate` 6/6 PASS | [Open v2.1 Cockpit](showcase/aerodial-weather-dial/index.html) |
 | **DoseDial 6 · Desktop 6-Slot Timed Pill Carousel** | Full-stack mechatronics + 2-layer KiCad PCB + slice estimates (synced to v0.18.0 motion sim) | 28BYJ-48 Double-D z20/z60 indexing gears (3:1, auto motion sim) · 608ZZ hub-bearing tower stack · KW12 homing switch · custom 120×105 mm 2-layer FR-4 carrier PCB (ULN2003A + XIAO ESP32-C3 + OLED + EC11) | 10× PETG STLs (222.6 g / 21h 54m E2) · 6/6 invariants & 15 COTS clearance checks 0 fail · KiCad DRC 0 errors · 18-wire 3D harness 0 collisions · `cockpit_gate` 6/6 PASS | [Open v2.1 Cockpit](showcase/dosedial-6/index.html) |
 | **FOCUS FLIP-90 Auto-Flipping Focus Timer** | First v0.15.1 drivetrain & bidirectional snap-fit showcase | Horizontal MG90S + factory horn-pocket 24T/36T involute gears (0°–90° lid) · square-boss coupling · dual independent M3 pins · 45° snap clips · XIAO ESP32-C3 + WS2812B | 6× watertight support-free PETG STLs · 25 swept poses 0 collision · `fab_check` 8/8 gates PASS (incl. `COTS-PRIM-01`) · SIL 7/7 PASS | [Open v2.1 Cockpit](showcase/focus-flip-90/index.html) |
@@ -197,7 +198,7 @@ You can contribute in **15 minutes with zero coding** via GitHub Issues (see [`C
 .
 ├── AGENTS.md             # Unified AI Agent engineering contract & safety redlines
 ├── CONTRIBUTING.en.md    # Educator & community co-creation guide (zero-code & general-AI paths)
-├── showcase/             # Offline/online interactive 3D cockpit gallery (14 showcase projects + Project 01 = 15 total)
+├── showcase/             # Offline/online interactive 3D cockpit gallery (15 showcase projects + Project 01 = 16 total)
 ├── catalog/              # 278 measured Seeed & domain-pack COTS YAML cards + 211 3D models + Capability Index v1.1 + scene profiles + lab tolerances
 │   ├── seeed-cots/       #   Seeed XIAO / Grove baseline cards
 │   ├── models/           #   211 normalized multi-material .glb models (181 port-calibrated, 865 verified ports)
