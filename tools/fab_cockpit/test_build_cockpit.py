@@ -734,6 +734,72 @@ class TestBuildCockpitSliceEstimates(unittest.TestCase):
             self.assertGreater(res.get("raw_tris", 0), 8000)
             self.assertEqual(len(res["bbox_zup_mm"]), 3)
 
+    def test_stage5_multicolor_3mf_workbench_and_delivery_group(self) -> None:
+        """RES-0028 / RES-0029: printer_profile + print_plates render .3mf workbench & classify .3mf in delivery."""
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            mpath = _create_workspace(ws)
+            mf_file = ws / "stl" / "sword_plate1_4color.3mf"
+            mf_file.write_bytes(b"PK\x05\x06" + b"\x00" * 18)
+
+            m = json.loads(mpath.read_text(encoding="utf-8"))
+            m["stage"] = 5
+            m["printer_profile"] = {
+                "preset": "p3c",
+                "strategy": "face_down_flush",
+                "spools": [
+                    {"slot": 1, "name": "哑光黑", "material": "PLA", "color_hex": "#181818", "opacity": "opaque"},
+                    {"slot": 2, "name": "中性灰", "material": "PLA", "color_hex": "#8E949E", "opacity": "opaque"},
+                    {"slot": 3, "name": "半透蓝", "material": "PLA", "color_hex": "#33A8FF", "opacity": "translucent"},
+                    {"slot": 4, "name": "半透白", "material": "PLA", "color_hex": "#F2F6FA", "opacity": "translucent"},
+                ],
+            }
+            m["manufacturing_plan"] = {
+                "print_plates": [
+                    {
+                        "plate": 1,
+                        "name": "像素剑四色贴面平嵌主体",
+                        "file_3mf": "../stl/sword_plate1_4color.3mf",
+                        "strategy": "face_down_flush",
+                        "slots_used": [1, 2, 3, 4],
+                        "filament_g": 214.0,
+                        "purge_waste_g": 3.1,
+                        "swaps": 9,
+                        "print_time": "3h 45m",
+                        "first_layer_sequence": "半透白 → 半透蓝 → 灰 → 黑",
+                        "note": "0.8 mm 贴面平嵌，关闭冲刷入填充",
+                    }
+                ]
+            }
+            m["downloads"] = [
+                {"label": "四色装配体 Plate 1 (.3mf)", "href": "../stl/sword_plate1_4color.3mf"}
+            ]
+            mpath.write_text(json.dumps(m, ensure_ascii=False, indent=2), encoding="utf-8")
+
+            out_html = build_cockpit.compile_cockpit(mpath)
+            idx_txt = out_html.read_text(encoding="utf-8")
+            mfg_txt = (ws / "guide" / "manufacturing.html").read_text(encoding="utf-8")
+
+            # Index delivery matrix classifies .3mf into print_stl
+            self.assertIn("01 · 3D 打印件（.3mf 装配体 / STL）", idx_txt)
+            self.assertIn("sword_plate1_4color.3mf", idx_txt)
+
+            # Manufacturing workbench assertions
+            self.assertIn('data-workbench="multicolor-3mf"', mfg_txt)
+            self.assertIn("Bambu Lab P3C", mfg_txt)
+            self.assertIn("256×256×260 mm", mfg_txt)
+            self.assertIn("M400 U1", mfg_txt)
+            self.assertIn("7 槽上限", mfg_txt)
+            self.assertIn('data-spool-slot="3"', mfg_txt)
+            self.assertIn("半透明", mfg_txt)
+            self.assertIn("Flush into objects&#x27; infill", mfg_txt)
+            self.assertIn("主料 214.0 g · 冲刷 3.1 g · 9 次换色", mfg_txt)
+            self.assertIn("下载 .3mf", mfg_txt)
+            self.assertIn("3D 打印原生多色 .3mf 按盘任务（共 1 盘）", mfg_txt)
+
+            audit = cockpit_gate.audit_cockpit_html(out_html, allow_parent_links=True)
+            self.assertEqual(audit.get("status"), "PASS", f"cockpit_gate failed: {audit.get('checks')}")
+
 
 if __name__ == "__main__":
     unittest.main()

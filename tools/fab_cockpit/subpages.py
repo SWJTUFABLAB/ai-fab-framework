@@ -730,6 +730,12 @@ def compute_manufacturing_readiness(
                 f"激光切割 1:1 分色矢量图：共 {len(laser_sheets)} 张整板（{s_names}），先切试片区校核切缝 kerf 后按 绿刻→蓝内切→红全切 加工"
             )
         if not is_laser:
+            raw_plates = mplan.get("print_plates") if isinstance(mplan.get("print_plates"), list) else (
+                manifest.get("print_plates") if isinstance(manifest.get("print_plates"), list) else []
+            )
+            if raw_plates:
+                pl_names = "、".join(str(pl.get("name") or f"Plate {i + 1}") for i, pl in enumerate(raw_plates))
+                can_start_now.append(f"3D 打印原生多色 .3mf 按盘任务（共 {len(raw_plates)} 盘）：{pl_names}")
             printable = [p for p in parts_payload if not _is_pcb_reference_part(p) and not _is_laser_part(p)]
             unblocked_parts = []
             for p in printable:
@@ -763,7 +769,7 @@ def compute_manufacturing_readiness(
 
 DELIVERY_GROUPS: list[tuple[str, str, str]] = [
     ("laser_svg", "01 · 激光切割矢量图（1:1 分色 SVG）", "直接导入 LightBurn / LaserBox / RDWorks 按红蓝绿分色切割"),
-    ("print_stl", "01 · 3D 打印件 STL", "直接导入 Bambu Studio / 切片软件打印"),
+    ("print_stl", "01 · 3D 打印件（.3mf 装配体 / STL）", "优先双击 .3mf 直接导入切片器保留多色与摆盘，或导入单件 STL"),
     ("pcb_fab", "02 · PCB 制板包（Gerber）", "直接上传嘉立创 / PCB 板厂下单"),
     ("pcb_src", "03 · 电子工程源文件与蓝图", "KiCad 原理图 / PCB / 规则与矢量蓝图"),
     ("firmware", "04 · 固件源码与烧录指引", "PlatformIO 编译、烧录与串口自检"),
@@ -798,6 +804,9 @@ def _classify_download(
 
     if k == "firmware" or "firmware" in h or "固件" in label:
         return "firmware", explicit_role or "解压后用 PlatformIO 编译并烧录至主控"
+
+    if h.endswith(".3mf") or k == "3mf":
+        return "print_stl", explicit_role or "推荐：原生多色/多件装配体 .3mf（双击直接导入切片器，保留相对坐标与料槽映射）"
 
     if h.endswith(".stl"):
         if k == "laser_ref" or project_process == "laser_cut":
@@ -1058,6 +1067,20 @@ html[data-theme="dark"] .slice-pill-cli { background: rgba(16,185,129,.2); color
 html[data-theme="dark"] .slice-pill-e2 { background: rgba(245,158,11,.2); color: #FCD34D; border-color: rgba(245,158,11,.4); }
 html[data-theme="dark"] .slice-sup-warn { background: rgba(245,158,11,.22); color: #FCD34D; }
 html[data-theme="dark"] .slice-total-row td { background: rgba(255,255,255,.04); }
+.printer-wb { border: 1.5px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; background: var(--surface-soft); }
+.printer-wb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-bottom: 10px; }
+.printer-wb-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; color: var(--muted); }
+.printer-wb-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: var(--card); border: 1px solid var(--line); color: var(--ink); }
+.spool-rack { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+.spool-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 12px; }
+.spool-dot { display: inline-block; width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid rgba(24,24,27,0.35); flex-shrink: 0; }
+.spool-slot-num { font-weight: 800; font-size: 11px; color: var(--muted); }
+.spool-tag { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); color: #92400E; font-weight: 700; }
+.plate-slot-dots { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.dfm-tip-box { margin-top: 10px; padding: 9px 12px; border-left: 4px solid var(--teal); border-radius: 0 8px 8px 0; background: var(--card); font-size: 12.5px; }
+.dfm-tip-box ul { margin: 4px 0 0; padding-left: 18px; }
+html[data-theme="dark"] .spool-tag { color: var(--accent); }
+html[data-theme="dark"] .spool-dot { border-color: rgba(255,255,255,0.4); }
 @media print { #fabThemeBtn, #fabLangBar, .topbar { display: none !important; } .wrap { max-width: 100%; padding: 0; } }
 """
 
@@ -1159,6 +1182,180 @@ def build_markdown_subpage_html(
         body_html=f'<article class="doc-card">{body_md}</article>',
         toc_html=toc_html,
         lang=lang,
+    )
+
+
+def _render_multicolor_3mf_workbench_html(
+    manifest: dict[str, Any],
+    mplan: dict[str, Any],
+) -> str:
+    """Render Stage 5 Printer Profile, AMS/Toolchanger Spool Rack & .3mf Plate Workbench."""
+    raw_prof = manifest.get("printer_profile") if isinstance(manifest.get("printer_profile"), dict) else {}
+    raw_plates = mplan.get("print_plates") if isinstance(mplan.get("print_plates"), list) else (
+        manifest.get("print_plates") if isinstance(manifest.get("print_plates"), list) else []
+    )
+    if not raw_prof and not raw_plates:
+        return ""
+
+    preset_key = str(raw_prof.get("preset") or raw_prof.get("printer_preset") or "").strip()
+    resolved_prof = None
+    if preset_key:
+        repo_root = Path(__file__).resolve().parents[2]
+        tools_dir = str(repo_root / "tools")
+        if tools_dir not in sys.path:
+            sys.path.insert(0, tools_dir)
+        try:
+            from fab_cad.export_multicolor_3mf import get_printer_profile as _get_pp
+            resolved_prof = _get_pp(preset_key)
+        except Exception:
+            resolved_prof = None
+
+    model_name = str(
+        raw_prof.get("printer_model")
+        or (resolved_prof.printer_model if resolved_prof else "")
+        or preset_key
+        or "FDM 3D 打印机"
+    )
+    bed_xyz = raw_prof.get("bed_xyz_mm") or (list(resolved_prof.bed_xyz_mm) if resolved_prof else None)
+    bed_str = (
+        f"{float(bed_xyz[0]):.0f}×{float(bed_xyz[1]):.0f}×{float(bed_xyz[2]):.0f} mm"
+        if isinstance(bed_xyz, (list, tuple)) and len(bed_xyz) == 3
+        else "—"
+    )
+    cap = str(raw_prof.get("multicolor_capability") or (resolved_prof.multicolor_capability if resolved_prof else ""))
+    max_slots = raw_prof.get("max_slots") or (resolved_prof.max_slots if resolved_prof else None)
+    dialect = str(raw_prof.get("three_mf_dialect") or (resolved_prof.three_mf_dialect if resolved_prof else "bambu_bbs"))
+    pause_code = str(raw_prof.get("pause_gcode") or (resolved_prof.pause_gcode if resolved_prof else "M400 U1"))
+    strategy = str(raw_prof.get("strategy") or "")
+    exclusion_note = str(raw_prof.get("exclusion_note") or (resolved_prof.exclusion_note if resolved_prof else ""))
+
+    raw_spools = raw_prof.get("spools") if isinstance(raw_prof.get("spools"), list) else []
+    spools: list[dict[str, Any]] = []
+    for idx, sp in enumerate(raw_spools, start=1):
+        if isinstance(sp, dict):
+            spools.append({
+                "slot": int(sp.get("slot", idx)),
+                "name": str(sp.get("name") or f"Slot {idx}"),
+                "material": str(sp.get("material") or "PLA").upper(),
+                "color_hex": str(sp.get("color_hex") or sp.get("color") or "#CCCCCC"),
+                "opacity": str(sp.get("opacity") or "opaque").lower(),
+            })
+    if not spools and resolved_prof is not None and raw_plates:
+        for sp in resolved_prof.spools:
+            spools.append({
+                "slot": sp.slot,
+                "name": sp.name or f"Slot {sp.slot}",
+                "material": sp.material.upper(),
+                "color_hex": sp.normalized_hex(),
+                "opacity": sp.opacity.lower(),
+            })
+
+    spool_by_num = {int(sp["slot"]): sp for sp in spools}
+    has_translucent = any(sp.get("opacity") in ("translucent", "transparent") for sp in spools)
+
+    meta_pills = [f'<span class="printer-wb-pill">🖨️ {html.escape(model_name)}</span>']
+    if bed_str != "—":
+        meta_pills.append(f'<span class="printer-wb-pill">热床 {html.escape(bed_str)}</span>')
+    if cap:
+        slot_txt = f" · {int(max_slots)} 槽上限" if max_slots else ""
+        meta_pills.append(f'<span class="printer-wb-pill">多色 {html.escape(cap)}{html.escape(slot_txt)}</span>')
+    meta_pills.append(f'<span class="printer-wb-pill">.3mf 方言 <code>{html.escape(dialect)}</code></span>')
+    meta_pills.append(f'<span class="printer-wb-pill">暂停码 <code>{html.escape(pause_code)}</code></span>')
+    if strategy:
+        meta_pills.append(f'<span class="printer-wb-pill">工艺路线 {html.escape(strategy)}</span>')
+
+    spool_rack_html = ""
+    if spools:
+        chips = []
+        for sp in sorted(spools, key=lambda x: x["slot"]):
+            hex_c = html.escape(str(sp["color_hex"]))
+            op_badge = '<span class="spool-tag">半透明</span>' if sp["opacity"] in ("translucent", "transparent") else ""
+            chips.append(
+                f'<div class="spool-chip" data-spool-slot="{sp["slot"]}">'
+                f'<span class="spool-slot-num">#{sp["slot"]}</span>'
+                f'<span class="spool-dot" style="background:{hex_c};"></span>'
+                f'<strong>{html.escape(sp["name"])}</strong>'
+                f'<span style="color:var(--muted);">{html.escape(sp["material"])}</span>'
+                f'{op_badge}</div>'
+            )
+        spool_rack_html = '<div class="spool-rack">' + "".join(chips) + "</div>"
+
+    plates_html = ""
+    if raw_plates:
+        p_rows = []
+        for idx, pl in enumerate(raw_plates, start=1):
+            if not isinstance(pl, dict):
+                continue
+            p_num = pl.get("plate", idx)
+            p_name = str(pl.get("name") or f"Plate {p_num}")
+            p_strat = str(pl.get("strategy") or strategy or "")
+            p_file = str(pl.get("file_3mf") or pl.get("href") or "")
+            slots_used = pl.get("slots_used") if isinstance(pl.get("slots_used"), list) else []
+            dot_bits = []
+            for sl in slots_used:
+                sp = spool_by_num.get(int(sl)) if isinstance(sl, (int, float, str)) and str(sl).isdigit() else None
+                c_hex = sp["color_hex"] if sp else "#94A3B8"
+                lbl = f"#{sl} {sp['name']}" if sp else f"#{sl}"
+                dot_bits.append(
+                    f'<span class="spool-dot" style="background:{html.escape(str(c_hex))};" title="{html.escape(lbl)}"></span>'
+                )
+            slots_cell = f'<span class="plate-slot-dots">{"".join(dot_bits)}</span>' if dot_bits else "—"
+            fg = pl.get("filament_g")
+            pw = pl.get("purge_waste_g")
+            sw = pl.get("swaps")
+            metric_bits = []
+            if isinstance(fg, (int, float)):
+                metric_bits.append(f"主料 {float(fg):.1f} g")
+            if isinstance(pw, (int, float)):
+                metric_bits.append(f"冲刷 {float(pw):.1f} g")
+            if isinstance(sw, (int, float)):
+                metric_bits.append(f"{int(sw)} 次换色")
+            t_str = str(pl.get("print_time") or "—")
+            seq = str(pl.get("first_layer_sequence") or "")
+            note = str(pl.get("note") or "")
+            tip_html = ""
+            if seq:
+                tip_html += f"<div><strong>首层顺序：</strong>{html.escape(seq)}</div>"
+            if note:
+                tip_html += f"<div style='color:var(--muted);'>{html.escape(note)}</div>"
+            dl_btn = f'<a class="dl-btn" href="{html.escape(p_file)}" download>下载 .3mf</a>' if p_file else "—"
+            strat_sub = f"<div style='font-size:11.5px;color:var(--muted);'>{html.escape(p_strat)}</div>" if p_strat else ""
+            p_rows.append(
+                "<tr>"
+                f"<td><strong>Plate {html.escape(str(p_num))}｜{html.escape(p_name)}</strong>{strat_sub}</td>"
+                f"<td>{slots_cell}</td>"
+                f"<td>{html.escape(' · '.join(metric_bits) or '—')}</td>"
+                f"<td>{html.escape(t_str)}</td>"
+                f"<td>{tip_html or '—'}</td>"
+                f"<td>{dl_btn}</td>"
+                "</tr>"
+            )
+        plates_html = (
+            '<div class="table-wrap"><table class="plate-table">'
+            '<thead><tr><th>盘面与工艺</th><th>料槽</th><th>耗材 / 换色</th><th>预计耗时</th><th>切片与首层要点</th><th>.3mf 装配体</th></tr></thead>'
+            f'<tbody>{"".join(p_rows)}</tbody></table></div>'
+        )
+
+    tips: list[str] = [str(x) for x in (raw_prof.get("dfm_checklist") or []) if str(x).strip()]
+    if has_translucent and not any("infill" in t.lower() or "填充" in t for t in tips):
+        tips.append("检测到半透明料槽：切片时务必关闭 'Flush into objects\' infill'，并设首层浅色/半透明色先打、黑色最后打防串色。")
+    if exclusion_note:
+        tips.append(f"机型说明（{model_name}）：{exclusion_note}")
+    tips_html = ""
+    if tips:
+        tips_li = "".join(f"<li>{html.escape(t)}</li>" for t in tips)
+        tips_html = f'<div class="dfm-tip-box"><strong>多色切片与上机核对清单（双击 .3mf 直接在切片器打开）：</strong><ul>{tips_li}</ul></div>'
+
+    return (
+        '<div class="printer-wb" data-workbench="multicolor-3mf">'
+        '<div class="printer-wb-head">'
+        '<strong>🎨 目标打印机画像与 .3mf 多色按盘工作台</strong>'
+        f'<div class="printer-wb-meta">{"".join(meta_pills)}</div>'
+        '</div>'
+        f'{spool_rack_html}'
+        f'{plates_html}'
+        f'{tips_html}'
+        '</div>'
     )
 
 
@@ -1371,12 +1568,14 @@ def build_manufacturing_plan_html(
             s_th = "<th>切片估算（耗材/耗时）</th>" if has_slice else ""
             print_thead = f"<tr><th>零件与尺寸</th><th>STL 相对路径</th><th>材料/工艺</th><th>打印说明</th><th>数量</th>{s_th}<th>文件</th></tr>"
         sec2_num = "02B" if laser_sec_html else "02"
+        wb_3mf_html = _render_multicolor_3mf_workbench_html(manifest, mplan)
         fdm_sec_html = f"""
         <section class="sec">
           <div class="sec-h">
             <h2 class="sec-title"><span class="sec-num">{sec2_num}</span> 3D 打印工艺卡（仅含可打印件 · 已隔离参考模型）</h2>
             <span style="font-size:12px;color:var(--muted);">共 {len(custom_print_jobs) or len(printable_parts)} 件可打印 STL</span>
           </div>
+          {wb_3mf_html}
           {slice_bar_html}
           {f'<div class="table-wrap"><table><thead>{print_thead}</thead><tbody>{"".join(print_rows_html)}</tbody></table></div>' if print_rows_html else '<p style="color:var(--muted);font-size:13px;">当前阶段尚未生成可打印 STL。</p>'}
         </section>

@@ -25,7 +25,10 @@
 - **预期整体尺寸**：`长 × 宽 × 高 ≈ ___ × ___ × ___ mm`
 - **供电方式与预算**：`[例如：USB-C 5V/1A，严禁超载]`
 - **你手头可用的制造设备**：
-  - [ ] FDM 3D 打印机（耗材：`PLA / PETG / ...`）
+  - [ ] FDM 3D 打印机：
+    - 目标机型预设（参考 `python3 tools/fab_cad/export_multicolor_3mf.py list-printers`，如 `bambu-a1` / `bambu-p2s` / `bambu-p3c` / `bambu-h2d` / `bambu-h3c` / `prusa-core-one-indx` / `creality-k2-plus` / `anycubic-kobra-3-v2` / `snapmaker-u1` 等）：`[填写机型/热床尺寸]`
+    - 多色系统与已装料槽（单色 / AMS lite 4 槽 / AMS / CFS / ACE Pro / 换头机）：`[例如：Slot 1 黑 PLA · Slot 2 灰 PLA · Slot 3 半透蓝 PLA · Slot 4 半透白 PLA]`
+    - 默认交付格式：`[单盘多色 .3mf 装配体 + 备用水密 .stl]`
   - [ ] 激光切割机（材料：`3mm 桦木 / 亚克力 / ...`）
   - [ ] PCB 委外打样（嘉立创 2 层 1.6mm 1oz）/ 桌面雕刻机
 - **关键体验红线**：`[例如：桌面摆放待机必须 0 dB 静音 / 必须免工具可拆换电池或外壳]`

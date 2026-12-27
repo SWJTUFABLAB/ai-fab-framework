@@ -175,6 +175,11 @@
 - `bom_preflight` (`dict`)：电气与空间预检结果（`status`: `PASS` / `WARN` / `FAIL`、`summary`、`issues[]`）。`PASS` 时默认折叠为一行绿色徽章（`<details class="pf-details pf-pass">`），`WARN`/`FAIL` 时自动展开（`<details ... open>`）逐条显示告警与修复建议。
 - `bom_slots` (`list[dict]`)：功能槽位选型表（`slot`、`selected_model`、`selected_name`、`sku`、`evidence_tier`、`rationale`、`alternatives[]`）。`alternatives[]` 强制以纯文本芯片渲染，绝不内联 3D 网格。当 `stage == 0` 且尚无 `parts` 与手动 `context_volumes` 时，编译器自动将各槽位 `selected_model` 按 1:1 mm 网格排布于 `Z = 0` 并叠加半透明粗估包络盒（`stage0-envelope`）直接点亮 `02` 节 3D 视口；同时执行 `stage0_max_tris = 8000` 面数预算，超过 8,000 三角面的高面数官方 GLB 自动降级为精确 1:1 mm Z-up 包络盒（`high_poly_fallback: true`），确保单文件 `index.html < 1.5 MB` 且编译 `< 1.5 s`（`POS-PERF-01`）。
 
+## v2.3 3D 打印机画像与 `.3mf` 多色按盘工作台扩展字段（全可选，100% 向后兼容）
+
+- `printer_profile` (`dict`)：Stage 0 捕获的目标 3D 打印机与多色料槽画像。支持传 `"preset": "bambu-a1"`（或 `"p3c"` / `"h2d"` / `"h3c"` / `"core-one"` / `"k2-plus"` / `"u1"` 等 `PRINTER_PRESETS` 22 款预设/别名），由编译器自动补全热床尺寸、`.3mf` 方言（`bambu_bbs` / `dual`）与固件暂停码（`M400 U1` / `M25` / `PAUSE` / `M600`）；亦可覆写 `spools[]`（1-based `{slot, name, material, color_hex, opacity}`）、`strategy`（如 `face_down_flush` / `multi_nozzle`）与 `dfm_checklist[]`。存在时自动在 `guide/manufacturing.html` 第 `02` 节顶部点亮打印机能力卡与可视化料槽色卡；若含半透明料槽则自动附加防透壁/防串色提醒。
+- `manufacturing_plan.print_plates` (`list[dict]`)：原生 `.3mf` 多色/多件按盘打印工作台（每盘含 `plate`、`name`、`file_3mf`、`strategy`、`slots_used[]`、`filament_g`、`purge_waste_g`、`swaps`、`print_time`、`first_layer_sequence`、`note`）。存在时优先于散装 STL 展示于 `manufacturing.html` 与批次 A 路线图，并在主驾驶舱 `06` 节自动归入 `01 · 3D 打印件（.3mf 装配体 / STL）` 交付组。
+
 ## 统一章节序列（v2.2 · Stage 0 选型工作台 + 制造就绪门控 + COTS 3D 实模 + 2D/3D 物理接线 + 独立离线子页）
 
 | 编号 | 章节名称 | 绑定 Manifest 字段 | 渲染策略 |
