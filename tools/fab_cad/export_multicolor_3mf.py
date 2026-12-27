@@ -2,7 +2,7 @@
 """Zero-Dependency Multi-Color `.3mf` Assembly Exporter, Printer Preset Catalog & Strategy Router (RES-0028 / RES-0029).
 
 Provides three deterministic Stage 0 / Stage 3 capabilities using Python stdlib only:
-  1. `PrinterProfile`, `SpoolSlot` & `PRINTER_PRESETS` (18 mainstream & 2025-2026 printers across
+  1. `PrinterProfile`, `SpoolSlot` & `PRINTER_PRESETS` (22 mainstream & 2025-2026 printers across
      Bambu Lab, Prusa, Creality, Anycubic, QIDI, Flashforge, Elegoo, Snapmaker, Voron, Sovol)
      with `get_printer_profile()` alias resolution.
   2. `estimate_ams_cost()` & `recommend_multicolor_strategy()`: Quantitative single-nozzle /
@@ -167,6 +167,21 @@ PRINTER_PRESETS: dict[str, PrinterProfile] = {
         pause_gcode="M400 U1",
         swap_time_sec=75.0,
         exclusion_note="Stock hardened steel nozzle; up to 4x AMS 2 Pro + 4x AMS HT (20 slots).",
+    ),
+    "bambu-p3c": PrinterProfile(
+        printer_model="Bambu Lab P3C",
+        brand="Bambu Lab",
+        kinematics="corexy",
+        enclosed=True,
+        active_chamber_temp_c=0,
+        bed_xyz_mm=(256.0, 256.0, 260.0),
+        multicolor_capability="toolchanger",
+        max_slots=7,
+        slicer_preference="bambu",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="M400 U1",
+        swap_time_sec=6.0,
+        exclusion_note="Swaptek 7-slot toolchanger (5x 0.4 mm included, 3.4 s swap / ~0.038 g purge); passive enclosure (300 C nozzle / 110 C bed); manual AMS 3P loading; optional 75 C 2-slot dryer & 2.85 mm TPU 75A tool.",
     ),
     "bambu-h2d": PrinterProfile(
         printer_model="Bambu Lab H2D",
@@ -424,6 +439,7 @@ _PRESET_ALIASES: dict[str, str] = {
     "a1mini": "bambu-a1-mini",
     "p1s": "bambu-p1s",
     "p2s": "bambu-p2s",
+    "p3c": "bambu-p3c",
     "h2d": "bambu-h2d",
     "h2c": "bambu-h2c",
     "h3c": "bambu-h3c",

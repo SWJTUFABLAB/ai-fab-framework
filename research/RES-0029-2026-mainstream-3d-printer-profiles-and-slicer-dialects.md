@@ -24,7 +24,7 @@ last_verified: 2026-12-27
    - Flashforge AD5M / AD5M Pro / AD5X 原厂固件：**`M25`**（忽略 `M600` / `M0`）；
    - Klipper 系（Creality K2/Hi/K1、QIDI、Voron、Sovol SV08、Snapmaker U1）：**`PAUSE`**（部分含 `M600` 宏别名）；
    - Prusa / Anycubic / Elegoo Centauri Carbon：**`M600`**（Elegoo CC 原厂固件 `PAUSE`/`M25` 存在挂死 Bug）。
-3. **2025–2026 换头机 / 多热端普及改写多色路由阈值**：Bambu Lab **H2D**（双喷嘴）、**H2C**（Vortek 7 喷嘴）、**H3C**（Swaptek 9 工具头，**3.4 s** 换头 / `0.038 g` 废料，2026-11 发布）、Prusa **CORE One+ & Bondtech INDX**（4/8 无线感应被动喷嘴，~12–14 s）、**Prusa XL+**（5 头）、**Snapmaker U1**（4 工具头，**<5 s** 换头，$899，2026-04 现货）大幅消除了单喷嘴冲刷废料，路由器对 `toolchanger` / `dual_nozzle` 机型应自动放宽换色上限。
+3. **2025–2026 换头机 / 多热端普及改写多色路由阈值**：Bambu Lab **H2D**（双喷嘴）、**H2C**（Vortek 7 喷嘴）、**H3C**（Swaptek 9 工具头，**3.4 s** 换头 / `0.038 g` 废料，2026-11 发布）、**P3C**（Swaptek 7 工具头，标配 5 颗、$1,149，2026-11-24 发布，同款 3.4 s / ~6 s 低废料）、Prusa **CORE One+ & Bondtech INDX**（4/8 无线感应被动喷嘴，~12–14 s）、**Prusa XL+**（5 头）、**Snapmaker U1**（4 工具头，**<5 s** 换头，$899，2026-04 现货）大幅消除了单喷嘴冲刷废料，路由器对 `toolchanger` / `dual_nozzle` 机型应自动放宽换色上限。
 4. **生命周期更新（截至 2026-12）**：Bambu Lab **X1C / X1E** 已于 2026-03-31 停产（由 **P2S** / **X2D** / **H 系列**接替）；Anycubic 初代 Kobra 3 / K3 Max 与 QIDI Q1 Pro 已停产（由 **Kobra 3 V2** / **K3 Max V2** 与 **QIDI Q2** 接替）。
 
 ---
@@ -37,6 +37,7 @@ last_verified: 2026-12-27
 | **Bambu Lab A1**（在售） | 龙门架，开放式 | `256×256×256` | AMS lite，**4 槽上限** | 单喷嘴切料冲刷，~60–100 s/次（优化后 45–60 s） | PLA / PETG / TPU / PVA（100 °C 热床） | Bambu Studio (`bambu_bbs`) | `M400 U1` | AMS lite 开放吸湿；高瘦件受 Y 轴热床惯性限制 |
 | **Bambu Lab P1S**（旧款，P2S 接替） | CoreXY，被动封箱 | `256×256×256`（左前切刀禁区 `18×28 mm`） | AMS / AMS 2 Pro，最高 **16 槽** | 单喷嘴切料冲刷，~90–100 s/次，废料高 | PLA / PETG / TPU / ABS / ASA / PA / PC（标配不锈钢喷嘴，CF 需升级） | Bambu Studio (`bambu_bbs`) | `M400 U1` | 须避开左前 `18×28 mm` 切刀禁区；无主动加热腔 |
 | **Bambu Lab P2S**（2025-10 发布，主力中端） | CoreXY，被动封箱（~50 °C） | `256×256×256` | 4×AMS 2 Pro + 4×AMS HT，最高 **20 槽** | 单喷嘴切料冲刷（AMS 2 Pro 提速） | 全系含 **CF/GF**（标配硬化钢喷嘴、110 °C 热床、40 mm³/s） | Bambu Studio (`bambu_bbs`) | `M400 U1` | 被动腔温非主动加热；1080p 30fps 摄像头 + 碳滤 |
+| **Bambu Lab P3C**（Swaptek，2026-11-24 发布，$1,149） | CoreXY，被动封箱（无主动腔温，H11 HEPA + 碳滤） | `256×256×260` | **7 工具头位**（标配 5×0.4 mm，预留 2 位）+ 内置 **AMS 3P**（可扩展至 22 色） | 真换头机：**3.4 s** 换头 / **~6 s** 换料，**~0.038 g/次近零废料**，支持混口径与 CMYKW | PLA / PETG / TPU（可选 2.85 mm 75A 头）/ ABS / ASA / PA / PC / PPA / CF-GF（300 °C 硬化喷嘴、110 °C 热床、40 mm³/s） | Bambu Studio (`bambu_bbs`) | `M400 U1` | AMS 3P 需手动上/退料（区别于 H3C 自动上下料）；无主动加热腔与工具头摄像头；可选 75 °C 双槽烘干模块与 CraftTool |
 | **Bambu Lab H2D**（2025 上市，双喷嘴） | CoreXY，**65 °C 主动加热腔** | 单头 `325×320×325`；**双头交集 `300×320×320`**（部分表列 `325` Z）；双头合集 `350×320×325` | 双喷嘴 + 多台 AMS 2 Pro / HT | 左右喷嘴机械切换 **~14 s**（双色低废料）；同喷嘴 AMS 换色仍高废料 | 全工程料含 PPA-CF / PPS-CF（350 °C 硬化喷嘴、120 °C 热床） | Bambu Studio (`bambu_bbs`) | `M400 U1` | **非对称双喷嘴有效区**：双料打印 X 上限缩至 `300 mm`（保守 Z 取 `320 mm`） |
 | **Bambu Lab H2C**（Vortek，2025-11 发布） | CoreXY，**65 °C 主动加热腔** | 左 `325×320×325` / 右 `305×320×325` / 双头交集 `300×320×325` | **7 喷嘴**（1 左 + 6 右 Vortek 热端架）+ AMS | 换热端 ~38–45 s，左右切 ~14 s，**架内极低废料** | 全工程料至 350 °C（全 7 颗硬化喷嘴） | Bambu Studio (`bambu_bbs`) | `M400 U1` | 右喷嘴有效 X 缩至 `305 mm`；仅 Wi-Fi 无网口 |
 | **Bambu Lab H3C**（Swaptek，2026-11 发布） | CoreXY，**65 °C 主动加热腔** | `330×320×325` | **9 独立工具头** + 内置 AMS 3H（扩展至 24 卷） | 真换头机：**3.4 s** 换头 / **~6 s** 换料，**~0.038 g/次近零废料** | 全工程料至 350 °C + 专用 2.85 mm 软 TPU（至 Shore 75A） | Bambu Studio (`bambu_bbs`) | `M400 U1` | 8 号烘干槽标配 2.85 mm TPU 头；仅 Wi-Fi 6；峰值 1,850 W |
@@ -86,16 +87,16 @@ last_verified: 2026-12-27
 ## 5. 架构落地：`PRINTER_PRESETS` 与双写 `.3mf` 导出器
 
 上述调研已全部编码落地至 `tools/fab_cad/export_multicolor_3mf.py`：
-1. **`PRINTER_PRESETS`（18 款主流与 2025–2026 热门机型）** + `get_printer_profile()` 别名解析（如 `"a1"`, `"p2s"`, `"h2d"`, `"h3c"`, `"core-one-indx"`, `"k2-plus"`, `"kobra-3-v2"`, `"kobra-s1"`, `"qidi-q2"`, `"ad5x"`, `"cc2"`, `"snapmaker-u1"`, `"voron-2.4-350"` 等）。
+1. **`PRINTER_PRESETS`（22 款主流与 2025–2026 热门机型）** + `get_printer_profile()` 别名解析（如 `"a1"`, `"p2s"`, `"p3c"`, `"h2d"`, `"h3c"`, `"core-one-indx"`, `"k2-plus"`, `"kobra-3-v2"`, `"kobra-s1"`, `"qidi-q2"`, `"ad5x"`, `"cc2"`, `"snapmaker-u1"`, `"voron-2.4-350"` 等）。
 2. **`.3mf` 双写方言支持（`three_mf_dialect = "bambu_bbs" | "prusa_slic3rpe" | "dual"`）**：针对 Prusa 系列或跨切片器通用包，自动同步写入 `Metadata/Slic3r_PE_model.config`，实现一份 `.3mf` 覆盖九大切片器。
-3. **机型感知路由器升级**：自动检查 H2D 双喷嘴交集有效区（`300×320×320 mm`）、按机型输出准确暂停码（`M400 U1` / `M25` / `PAUSE` / `M600`）、对开放式机台拦截 ABS/ASA/PA/PC 翘边风险、对真换头机（H3C / Snapmaker U1 / Prusa XL+ / CORE One+ INDX）自动走低废料 `multi_nozzle` 通道。
+3. **机型感知路由器升级**：自动检查 H2D 双喷嘴交集有效区（`300×320×320 mm`）、按机型输出准确暂停码（`M400 U1` / `M25` / `PAUSE` / `M600`）、对开放式机台拦截 ABS/ASA/PA/PC 翘边风险、对真换头机（P3C / H3C / Snapmaker U1 / Prusa XL+ / CORE One+ INDX）自动走低废料 `multi_nozzle` 通道。
 
 ---
 
 ## 6. 参考来源（已核验）
 
 - Bambu Lab A1 / A1 mini / H2D / P2S / X1 EOL: `https://bambulab.com/en/a1/tech-specs`, `https://bambulab.com/en/a1-mini/tech-specs`, `https://bambulab.com/en-us/h2d/tech-specs`, `https://bambulab.com/en-in/support/buying-guide?page=6&id=904691763439546368`, `https://blog.bambulab.com/the-x1-series-is-eol-the-standard-it-set-will-remain-forever/`
-- Bambu Lab H2C / H3C (2025–2026): `https://3dprint.com/322174/bambu-releases-h2c-with-vortek-system-upgrade/`, `https://www.congeriem.com/blog/blog-bambu-lab-h3c-price-specs`
+- Bambu Lab P3C / H2C / H3C (2025–2026): `https://bambulab.com/en-us/p3c/specs`, `https://blog.bambulab.com/bambu-lab-p3c-brings-home-its-h3c-technology-at-half-the-price/`, `https://3dprint.com/322174/bambu-releases-h2c-with-vortek-system-upgrade/`, `https://www.congeriem.com/blog/blog-bambu-lab-h3c-price-specs`
 - Prusa MK4S / CORE One+ / Bondtech INDX / XL+: `https://www.prusa3d.com/product/prusa-core-one/`, `https://www.prusa3d.com/p/bondtech-indx/`, `https://www.prusa3d.com/product/original-prusa-xl-single-toolhead-3d-printer-4/`, `https://3mftostl.io/blog/prusaslicer-project-3mf/`
 - Creality K2 Series / Hi / K1C & CFS / CFS 2: `https://www.creality.com/eu/products/k2-series-3d-printer`, `https://3dphub.net/learn/creality-cfs-vs-cfs-c-vs-cfs-2`, `https://github.com/KeWang0622/creality-print-skill/blob/main/SKILL.md`
 - Anycubic Kobra 3 V2 / K3 Max V2 / Kobra S1 & ACE 2 Pro: `https://ca.anycubic.com/products/kobra-3-v2`, `https://us.anycubic3d.com/products/ace-2-pro`, `https://github.com/ANYCUBIC-3D/AnycubicSlicerNext`

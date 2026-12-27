@@ -128,8 +128,15 @@ class TestMulticolor3MFExporter(unittest.TestCase):
                 self.assertEqual(vols[1].find("./metadata[@key='extruder']").attrib["value"], "2")
 
     def test_printer_presets_catalog_and_aliases(self) -> None:
-        self.assertGreaterEqual(len(PRINTER_PRESETS), 20)
+        self.assertGreaterEqual(len(PRINTER_PRESETS), 22)
         self.assertEqual(get_printer_profile("a1").printer_model, "Bambu Lab A1")
+        p3c = get_printer_profile("p3c")
+        self.assertEqual(p3c.printer_model, "Bambu Lab P3C")
+        self.assertEqual(p3c.bed_xyz_mm, (256.0, 256.0, 260.0))
+        self.assertEqual(p3c.multicolor_capability, "toolchanger")
+        self.assertEqual(p3c.max_slots, 7)
+        self.assertEqual(p3c.active_chamber_temp_c, 0)
+        self.assertEqual(p3c.pause_gcode, "M400 U1")
         self.assertEqual(get_printer_profile("h3c").pause_gcode, "M400 U1")
         self.assertEqual(get_printer_profile("ad5x").pause_gcode, "M25")
         self.assertEqual(get_printer_profile("k2-plus").pause_gcode, "PAUSE")
