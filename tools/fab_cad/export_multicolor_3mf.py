@@ -887,26 +887,213 @@ def _build_root_rels_xml() -> str:
     )
 
 
-def _build_3dmodel_xml(
-    parts: Sequence[MeshPart],
-    spools: Sequence[SpoolSlot],
+@dataclass
+class PlateObject:
+    """One independent top-level build-plate object (single mesh or co-registered multi-color assembly)."""
+
+    name: str
+    parts: list[MeshPart]
+    bed_xy_mm: tuple[float, float] | None = None  # optional explicit center (x, y) on bed; None = auto-place
+    drop_to_bed: bool = True  # shift min_z -> 0.0
+
+
+def transform_mesh_part(
+    part: MeshPart,
     *,
-    assembly_name: str,
-    assembly_id: int,
+    rotate_xyz_deg: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    translate_xyz: tuple[float, float, float] = (0.0, 0.0, 0.0),
+) -> MeshPart:
+    """Rotate (Rx -> Ry -> Rz, degrees) and translate a MeshPart, returning a new MeshPart."""
+    rx, ry, rz = (math.radians(a) for a in rotate_xyz_deg)
+    cx, sx = math.cos(rx), math.sin(rx)
+    cy, sy = math.cos(ry), math.sin(ry)
+    cz, sz = math.cos(rz), math.sin(rz)
+    tx, ty, tz = translate_xyz
+
+    new_verts: list[tuple[float, float, float]] = []
+    for x, y, z in part.vertices:
+        y1 = y * cx - z * sx
+        z1 = y * sx + z * cx
+        x1 = x
+        x2 = x1 * cy + z1 * sy
+        z2 = -x1 * sy + z1 * cy
+        y2 = y1
+        x3 = x2 * cz - y2 * sz
+        y3 = x2 * sz + y2 * cz
+        z3 = z2
+        new_verts.append((round(x3 + tx, 5), round(y3 + ty, 5), round(z3 + tz, 5)))
+    return MeshPart(
+        name=part.name,
+        extruder=part.extruder,
+        vertices=new_verts,
+        triangles=list(part.triangles),
+    )
+
+
+def _rasterize_xy_footprint(
+    parts: Sequence[MeshPart],
+    *,
+    cell_mm: float = 2.0,
+) -> tuple[tuple[float, float, float], tuple[float, float, float], set[tuple[int, int]]]:
+    """Rasterize XY triangle projections of parts into relative integer grid cells around bmin."""
+    bmin, bmax = _compute_combined_bbox(parts)
+    x0, y0 = bmin[0], bmin[1]
+    cells: set[tuple[int, int]] = set()
+    inv = 1.0 / cell_mm
+    for p in parts:
+        verts = p.vertices
+        for i0, i1, i2 in p.triangles:
+            ax, ay = verts[i0][0], verts[i0][1]
+            bx, by = verts[i1][0], verts[i1][1]
+            cx, cy = verts[i2][0], verts[i2][1]
+            gx0 = int(math.floor((min(ax, bx, cx) - x0) * inv))
+            gx1 = int(math.floor((max(ax, bx, cx) - x0) * inv))
+            gy0 = int(math.floor((min(ay, by, cy) - y0) * inv))
+            gy1 = int(math.floor((max(ay, by, cy) - y0) * inv))
+            if (gx1 - gx0 + 1) * (gy1 - gy0 + 1) <= 9:
+                for gx in range(gx0, gx1 + 1):
+                    for gy in range(gy0, gy1 + 1):
+                        cells.add((gx, gy))
+            else:
+                den = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+                if abs(den) < 1e-9:
+                    for gx in range(gx0, gx1 + 1):
+                        for gy in range(gy0, gy1 + 1):
+                            cells.add((gx, gy))
+                else:
+                    inv_den = 1.0 / den
+                    for gx in range(gx0, gx1 + 1):
+                        px = x0 + (gx + 0.5) * cell_mm
+                        for gy in range(gy0, gy1 + 1):
+                            py = y0 + (gy + 0.5) * cell_mm
+                            l1 = ((by - cy) * (px - cx) + (cx - bx) * (py - cy)) * inv_den
+                            l2 = ((cy - ay) * (px - cx) + (ax - cx) * (py - cy)) * inv_den
+                            l3 = 1.0 - l1 - l2
+                            if l1 >= -0.05 and l2 >= -0.05 and l3 >= -0.05:
+                                cells.add((gx, gy))
+    return bmin, bmax, cells
+
+
+def _dilate_cells(cells: set[tuple[int, int]], radius_cells: int) -> set[tuple[int, int]]:
+    if radius_cells <= 0 or not cells:
+        return set(cells)
+    offsets = [
+        (dx, dy)
+        for dx in range(-radius_cells, radius_cells + 1)
+        for dy in range(-radius_cells, radius_cells + 1)
+        if dx * dx + dy * dy <= radius_cells * radius_cells + 1
+    ]
+    out: set[tuple[int, int]] = set()
+    for gx, gy in cells:
+        for dx, dy in offsets:
+            out.add((gx + dx, gy + dy))
+    return out
+
+
+def _auto_place_plate_objects(
+    objects: Sequence[PlateObject],
+    *,
     bed_xy_mm: tuple[float, float],
     center_on_bed: bool = True,
-    application_tag: str = "BambuStudio-02.06.00.51",
-) -> str:
-    bmin, bmax = _compute_combined_bbox(parts)
-    if center_on_bed:
+    part_gap_mm: float = 8.0,
+    edge_margin_mm: float = 5.0,
+    cell_mm: float = 2.0,
+) -> list[dict[str, Any]]:
+    """Compute non-overlapping (tx, ty, tz) build-plate placements for each PlateObject."""
+    bed_w, bed_h = bed_xy_mm
+    gap_cells = max(1, int(math.ceil(part_gap_mm / cell_mm)))
+    occupied: set[tuple[int, int]] = set()
+    placements: list[dict[str, Any]] = []
+    overflow_x = bed_w + 15.0
+
+    for idx, obj in enumerate(objects):
+        bmin, bmax, rel_cells = _rasterize_xy_footprint(obj.parts, cell_mm=cell_mm)
+        sx = bmax[0] - bmin[0]
+        sy = bmax[1] - bmin[1]
+        sz = bmax[2] - bmin[2]
         cx = (bmin[0] + bmax[0]) * 0.5
         cy = (bmin[1] + bmax[1]) * 0.5
-        tx = round(bed_xy_mm[0] * 0.5 - cx, 4)
-        ty = round(bed_xy_mm[1] * 0.5 - cy, 4)
-        tz = round(-bmin[2], 4)
-    else:
-        tx, ty, tz = 0.0, 0.0, 0.0
+        tz = round(-bmin[2], 4) if obj.drop_to_bed else 0.0
 
+        placed_on_bed = True
+        if obj.bed_xy_mm is not None:
+            tx = round(obj.bed_xy_mm[0] - cx, 4)
+            ty = round(obj.bed_xy_mm[1] - cy, 4)
+            wx0, wy0 = bmin[0] + tx, bmin[1] + ty
+            placed_on_bed = (
+                wx0 >= -0.5 and wy0 >= -0.5 and (wx0 + sx) <= bed_w + 0.5 and (wy0 + sy) <= bed_h + 0.5
+            )
+        elif idx == 0:
+            if center_on_bed:
+                tx = round(bed_w * 0.5 - cx, 4)
+                ty = round(bed_h * 0.5 - cy, 4)
+            else:
+                tx, ty = 0.0, 0.0
+            wx0, wy0 = bmin[0] + tx, bmin[1] + ty
+            placed_on_bed = (
+                wx0 >= -0.5 and wy0 >= -0.5 and (wx0 + sx) <= bed_w + 0.5 and (wy0 + sy) <= bed_h + 0.5
+            )
+        else:
+            min_gx = int(math.ceil(edge_margin_mm / cell_mm))
+            max_gx = int(math.floor((bed_w - edge_margin_mm - sx) / cell_mm))
+            min_gy = int(math.ceil(edge_margin_mm / cell_mm))
+            max_gy = int(math.floor((bed_h - edge_margin_mm - sy) / cell_mm))
+            best: tuple[float, int, int] | None = None
+            target_cx, target_cy = bed_w * 0.5, bed_h * 0.5
+            step = 2
+            if max_gx >= min_gx and max_gy >= min_gy:
+                for ox in range(min_gx, max_gx + 1, step):
+                    for oy in range(min_gy, max_gy + 1, step):
+                        collision = False
+                        for rx, ry in rel_cells:
+                            if (ox + rx, oy + ry) in occupied:
+                                collision = True
+                                break
+                        if not collision:
+                            cand_cx = ox * cell_mm + sx * 0.5
+                            cand_cy = oy * cell_mm + sy * 0.5
+                            dist2 = (cand_cx - target_cx) ** 2 + (cand_cy - target_cy) ** 2
+                            if best is None or dist2 < best[0]:
+                                best = (dist2, ox, oy)
+            if best is not None:
+                _, best_ox, best_oy = best
+                tx = round(best_ox * cell_mm - bmin[0], 4)
+                ty = round(best_oy * cell_mm - bmin[1], 4)
+                placed_on_bed = True
+            else:
+                tx = round(overflow_x - bmin[0], 4)
+                ty = round(bed_h * 0.5 - cy, 4)
+                overflow_x += sx + part_gap_mm
+                placed_on_bed = False
+
+        ox_cells = int(round((bmin[0] + tx) / cell_mm))
+        oy_cells = int(round((bmin[1] + ty) / cell_mm))
+        shifted = {(ox_cells + rx, oy_cells + ry) for rx, ry in rel_cells}
+        occupied.update(_dilate_cells(shifted, gap_cells))
+
+        placements.append({
+            "name": obj.name,
+            "tx": tx,
+            "ty": ty,
+            "tz": tz,
+            "size_xyz_mm": [round(sx, 3), round(sy, 3), round(sz, 3)],
+            "bed_center_xy_mm": [round(cx + tx, 2), round(cy + ty, 2)],
+            "placed_on_bed": placed_on_bed,
+            "part_count": len(obj.parts),
+        })
+
+    return placements
+
+
+def _build_3dmodel_xml_multi(
+    objects: Sequence[PlateObject],
+    placements: Sequence[dict[str, Any]],
+    spools: Sequence[SpoolSlot],
+    *,
+    title: str,
+    application_tag: str = "BambuStudio-02.06.00.51",
+) -> tuple[str, list[dict[str, Any]]]:
+    """Build `3D/3dmodel.model` supporting one or more independent top-level PlateObjects."""
     lines: list[str] = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<model unit="millimeter" xml:lang="en-US" '
@@ -914,7 +1101,7 @@ def _build_3dmodel_xml(
         'xmlns:BambuStudio="http://schemas.bambulab.com/package/2021">',
         f'  <metadata name="Application">{_xml_escape(application_tag)}</metadata>',
         '  <metadata name="BambuStudio:3mfVersion">1</metadata>',
-        f'  <metadata name="Title">{_xml_escape(assembly_name)}</metadata>',
+        f'  <metadata name="Title">{_xml_escape(title)}</metadata>',
         '  <resources>',
         '    <basematerials id="1">',
     ]
@@ -926,65 +1113,86 @@ def _build_3dmodel_xml(
         )
     lines.append('    </basematerials>')
 
-    for idx, part in enumerate(parts, start=2):
-        mat_idx = max(0, min(len(spools) - 1, part.extruder - 1))
-        lines.append(
-            f'    <object id="{idx}" type="model" name="{_xml_escape(part.name)}" '
-            f'pid="1" pindex="{mat_idx}">'
-        )
-        lines.append('      <mesh>')
-        lines.append('        <vertices>')
-        for x, y, z in part.vertices:
-            lines.append(f'          <vertex x="{x:g}" y="{y:g}" z="{z:g}"/>')
-        lines.append('        </vertices>')
-        lines.append('        <triangles>')
-        for v1, v2, v3 in part.triangles:
-            lines.append(f'          <triangle v1="{v1}" v2="{v2}" v3="{v3}"/>')
-        lines.append('        </triangles>')
-        lines.append('      </mesh>')
-        lines.append('    </object>')
+    next_id = 2
+    object_records: list[dict[str, Any]] = []
+    for obj, plc in zip(objects, placements):
+        part_ids: list[tuple[int, MeshPart]] = []
+        for part in obj.parts:
+            pid = next_id
+            next_id += 1
+            mat_idx = max(0, min(len(spools) - 1, part.extruder - 1))
+            lines.append(
+                f'    <object id="{pid}" type="model" name="{_xml_escape(part.name)}" '
+                f'pid="1" pindex="{mat_idx}">'
+            )
+            lines.append('      <mesh>')
+            lines.append('        <vertices>')
+            for x, y, z in part.vertices:
+                lines.append(f'          <vertex x="{x:g}" y="{y:g}" z="{z:g}"/>')
+            lines.append('        </vertices>')
+            lines.append('        <triangles>')
+            for v1, v2, v3 in part.triangles:
+                lines.append(f'          <triangle v1="{v1}" v2="{v2}" v3="{v3}"/>')
+            lines.append('        </triangles>')
+            lines.append('      </mesh>')
+            lines.append('    </object>')
+            part_ids.append((pid, part))
 
-    lines.append(f'    <object id="{assembly_id}" type="model" name="{_xml_escape(assembly_name)}">')
-    lines.append('      <components>')
-    for idx in range(2, 2 + len(parts)):
-        lines.append(f'        <component objectid="{idx}" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>')
-    lines.append('      </components>')
-    lines.append('    </object>')
+        asm_id = next_id
+        next_id += 1
+        lines.append(f'    <object id="{asm_id}" type="model" name="{_xml_escape(obj.name)}">')
+        lines.append('      <components>')
+        for pid, _ in part_ids:
+            lines.append(f'        <component objectid="{pid}" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>')
+        lines.append('      </components>')
+        lines.append('    </object>')
+        object_records.append({
+            "assembly_id": asm_id,
+            "name": obj.name,
+            "part_ids": part_ids,
+            "placement": plc,
+        })
+
     lines.append('  </resources>')
     lines.append('  <build>')
-    lines.append(
-        f'    <item objectid="{assembly_id}" transform="1 0 0 0 1 0 0 0 1 {tx:g} {ty:g} {tz:g}"/>'
-    )
+    for rec in object_records:
+        plc = rec["placement"]
+        lines.append(
+            f'    <item objectid="{rec["assembly_id"]}" '
+            f'transform="1 0 0 0 1 0 0 0 1 {plc["tx"]:g} {plc["ty"]:g} {plc["tz"]:g}"/>'
+        )
     lines.append('  </build>')
     lines.append('</model>')
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines) + "\n", object_records
 
 
-def _build_model_settings_xml(
-    parts: Sequence[MeshPart],
+def _build_model_settings_xml_multi(
+    object_records: Sequence[dict[str, Any]],
     *,
-    assembly_name: str,
-    assembly_id: int,
     plate_name: str = "Plate 1",
 ) -> str:
-    """Build Bambu/Orca/Creality/Anycubic/QIDI `Metadata/model_settings.config`."""
-    root_extruder = parts[0].extruder if parts else 1
+    """Build Bambu/Orca/Creality/Anycubic/QIDI `Metadata/model_settings.config` for 1+ objects."""
     lines: list[str] = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<config>',
-        f'  <object id="{assembly_id}">',
-        f'    <metadata key="name" value="{_xml_escape(assembly_name)}"/>',
-        f'    <metadata key="extruder" value="{root_extruder}"/>',
     ]
-    for idx, part in enumerate(parts, start=2):
+    for rec in object_records:
+        part_ids: list[tuple[int, MeshPart]] = rec["part_ids"]
+        root_extruder = part_ids[0][1].extruder if part_ids else 1
         lines.extend([
-            f'    <part id="{idx}" subtype="normal_part">',
-            f'      <metadata key="name" value="{_xml_escape(part.name)}"/>',
-            f'      <metadata key="extruder" value="{part.extruder}"/>',
-            '    </part>',
+            f'  <object id="{rec["assembly_id"]}">',
+            f'    <metadata key="name" value="{_xml_escape(rec["name"])}"/>',
+            f'    <metadata key="extruder" value="{root_extruder}"/>',
         ])
+        for pid, part in part_ids:
+            lines.extend([
+                f'    <part id="{pid}" subtype="normal_part">',
+                f'      <metadata key="name" value="{_xml_escape(part.name)}"/>',
+                f'      <metadata key="extruder" value="{part.extruder}"/>',
+                '    </part>',
+            ])
+        lines.append('  </object>')
     lines.extend([
-        '  </object>',
         '  <plate>',
         '    <metadata key="plater_id" value="1"/>',
         f'    <metadata key="plater_name" value="{_xml_escape(plate_name)}"/>',
@@ -995,35 +1203,33 @@ def _build_model_settings_xml(
     return "\n".join(lines) + "\n"
 
 
-def _build_slic3r_pe_model_xml(
-    parts: Sequence[MeshPart],
-    *,
-    assembly_name: str,
-    assembly_id: int,
+def _build_slic3r_pe_model_xml_multi(
+    object_records: Sequence[dict[str, Any]],
 ) -> str:
-    """Build PrusaSlicer `Metadata/Slic3r_PE_model.config` for cross-slicer `dual`/`prusa_slic3rpe` export."""
+    """Build PrusaSlicer `Metadata/Slic3r_PE_model.config` for 1+ top-level objects."""
     lines: list[str] = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<config>',
-        f'  <object id="{assembly_id}" instances_count="1">',
-        f'    <metadata type="object" key="name" value="{_xml_escape(assembly_name)}"/>',
     ]
-    tri_offset = 0
-    for part in parts:
-        first_id = tri_offset
-        last_id = tri_offset + len(part.triangles) - 1
-        tri_offset += len(part.triangles)
+    for rec in object_records:
         lines.extend([
-            f'    <volume firstid="{first_id}" lastid="{last_id}">',
-            f'      <metadata type="volume" key="name" value="{_xml_escape(part.name)}"/>',
-            '      <metadata type="volume" key="volume_type" value="ModelPart"/>',
-            f'      <metadata type="volume" key="extruder" value="{part.extruder}"/>',
-            '    </volume>',
+            f'  <object id="{rec["assembly_id"]}" instances_count="1">',
+            f'    <metadata type="object" key="name" value="{_xml_escape(rec["name"])}"/>',
         ])
-    lines.extend([
-        '  </object>',
-        '</config>',
-    ])
+        tri_offset = 0
+        for _, part in rec["part_ids"]:
+            first_id = tri_offset
+            last_id = tri_offset + len(part.triangles) - 1
+            tri_offset += len(part.triangles)
+            lines.extend([
+                f'    <volume firstid="{first_id}" lastid="{last_id}">',
+                f'      <metadata type="volume" key="name" value="{_xml_escape(part.name)}"/>',
+                '      <metadata type="volume" key="volume_type" value="ModelPart"/>',
+                f'      <metadata type="volume" key="extruder" value="{part.extruder}"/>',
+                '    </volume>',
+            ])
+        lines.append('  </object>')
+    lines.append('</config>')
     return "\n".join(lines) + "\n"
 
 
@@ -1046,40 +1252,53 @@ def _build_project_settings_json(profile: PrinterProfile, spools: Sequence[Spool
     return json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
 
 
-def export_multicolor_3mf(
-    parts: Sequence[MeshPart],
+def export_plate_3mf(
+    objects: Sequence[PlateObject],
     out_path: Path | str,
     *,
     profile: PrinterProfile = BAMBU_A1_AMS_LITE_DEFAULT,
-    assembly_name: str = "MulticolorAssembly",
     plate_name: str = "Plate 1",
     center_on_bed: bool = True,
     dialect: str | None = None,
+    part_gap_mm: float = 8.0,
 ) -> dict[str, Any]:
-    """Write a native multi-color assembly `.3mf` (`bambu_bbs`, `prusa_slic3rpe`, or `dual`)."""
-    if not parts:
-        raise ValueError("export_multicolor_3mf requires at least one MeshPart.")
+    """Write a native multi-color `.3mf` containing one or more independent bed-placed PlateObjects."""
+    if not objects or any(not o.parts for o in objects):
+        raise ValueError("export_plate_3mf requires at least one non-empty PlateObject.")
 
+    all_parts = [p for obj in objects for p in obj.parts]
     active_dialect = (dialect or profile.three_mf_dialect or "bambu_bbs").lower()
-    max_extruder = max(p.extruder for p in parts)
+    max_extruder = max(p.extruder for p in all_parts)
     spools = list(profile.spools)
     while len(spools) < max_extruder:
         slot_num = len(spools) + 1
         spools.append(SpoolSlot(slot=slot_num, material="PLA", color_hex="#CCCCCC", name=f"Slot {slot_num}"))
 
-    assembly_id = 2 + len(parts)
+    used_slots = sorted({p.extruder for p in all_parts})
+    usable_bed = (
+        profile.dual_nozzle_bed_xyz_mm
+        if (len(used_slots) > 1 and profile.dual_nozzle_bed_xyz_mm is not None)
+        else profile.bed_xyz_mm
+    )
+
+    placements = _auto_place_plate_objects(
+        objects,
+        bed_xy_mm=(usable_bed[0], usable_bed[1]),
+        center_on_bed=center_on_bed,
+        part_gap_mm=part_gap_mm,
+    )
+
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
+    title = objects[0].name
 
     content_types = _build_content_types_xml()
     rels = _build_root_rels_xml()
-    model_xml = _build_3dmodel_xml(
-        parts,
+    model_xml, object_records = _build_3dmodel_xml_multi(
+        objects,
+        placements,
         spools,
-        assembly_name=assembly_name,
-        assembly_id=assembly_id,
-        bed_xy_mm=(profile.bed_xyz_mm[0], profile.bed_xyz_mm[1]),
-        center_on_bed=center_on_bed,
+        title=title,
     )
 
     written_metadata: list[str] = []
@@ -1091,12 +1310,7 @@ def export_multicolor_3mf(
         if active_dialect in ("bambu_bbs", "dual"):
             zf.writestr(
                 "Metadata/model_settings.config",
-                _build_model_settings_xml(
-                    parts,
-                    assembly_name=assembly_name,
-                    assembly_id=assembly_id,
-                    plate_name=plate_name,
-                ),
+                _build_model_settings_xml_multi(object_records, plate_name=plate_name),
             )
             zf.writestr(
                 "Metadata/project_settings.config",
@@ -1107,40 +1321,75 @@ def export_multicolor_3mf(
         if active_dialect in ("prusa_slic3rpe", "dual"):
             zf.writestr(
                 "Metadata/Slic3r_PE_model.config",
-                _build_slic3r_pe_model_xml(
-                    parts,
-                    assembly_name=assembly_name,
-                    assembly_id=assembly_id,
-                ),
+                _build_slic3r_pe_model_xml_multi(object_records),
             )
             written_metadata.append("Metadata/Slic3r_PE_model.config")
 
-    bmin, bmax = _compute_combined_bbox(parts)
-    size_xyz = tuple(round(bmax[i] - bmin[i], 3) for i in range(3))
-    used_slots = sorted({p.extruder for p in parts})
-    usable_bed = (
-        profile.dual_nozzle_bed_xyz_mm
-        if (len(used_slots) > 1 and profile.dual_nozzle_bed_xyz_mm is not None)
-        else profile.bed_xyz_mm
+    primary_size = placements[0]["size_xyz_mm"]
+    all_fit_bed = all(
+        plc["placed_on_bed"] and plc["size_xyz_mm"][2] <= usable_bed[2]
+        for plc in placements
     )
 
     return {
         "ok": True,
         "output_3mf": str(out),
-        "assembly_name": assembly_name,
+        "assembly_name": title,
         "printer_model": profile.printer_model,
         "three_mf_dialect": active_dialect,
         "metadata_files": written_metadata,
-        "part_count": len(parts),
-        "total_triangles": sum(len(p.triangles) for p in parts),
+        "object_count": len(objects),
+        "part_count": len(all_parts),
+        "total_triangles": sum(len(p.triangles) for p in all_parts),
         "used_extruder_slots_1based": used_slots,
-        "size_xyz_mm": list(size_xyz),
-        "fits_bed": (
-            size_xyz[0] <= usable_bed[0]
-            and size_xyz[1] <= usable_bed[1]
-            and size_xyz[2] <= usable_bed[2]
-        ),
+        "size_xyz_mm": primary_size,
+        "fits_bed": all_fit_bed,
+        "objects": [
+            {
+                "name": plc["name"],
+                "part_count": plc["part_count"],
+                "size_xyz_mm": plc["size_xyz_mm"],
+                "bed_center_xy_mm": plc["bed_center_xy_mm"],
+                "placed_on_bed": plc["placed_on_bed"],
+            }
+            for plc in placements
+        ],
     }
+
+
+def export_multicolor_3mf(
+    parts: Sequence[MeshPart],
+    out_path: Path | str,
+    *,
+    profile: PrinterProfile = BAMBU_A1_AMS_LITE_DEFAULT,
+    assembly_name: str = "MulticolorAssembly",
+    plate_name: str = "Plate 1",
+    center_on_bed: bool = True,
+    dialect: str | None = None,
+    separate_parts: Sequence[MeshPart] = (),
+    part_gap_mm: float = 8.0,
+) -> dict[str, Any]:
+    """Write a native multi-color `.3mf` (`bambu_bbs`, `prusa_slic3rpe`, or `dual`).
+
+    `parts` are grouped into one co-registered multi-color assembly object; each item in
+    `separate_parts` is placed on the build plate as its own independent flat-on-bed object.
+    """
+    if not parts:
+        raise ValueError("export_multicolor_3mf requires at least one MeshPart.")
+
+    plate_objects = [PlateObject(name=assembly_name, parts=list(parts))]
+    for sp in separate_parts:
+        plate_objects.append(PlateObject(name=sp.name, parts=[sp]))
+
+    return export_plate_3mf(
+        plate_objects,
+        out_path,
+        profile=profile,
+        plate_name=plate_name,
+        center_on_bed=center_on_bed,
+        dialect=dialect,
+        part_gap_mm=part_gap_mm,
+    )
 
 
 def _parse_part_arg(spec: str) -> tuple[str, Path, int]:
@@ -1161,10 +1410,17 @@ def main(argv: list[str] | None = None) -> int:
     exp = sub.add_parser("export", help="Pack co-registered STLs into one multi-color assembly .3mf")
     exp.add_argument("--out", required=True, help="Output .3mf path")
     exp.add_argument("--part", action="append", required=True, help="Sub-part spec: name=path.stl:slot (1-based)")
+    exp.add_argument(
+        "--separate-part",
+        action="append",
+        default=[],
+        help="Independent bed-placed part spec: name=path.stl:slot (1-based, auto-placed flat on bed)",
+    )
     exp.add_argument("--assembly-name", default="MulticolorAssembly", help="Root assembly name")
     exp.add_argument("--preset", default="bambu-a1", help="Printer preset key/alias (e.g. a1, h2d, k2-plus, core-one)")
     exp.add_argument("--dialect", default=None, choices=("bambu_bbs", "prusa_slic3rpe", "dual"), help="Override 3MF dialect")
     exp.add_argument("--colors", default="", help="Comma-separated hex colors for slots 1..N")
+    exp.add_argument("--part-gap-mm", type=float, default=8.0, help="Clearance gap between separate bed objects (mm)")
 
     rec = sub.add_parser("recommend", help="Recommend multi-color FDM strategy and estimate swap cost")
     rec.add_argument("--preset", default="bambu-a1", help="Printer preset key/alias")
@@ -1219,12 +1475,18 @@ def main(argv: list[str] | None = None) -> int:
         for spec in args.part:
             name, path, slot = _parse_part_arg(spec)
             parts.append(read_stl_mesh(path, name=name, extruder=slot))
+        sep_parts = []
+        for spec in args.separate_part:
+            name, path, slot = _parse_part_arg(spec)
+            sep_parts.append(read_stl_mesh(path, name=name, extruder=slot))
         res = export_multicolor_3mf(
             parts,
             args.out,
             profile=profile,
             assembly_name=args.assembly_name,
             dialect=args.dialect,
+            separate_parts=sep_parts,
+            part_gap_mm=args.part_gap_mm,
         )
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0

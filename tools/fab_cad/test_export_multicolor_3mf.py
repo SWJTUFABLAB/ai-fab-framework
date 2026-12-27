@@ -21,6 +21,7 @@ from tools.fab_cad.export_multicolor_3mf import (
     get_printer_profile,
     read_stl_mesh,
     recommend_multicolor_strategy,
+    transform_mesh_part,
 )
 
 
@@ -221,6 +222,50 @@ class TestMulticolor3MFExporter(unittest.TestCase):
         self.assertEqual(rec.strategy, "m400_layer_swap")
         self.assertEqual(rec.pause_gcode, "M25")
         self.assertEqual(rec.cost_estimate.total_swaps, 2)
+
+    def test_separate_parts_auto_placed_as_independent_bed_objects(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            stl_base = root / "base.stl"
+            stl_inlay = root / "inlay.stl"
+            stl_cover = root / "led_cover.stl"
+            _write_box_binary_stl(stl_base, 0, 0, 0, 100, 50, 10)
+            _write_box_binary_stl(stl_inlay, 10, 10, 0, 40, 30, 0.8)
+            _write_box_binary_stl(stl_cover, 0, 0, 20, 60, 18, 35)
+
+            p_base = read_stl_mesh(stl_base, name="MainBody", extruder=1)
+            p_inlay = read_stl_mesh(stl_inlay, name="Inlay", extruder=3)
+            p_cover = transform_mesh_part(
+                read_stl_mesh(stl_cover, name="LED_Cover", extruder=1),
+                rotate_xyz_deg=(-90, 0, 0),
+            )
+
+            out_3mf = root / "plate_multi_obj.3mf"
+            res = export_multicolor_3mf(
+                [p_base, p_inlay],
+                out_3mf,
+                profile=BAMBU_A1_AMS_LITE_DEFAULT,
+                assembly_name="SwordBody",
+                separate_parts=[p_cover],
+                dialect="dual",
+            )
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["object_count"], 2)
+            self.assertEqual(res["part_count"], 3)
+            self.assertTrue(res["fits_bed"])
+            self.assertEqual(len(res["objects"]), 2)
+            self.assertTrue(all(o["placed_on_bed"] for o in res["objects"]))
+            self.assertNotEqual(res["objects"][0]["bed_center_xy_mm"], res["objects"][1]["bed_center_xy_mm"])
+
+            with zipfile.ZipFile(out_3mf, "r") as zf:
+                ns = {"m": "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
+                model_root = ET.fromstring(zf.read("3D/3dmodel.model"))
+                build_items = model_root.findall("./m:build/m:item", ns)
+                self.assertEqual(len(build_items), 2)
+                ms_root = ET.fromstring(zf.read("Metadata/model_settings.config"))
+                self.assertEqual(len(ms_root.findall("./object")), 2)
+                slic3r_root = ET.fromstring(zf.read("Metadata/Slic3r_PE_model.config"))
+                self.assertEqual(len(slic3r_root.findall("./object")), 2)
 
 
 if __name__ == "__main__":
