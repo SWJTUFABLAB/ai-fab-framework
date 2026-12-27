@@ -29,6 +29,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import xml.etree.ElementTree as ET
 import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -57,15 +58,15 @@ MATERIAL_DENSITY_G_CM3: dict[str, float] = {
 _SEMVER_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 _TIME_TOKEN_RE = re.compile(r"(\d+)\s*([dhms])", re.IGNORECASE)
 _FILAMENT_G_RE = re.compile(
-    r";\s*(?:total\s+)?filament\s+used\s*\[g\]\s*[:=]\s*([0-9]+(?:\.[0-9]+)?)",
+    r";\s*(?:total\s+)?filament\s+(?:used|weight)\s*\[g\]\s*[:=]\s*([0-9.,\s]+)",
     re.IGNORECASE,
 )
 _FILAMENT_MM_RE = re.compile(
-    r";\s*(?:total\s+)?filament\s+used\s*\[mm\]\s*[:=]\s*([0-9]+(?:\.[0-9]+)?)",
+    r";\s*(?:total\s+)?filament\s+(?:used|length)\s*\[mm\]\s*[:=]\s*([0-9.,\s]+)",
     re.IGNORECASE,
 )
 _FILAMENT_CM3_RE = re.compile(
-    r";\s*(?:total\s+)?filament\s+used\s*\[cm3\]\s*[:=]\s*([0-9]+(?:\.[0-9]+)?)",
+    r";\s*(?:total\s+)?filament\s+(?:used|volume)\s*\[cm\^?3\]\s*([:=])\s*([0-9.,\s]+)",
     re.IGNORECASE,
 )
 _PRINT_TIME_RE = re.compile(
@@ -207,8 +208,26 @@ def probe_slicer_cli(manifest_path: Path | None = None) -> SlicerProbe:
     )
 
 
+def _sum_csv_floats(raw: str) -> float | None:
+    vals: list[float] = []
+    for tok in raw.split(","):
+        tok = tok.strip()
+        if not tok:
+            continue
+        try:
+            vals.append(float(tok))
+        except ValueError:
+            continue
+    return round(sum(vals), 3) if vals else None
+
+
 def parse_gcode_metadata(gcode_text: str) -> SliceMetrics:
-    """Parse filament mass, print time, layer count, and support presence from G-code."""
+    """Parse filament mass, print time, layer count, and support presence from G-code.
+
+    Handles both PrusaSlicer `=` scalar lines and Bambu/Orca `:` comma-separated
+    multi-filament totals, including Bambu's mislabelled `total filament volume [cm^3] :`
+    header (values are actually mm^3 and divided by 1000.0; RES-0028 §5.1).
+    """
     header: str | None = None
     for line in gcode_text.splitlines()[:15]:
         s = line.strip()
@@ -216,13 +235,22 @@ def parse_gcode_metadata(gcode_text: str) -> SliceMetrics:
             header = s.lstrip(";").strip()
             break
 
-    def _last_float(pattern: re.Pattern[str]) -> float | None:
+    def _last_csv_sum(pattern: re.Pattern[str]) -> float | None:
         matches = pattern.findall(gcode_text)
-        return round(float(matches[-1]), 3) if matches else None
+        return _sum_csv_floats(matches[-1]) if matches else None
 
-    fil_g = _last_float(_FILAMENT_G_RE)
-    fil_mm = _last_float(_FILAMENT_MM_RE)
-    fil_cm3 = _last_float(_FILAMENT_CM3_RE)
+    fil_g = _last_csv_sum(_FILAMENT_G_RE)
+    fil_mm = _last_csv_sum(_FILAMENT_MM_RE)
+
+    fil_cm3: float | None = None
+    cm3_matches = _FILAMENT_CM3_RE.findall(gcode_text)
+    if cm3_matches:
+        sep, raw_vals = cm3_matches[-1]
+        val = _sum_csv_floats(raw_vals)
+        if val is not None:
+            if sep == ":" and "volume [cm^3]" in gcode_text.lower():
+                val = round(val / 1000.0, 3)
+            fil_cm3 = val
 
     time_matches = _PRINT_TIME_RE.findall(gcode_text)
     time_str = time_matches[-1].strip() if time_matches else None
@@ -231,7 +259,8 @@ def parse_gcode_metadata(gcode_text: str) -> SliceMetrics:
     layer_matches = _LAYER_COUNT_RE.findall(gcode_text)
     layer_count = int(layer_matches[-1]) if layer_matches else None
 
-    lh_val = _last_float(_LAYER_HEIGHT_RE)
+    lh_matches = _LAYER_HEIGHT_RE.findall(gcode_text)
+    lh_val = round(float(lh_matches[-1]), 3) if lh_matches else None
 
     support_blocks = len(_SUPPORT_TYPE_RE.findall(gcode_text))
 
@@ -247,6 +276,65 @@ def parse_gcode_metadata(gcode_text: str) -> SliceMetrics:
         support_toolpath_blocks=support_blocks,
         slicer_header=header,
     )
+
+
+def parse_3mf_slice_info(three_mf_path: Path | str) -> dict[str, Any]:
+    """Parse `Metadata/slice_info.config` from a sliced Bambu/Orca `.gcode.3mf` (RES-0028 §5.1)."""
+    zpath = Path(three_mf_path)
+    with zipfile.ZipFile(zpath, "r") as zf:
+        if "Metadata/slice_info.config" not in zf.namelist():
+            return {"ok": False, "error": "Metadata/slice_info.config not found (unsliced .3mf?)"}
+        raw_xml = zf.read("Metadata/slice_info.config")
+
+    root = ET.fromstring(raw_xml)
+    plates: list[dict[str, Any]] = []
+    total_time_sec = 0.0
+    total_weight_g = 0.0
+    any_outside_bed = False
+
+    for plate_el in root.findall("./plate"):
+        meta = {
+            m.attrib.get("key", ""): m.attrib.get("value", "")
+            for m in plate_el.findall("./metadata")
+        }
+        pred_sec = float(meta["prediction"]) if meta.get("prediction") else 0.0
+        weight_g = float(meta["weight"]) if meta.get("weight") else 0.0
+        outside = meta.get("outside", "").lower() in ("true", "1")
+        support_used = meta.get("support_used", "").lower() in ("true", "1")
+
+        filaments: list[dict[str, Any]] = []
+        for fel in plate_el.findall("./filament"):
+            filaments.append({
+                "slot_1based": int(fel.attrib.get("id", "0") or 0),
+                "type": fel.attrib.get("type", ""),
+                "color": fel.attrib.get("color", ""),
+                "used_g": float(fel.attrib.get("used_g", "0") or 0.0),
+                "used_m": float(fel.attrib.get("used_m", "0") or 0.0),
+                "used_for_object": fel.attrib.get("used_for_object", "").lower() in ("true", "1"),
+                "used_for_support": fel.attrib.get("used_for_support", "").lower() in ("true", "1"),
+            })
+
+        total_time_sec += pred_sec
+        total_weight_g += weight_g
+        any_outside_bed = any_outside_bed or outside
+        plates.append({
+            "index": int(meta.get("index", str(len(plates) + 1)) or (len(plates) + 1)),
+            "prediction_sec": round(pred_sec, 1),
+            "weight_g": round(weight_g, 2),
+            "outside_bed": outside,
+            "support_used": support_used,
+            "printer_model_id": meta.get("printer_model_id", ""),
+            "filaments": filaments,
+        })
+
+    return {
+        "ok": True,
+        "plate_count": len(plates),
+        "total_prediction_sec": round(total_time_sec, 1),
+        "total_weight_g": round(total_weight_g, 2),
+        "any_outside_bed": any_outside_bed,
+        "plates": plates,
+    }
 
 
 def _extract_gcode_from_output(output_dir: Path) -> tuple[str | None, Path | None]:
