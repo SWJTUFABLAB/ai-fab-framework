@@ -229,6 +229,23 @@ class TestCotsMountGate(unittest.TestCase):
         self.assertEqual(missing_ret["status"], "FAIL")
         self.assertTrue(any("COTS-RETENTION-01" in e for e in missing_ret["errors"]))
 
+        # 3b. slide_slot with excessive clamping_gap_mm or missing front support -> FAIL
+        rattle_gap = check_cots_mount_spec({
+            "modules": [{
+                "instance_id": "led_stick",
+                "cots_id": "grove-rgb-led-stick",
+                "mode": "slide_slot",
+                "retainer_part": "tip-retainer.stl",
+                "clamping_gap_mm": 12.65,
+                "has_front_support": False,
+            }]
+        }, cockpit_manifest=manifest)
+        self.assertEqual(rattle_gap["status"], "FAIL")
+        self.assertGreaterEqual(
+            sum("COTS-RETENTION-01" in e for e in rattle_gap["errors"]),
+            2,
+        )
+
         # 4. Grove module in cockpit_manifest omitted from cots-mount-spec.json -> WARN
         uncovered = check_cots_mount_spec({"modules": []}, cockpit_manifest=manifest)
         self.assertEqual(uncovered["status"], "WARN", uncovered)

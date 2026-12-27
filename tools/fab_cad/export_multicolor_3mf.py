@@ -990,6 +990,15 @@ def _dilate_cells(cells: set[tuple[int, int]], radius_cells: int) -> set[tuple[i
     return out
 
 
+_BAMBU_BED_TYPE_MAP: dict[str, str] = {
+    "textured_pei": "Textured PEI Plate",
+    "smooth_pei": "High Temp Plate",
+    "high_temp": "High Temp Plate",
+    "cool_plate": "Cool Plate",
+    "engineering_plate": "Engineering Plate",
+}
+
+
 def _auto_place_plate_objects(
     objects: Sequence[PlateObject],
     *,
@@ -998,8 +1007,8 @@ def _auto_place_plate_objects(
     part_gap_mm: float = 8.0,
     edge_margin_mm: float = 5.0,
     cell_mm: float = 2.0,
-) -> list[dict[str, Any]]:
-    """Compute non-overlapping (tx, ty, tz) build-plate placements for each PlateObject."""
+) -> tuple[list[dict[str, Any]], set[tuple[int, int]]]:
+    """Compute non-overlapping (tx, ty, tz) build-plate placements and dilated 2D occupancy grid."""
     bed_w, bed_h = bed_xy_mm
     gap_cells = max(1, int(math.ceil(part_gap_mm / cell_mm)))
     occupied: set[tuple[int, int]] = set()
@@ -1082,7 +1091,56 @@ def _auto_place_plate_objects(
             "part_count": len(obj.parts),
         })
 
-    return placements
+    return placements, occupied
+
+
+def _find_wipe_tower_xy(
+    occupied: set[tuple[int, int]],
+    *,
+    bed_xy_mm: tuple[float, float],
+    tower_width_mm: float = 35.0,
+    brim_width_mm: float = 3.0,
+    edge_margin_mm: float = 6.0,
+    cell_mm: float = 2.0,
+) -> tuple[float, float] | None:
+    """Find a collision-free (x, y) anchor for the Bambu/Orca Wipe Tower.
+
+    Prefers the rear-right corner (standard Bambu Studio home, clear of front-left cutter zones).
+    """
+    bed_w, bed_h = bed_xy_mm
+    span_mm = tower_width_mm + 2.0 * brim_width_mm
+    span_cells = int(math.ceil(span_mm / cell_mm))
+    min_bx = int(math.ceil(edge_margin_mm / cell_mm))
+    max_bx = int(math.floor((bed_w - edge_margin_mm - span_mm) / cell_mm))
+    min_by = int(math.ceil(edge_margin_mm / cell_mm))
+    max_by = int(math.floor((bed_h - edge_margin_mm - span_mm) / cell_mm))
+    if max_bx < min_bx or max_by < min_by:
+        return None
+
+    pref_x = bed_w - edge_margin_mm - span_mm
+    pref_y = bed_h - edge_margin_mm - span_mm
+    best: tuple[float, int, int] | None = None
+    step = 2
+    for bx in range(min_bx, max_bx + 1, step):
+        for by in range(min_by, max_by + 1, step):
+            collision = False
+            for dx in range(span_cells + 1):
+                for dy in range(span_cells + 1):
+                    if (bx + dx, by + dy) in occupied:
+                        collision = True
+                        break
+                if collision:
+                    break
+            if not collision:
+                wx = bx * cell_mm
+                wy = by * cell_mm
+                dist2 = (wx - pref_x) ** 2 + (wy - pref_y) ** 2
+                if best is None or dist2 < best[0]:
+                    best = (dist2, bx, by)
+    if best is None:
+        return None
+    _, best_bx, best_by = best
+    return (round(best_bx * cell_mm + brim_width_mm, 1), round(best_by * cell_mm + brim_width_mm, 1))
 
 
 def _build_3dmodel_xml_multi(
@@ -1233,11 +1291,23 @@ def _build_slic3r_pe_model_xml_multi(
     return "\n".join(lines) + "\n"
 
 
-def _build_project_settings_json(profile: PrinterProfile, spools: Sequence[SpoolSlot]) -> str:
-    """Build 0-based parallel filament arrays for `bambu_bbs` family slicers."""
-    payload = {
+def _build_project_settings_json(
+    profile: PrinterProfile,
+    spools: Sequence[SpoolSlot],
+    *,
+    enable_prime_tower: bool = False,
+    wipe_tower_xy_mm: tuple[float, float] | None = None,
+    prime_tower_width_mm: float = 35.0,
+    prime_tower_brim_mm: float = 3.0,
+) -> str:
+    """Build 0-based parallel filament arrays & Bambu/Orca printer/plate/tower settings."""
+    printer_settings_id = f"{profile.printer_model} {profile.nozzle_mm:g} nozzle"
+    curr_bed_type = _BAMBU_BED_TYPE_MAP.get(profile.build_plate.strip().lower(), "Textured PEI Plate")
+    payload: dict[str, Any] = {
         "printer_model": profile.printer_model,
         "printer_variant": profile.printer_variant,
+        "printer_settings_id": printer_settings_id,
+        "curr_bed_type": curr_bed_type,
         "filament_colour": [sp.normalized_hex() for sp in spools],
         "filament_type": [sp.material.upper() for sp in spools],
         "filament_settings_id": [sp.filament_settings_id for sp in spools],
@@ -1248,7 +1318,14 @@ def _build_project_settings_json(profile: PrinterProfile, spools: Sequence[Spool
         ],
         "filament_diameter": ["1.75" for _ in spools],
         "flush_multiplier": f"{profile.purge_multiplier:.2f}",
+        "enable_prime_tower": "1" if enable_prime_tower else "0",
     }
+    if enable_prime_tower:
+        payload["prime_tower_width"] = f"{prime_tower_width_mm:g}"
+        payload["prime_tower_brim_width"] = f"{prime_tower_brim_mm:g}"
+        if wipe_tower_xy_mm is not None:
+            payload["wipe_tower_x"] = [f"{wipe_tower_xy_mm[0]:g}"]
+            payload["wipe_tower_y"] = [f"{wipe_tower_xy_mm[1]:g}"]
     return json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
 
 
@@ -1281,12 +1358,20 @@ def export_plate_3mf(
         else profile.bed_xyz_mm
     )
 
-    placements = _auto_place_plate_objects(
+    placements, occupied = _auto_place_plate_objects(
         objects,
         bed_xy_mm=(usable_bed[0], usable_bed[1]),
         center_on_bed=center_on_bed,
         part_gap_mm=part_gap_mm,
     )
+    enable_prime_tower = len(used_slots) > 1 and profile.multicolor_capability != "none"
+    wipe_tower_xy_mm = (
+        _find_wipe_tower_xy(occupied, bed_xy_mm=(usable_bed[0], usable_bed[1]))
+        if enable_prime_tower
+        else None
+    )
+    curr_bed_type = _BAMBU_BED_TYPE_MAP.get(profile.build_plate.strip().lower(), "Textured PEI Plate")
+    printer_settings_id = f"{profile.printer_model} {profile.nozzle_mm:g} nozzle"
 
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -1314,7 +1399,12 @@ def export_plate_3mf(
             )
             zf.writestr(
                 "Metadata/project_settings.config",
-                _build_project_settings_json(profile, spools),
+                _build_project_settings_json(
+                    profile,
+                    spools,
+                    enable_prime_tower=enable_prime_tower,
+                    wipe_tower_xy_mm=wipe_tower_xy_mm,
+                ),
             )
             written_metadata.extend(["Metadata/model_settings.config", "Metadata/project_settings.config"])
 
@@ -1336,12 +1426,15 @@ def export_plate_3mf(
         "output_3mf": str(out),
         "assembly_name": title,
         "printer_model": profile.printer_model,
+        "printer_settings_id": printer_settings_id,
+        "curr_bed_type": curr_bed_type,
         "three_mf_dialect": active_dialect,
         "metadata_files": written_metadata,
         "object_count": len(objects),
         "part_count": len(all_parts),
         "total_triangles": sum(len(p.triangles) for p in all_parts),
         "used_extruder_slots_1based": used_slots,
+        "wipe_tower_xy_mm": list(wipe_tower_xy_mm) if wipe_tower_xy_mm is not None else None,
         "size_xyz_mm": primary_size,
         "fits_bed": all_fit_bed,
         "objects": [

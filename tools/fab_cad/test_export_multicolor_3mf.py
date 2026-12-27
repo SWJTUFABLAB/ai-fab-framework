@@ -101,6 +101,12 @@ class TestMulticolor3MFExporter(unittest.TestCase):
 
                 proj = json.loads(zf.read("Metadata/project_settings.config").decode("utf-8"))
                 self.assertEqual(proj["printer_model"], "Bambu Lab A1")
+                self.assertEqual(proj["printer_settings_id"], "Bambu Lab A1 0.4 nozzle")
+                self.assertEqual(proj["curr_bed_type"], "Textured PEI Plate")
+                self.assertEqual(proj["enable_prime_tower"], "1")
+                self.assertIn("wipe_tower_x", proj)
+                self.assertIn("wipe_tower_y", proj)
+                self.assertIsNotNone(res["wipe_tower_xy_mm"])
                 self.assertEqual(len(proj["filament_colour"]), 4)
                 self.assertEqual(proj["filament_colour"][2], "#33A8FF")
 

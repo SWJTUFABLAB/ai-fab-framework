@@ -188,6 +188,33 @@ def check_cots_mount_spec(
                     "detail": f"slide_slot retention declared ({retainer_part or pos_ret})",
                 })
 
+            # Optional quantitative clamping-gap & front-support check for slide_slot modules
+            raw_gap = mod.get("clamping_gap_mm", mod.get("axial_play_mm"))
+            if raw_gap is not None:
+                gap_val = float(raw_gap)
+                max_gap = float(mod.get("max_clamping_gap_mm", 1.0))
+                if gap_val > max_gap + 1e-6:
+                    msg = (
+                        f"[COTS-RETENTION-01] {inst_id}: slide_slot clamping_gap_mm={gap_val:.2f} mm exceeds "
+                        f"limit {max_gap:.2f} mm; add cover clamping ribs or inner retention stops to prevent PCB rattle."
+                    )
+                    errors.append(msg)
+                    checks.append({"rule_id": "COTS-RETENTION-01", "instance_id": inst_id, "status": "FAIL", "detail": msg})
+                else:
+                    checks.append({
+                        "rule_id": "COTS-RETENTION-01",
+                        "instance_id": inst_id,
+                        "status": "PASS",
+                        "detail": f"slide_slot clamping_gap_mm={gap_val:.2f} mm <= {max_gap:.2f} mm",
+                    })
+            if mod.get("has_front_support") is False:
+                msg = (
+                    f"[COTS-RETENTION-01] {inst_id}: slide_slot declares has_front_support=false; "
+                    "add front/bottom support ledges or inter-LED bridges so the strip cannot sag or fall through the window."
+                )
+                errors.append(msg)
+                checks.append({"rule_id": "COTS-RETENTION-01", "instance_id": inst_id, "status": "FAIL", "detail": msg})
+
         # 1. COTS-M2-BORE-01: E3 Bambu A1 metal M2 self-tap bore & nylon ban
         if mode == "m2_self_tap":
             if screw_mat == "nylon":
