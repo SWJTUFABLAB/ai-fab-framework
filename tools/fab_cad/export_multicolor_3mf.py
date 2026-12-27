@@ -1254,7 +1254,18 @@ def _build_model_settings_xml_multi(
         '  <plate>',
         '    <metadata key="plater_id" value="1"/>',
         f'    <metadata key="plater_name" value="{_xml_escape(plate_name)}"/>',
+        '    <metadata key="locked" value="false"/>',
         '    <metadata key="gcode_file" value=""/>',
+    ])
+    for idx, rec in enumerate(object_records, start=1):
+        lines.extend([
+            '    <model_instance>',
+            f'      <metadata key="object_id" value="{rec["assembly_id"]}"/>',
+            '      <metadata key="instance_id" value="0"/>',
+            f'      <metadata key="identify_id" value="{idx}"/>',
+            '    </model_instance>',
+        ])
+    lines.extend([
         '  </plate>',
         '</config>',
     ])
@@ -1297,6 +1308,7 @@ def _build_project_settings_json(
     *,
     enable_prime_tower: bool = False,
     wipe_tower_xy_mm: tuple[float, float] | None = None,
+    bed_xy_mm: tuple[float, float] | None = None,
     prime_tower_width_mm: float = 35.0,
     prime_tower_brim_mm: float = 3.0,
 ) -> str:
@@ -1323,9 +1335,14 @@ def _build_project_settings_json(
     if enable_prime_tower:
         payload["prime_tower_width"] = f"{prime_tower_width_mm:g}"
         payload["prime_tower_brim_width"] = f"{prime_tower_brim_mm:g}"
+        payload["wipe_tower_rotation_angle"] = "0"
         if wipe_tower_xy_mm is not None:
             payload["wipe_tower_x"] = [f"{wipe_tower_xy_mm[0]:g}"]
             payload["wipe_tower_y"] = [f"{wipe_tower_xy_mm[1]:g}"]
+            bw, bh = bed_xy_mm or (profile.bed_xyz_mm[0], profile.bed_xyz_mm[1])
+            nx = 1 if (wipe_tower_xy_mm[0] + prime_tower_width_mm * 0.5) >= bw * 0.5 else 0
+            ny = 1 if (wipe_tower_xy_mm[1] + prime_tower_width_mm * 0.5) >= bh * 0.5 else 0
+            payload["default_wipe_tower_pos"] = f"{nx},{ny}"
     return json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
 
 
@@ -1404,6 +1421,7 @@ def export_plate_3mf(
                     spools,
                     enable_prime_tower=enable_prime_tower,
                     wipe_tower_xy_mm=wipe_tower_xy_mm,
+                    bed_xy_mm=(usable_bed[0], usable_bed[1]),
                 ),
             )
             written_metadata.extend(["Metadata/model_settings.config", "Metadata/project_settings.config"])
