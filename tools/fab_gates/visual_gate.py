@@ -92,8 +92,52 @@ def _render_svg_to_png(svg_path: Path, out_png: Path, size: int = 1400) -> str:
     return "unavailable"
 
 
+def _unfilter_png_scanlines(raw: bytes, width: int, height: int, bpp: int, max_rows: int) -> list[bytearray]:
+    """Pure-Python PNG scanline un-filter (filter types 0..4) up to `max_rows`."""
+    stride = width * bpp
+    rows: list[bytearray] = []
+    prev = bytearray(stride)
+    n_rows = min(height, max_rows)
+    for y in range(n_rows):
+        row_offset = y * (stride + 1)
+        if row_offset + 1 + stride > len(raw):
+            break
+        ftype = raw[row_offset]
+        src = raw[row_offset + 1 : row_offset + 1 + stride]
+        cur = bytearray(stride)
+        if ftype == 0:
+            cur[:] = src
+        elif ftype == 1:  # Sub
+            for i in range(stride):
+                left = cur[i - bpp] if i >= bpp else 0
+                cur[i] = (src[i] + left) & 0xFF
+        elif ftype == 2:  # Up
+            for i in range(stride):
+                cur[i] = (src[i] + prev[i]) & 0xFF
+        elif ftype == 3:  # Average
+            for i in range(stride):
+                left = cur[i - bpp] if i >= bpp else 0
+                cur[i] = (src[i] + ((left + prev[i]) >> 1)) & 0xFF
+        elif ftype == 4:  # Paeth
+            for i in range(stride):
+                a = cur[i - bpp] if i >= bpp else 0
+                b = prev[i]
+                c = prev[i - bpp] if i >= bpp else 0
+                p = a + b - c
+                pa = abs(p - a)
+                pb = abs(p - b)
+                pc = abs(p - c)
+                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                cur[i] = (src[i] + pr) & 0xFF
+        else:
+            cur[:] = src
+        rows.append(cur)
+        prev = cur
+    return rows
+
+
 def _analyze_png_nonblank(png_path: Path) -> dict[str, Any]:
-    """Pure-Python PNG header + sampled pixel variance check (zero PIL dependency)."""
+    """PNG header + decoded pixel variance check (PIL fast-path with pure-Python un-filter fallback)."""
     data = png_path.read_bytes()
     if not data.startswith(b"\x89PNG\r\n\x1a\n"):
         return {"valid_png": False, "non_blank": False, "error": "Invalid PNG signature"}
@@ -116,34 +160,56 @@ def _analyze_png_nonblank(png_path: Path) -> dict[str, Any]:
     if width < 100 or height < 100 or bit_depth != 8:
         return {"valid_png": True, "width": width, "height": height, "non_blank": False, "std_dev": 0.0}
 
-    bpp = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(color_type, 0)
-    if bpp == 0:
-        return {"valid_png": True, "width": width, "height": height, "non_blank": True, "std_dev": -1.0}
-
-    try:
-        raw = zlib.decompress(b"".join(idat_chunks))
-    except Exception as exc:
-        return {"valid_png": False, "non_blank": False, "error": str(exc)}
-
-    stride = width * bpp
-    # Sample full-frame and center-ROI (20%..80%) scanlines so a blank WebGL
-    # canvas framed by subtle UI chrome cannot slip past the variance check.
     samples: list[int] = []
     center_samples: list[int] = []
     step_y = max(1, height // 40)
-    step_x = max(1, stride // 60)
     y_lo, y_hi = int(height * 0.2), int(height * 0.8)
-    x_lo, x_hi = int(stride * 0.2), int(stride * 0.8)
-    for y in range(0, height, step_y):
-        row_start = y * (stride + 1) + 1
-        if row_start + stride > len(raw):
-            break
-        in_cy = y_lo <= y <= y_hi
-        for x in range(0, stride, step_x):
-            v = raw[row_start + x]
-            samples.append(v)
-            if in_cy and x_lo <= x <= x_hi:
-                center_samples.append(v)
+
+    decoded_via_pil = False
+    try:
+        from PIL import Image  # type: ignore
+
+        with Image.open(png_path) as im:
+            rgb = im.convert("RGB")
+            raw_rgb = rgb.tobytes()
+        stride = width * 3
+        step_x = max(1, stride // 60)
+        x_lo, x_hi = int(stride * 0.2), int(stride * 0.8)
+        for y in range(0, height, step_y):
+            row_start = y * stride
+            if row_start + stride > len(raw_rgb):
+                break
+            in_cy = y_lo <= y <= y_hi
+            for x in range(0, stride, step_x):
+                v = raw_rgb[row_start + x]
+                samples.append(v)
+                if in_cy and x_lo <= x <= x_hi:
+                    center_samples.append(v)
+        decoded_via_pil = True
+    except Exception:
+        decoded_via_pil = False
+
+    if not decoded_via_pil:
+        bpp = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(color_type, 0)
+        if bpp == 0:
+            return {"valid_png": True, "width": width, "height": height, "non_blank": True, "std_dev": -1.0}
+        try:
+            raw = zlib.decompress(b"".join(idat_chunks))
+        except Exception as exc:
+            return {"valid_png": False, "non_blank": False, "error": str(exc)}
+
+        stride = width * bpp
+        step_x = max(1, stride // 60)
+        x_lo, x_hi = int(stride * 0.2), int(stride * 0.8)
+        unfiltered = _unfilter_png_scanlines(raw, width, height, bpp, height)
+        for y in range(0, len(unfiltered), step_y):
+            row = unfiltered[y]
+            in_cy = y_lo <= y <= y_hi
+            for x in range(0, stride, step_x):
+                v = row[x]
+                samples.append(v)
+                if in_cy and x_lo <= x <= x_hi:
+                    center_samples.append(v)
 
     if not samples:
         return {"valid_png": True, "width": width, "height": height, "non_blank": False, "std_dev": 0.0, "center_std_dev": 0.0}

@@ -185,6 +185,69 @@ class TestCotsMountGate(unittest.TestCase):
         self.assertEqual(bad_depth["status"], "FAIL")
         self.assertTrue(any("COTS-M2-BLIND-NUT-01" in e for e in bad_depth["errors"]))
 
+    def test_slide_slot_retention_module_coverage_and_screw_length(self) -> None:
+        # 1. slide_slot without retainer_part or positive_retention -> FAIL
+        no_ret = check_cots_mount_spec({
+            "modules": [{
+                "instance_id": "led_stick",
+                "cots_id": "grove-rgb-led-stick",
+                "mode": "slide_slot",
+            }]
+        })
+        self.assertEqual(no_ret["status"], "FAIL")
+        self.assertTrue(any("COTS-RETENTION-01" in e for e in no_ret["errors"]))
+
+        # 2. slide_slot with retainer_part present in cockpit parts -> PASS
+        manifest = {
+            "parts": [
+                {"id": "blade", "name": "Blade", "stl": "blade.stl", "step": 3},
+                {"id": "tip-retainer", "name": "Tip Retainer", "stl": "tip-retainer.stl", "step": 4},
+            ],
+            "context_volumes": [
+                {"id": "led_stick", "shape": "cots_model", "model": "grove-rgb-led-stick", "step": 3},
+            ],
+        }
+        with_ret = check_cots_mount_spec({
+            "modules": [{
+                "instance_id": "led_stick",
+                "cots_id": "grove-rgb-led-stick",
+                "mode": "slide_slot",
+                "retainer_part": "tip-retainer.stl",
+            }]
+        }, cockpit_manifest=manifest)
+        self.assertEqual(with_ret["status"], "PASS", with_ret)
+
+        # 3. slide_slot with missing retainer_part in cockpit -> FAIL
+        missing_ret = check_cots_mount_spec({
+            "modules": [{
+                "instance_id": "led_stick",
+                "cots_id": "grove-rgb-led-stick",
+                "mode": "slide_slot",
+                "retainer_part": "ghost-clip.stl",
+            }]
+        }, cockpit_manifest=manifest)
+        self.assertEqual(missing_ret["status"], "FAIL")
+        self.assertTrue(any("COTS-RETENTION-01" in e for e in missing_ret["errors"]))
+
+        # 4. Grove module in cockpit_manifest omitted from cots-mount-spec.json -> WARN
+        uncovered = check_cots_mount_spec({"modules": []}, cockpit_manifest=manifest)
+        self.assertEqual(uncovered["status"], "WARN", uncovered)
+        self.assertTrue(any("COTS-RETENTION-01" in w for w in uncovered["warnings"]))
+
+        # 5. Screw length exceeding available blind depth -> FAIL (PIT-005)
+        too_long = check_cots_mount_spec({
+            "modules": [{
+                "instance_id": "grip_joint",
+                "cots_id": "grove-mma7660-accel",
+                "mode": "m2_self_tap",
+                "bore_diameter_mm": 1.85,
+                "effective_depth_mm": 12.5,
+                "screw_length_mm": 14.0,
+            }]
+        })
+        self.assertEqual(too_long["status"], "FAIL")
+        self.assertTrue(any("COTS-M2-SCREW-LEN-01" in e for e in too_long["errors"]))
+
 
 if __name__ == "__main__":
     unittest.main()

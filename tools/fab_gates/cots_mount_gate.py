@@ -121,6 +121,56 @@ def check_cots_mount_spec(
                     "detail": f"smd_blind_nut mode={mode}, engagement={eng} <= max_depth={max_depth} mm",
                 })
 
+        # 0b. COTS-RETENTION-01: Slide-slot / non-screw modules must declare axial retainer
+        mode_low = mode.lower()
+        is_slide_slot = mode_low in ("slide_slot", "slide_slot_with_retainer", "slot")
+        if is_slide_slot:
+            retainer_part = str(mod.get("retainer_part") or "").strip()
+            pos_ret = mod.get("positive_retention")
+            has_pos_ret = (isinstance(pos_ret, bool) and pos_ret) or (isinstance(pos_ret, str) and bool(pos_ret.strip()))
+            if not retainer_part and not has_pos_ret:
+                msg = (
+                    f"[COTS-RETENTION-01] {inst_id}: mode='{mode}' relies on an open slide slot without "
+                    "declaring `retainer_part` (axial stop/retainer STL) or `positive_retention`; module can slide out when inverted or shaken."
+                )
+                errors.append(msg)
+                checks.append({"rule_id": "COTS-RETENTION-01", "instance_id": inst_id, "status": "FAIL", "detail": msg})
+            elif retainer_part and isinstance(cockpit_manifest, dict):
+                manifest_parts = cockpit_manifest.get("parts") or []
+                want = retainer_part.lower()
+                matched_part = None
+                for mp in manifest_parts:
+                    if not isinstance(mp, dict):
+                        continue
+                    mp_id = str(mp.get("id") or "").strip().lower()
+                    mp_name = str(mp.get("name") or "").strip().lower()
+                    mp_stl = Path(str(mp.get("stl") or "")).name.lower() if mp.get("stl") else ""
+                    mp_stem = Path(mp_stl).stem.lower() if mp_stl else ""
+                    if want in (mp_id, mp_name, mp_stl, mp_stem):
+                        matched_part = mp
+                        break
+                if matched_part is None:
+                    msg = (
+                        f"[COTS-RETENTION-01] {inst_id}: declared retainer_part='{retainer_part}' was not found "
+                        "in cockpit-manifest.json parts[]."
+                    )
+                    errors.append(msg)
+                    checks.append({"rule_id": "COTS-RETENTION-01", "instance_id": inst_id, "status": "FAIL", "detail": msg})
+                else:
+                    checks.append({
+                        "rule_id": "COTS-RETENTION-01",
+                        "instance_id": inst_id,
+                        "status": "PASS",
+                        "detail": f"slide_slot axial retainer '{retainer_part}' verified in cockpit parts",
+                    })
+            else:
+                checks.append({
+                    "rule_id": "COTS-RETENTION-01",
+                    "instance_id": inst_id,
+                    "status": "PASS",
+                    "detail": f"slide_slot retention declared ({retainer_part or pos_ret})",
+                })
+
         # 1. COTS-M2-BORE-01: E3 Bambu A1 metal M2 self-tap bore & nylon ban
         if mode == "m2_self_tap":
             if screw_mat == "nylon":
@@ -146,7 +196,32 @@ def check_cots_mount_spec(
                     "detail": f"bore_diameter_mm={bore_d:.2f} mm ({screw_mat} M2)",
                 })
 
-        # Build MountBossAssembly from YAML card or explicit coords (skip standoff bosses for smd_blind_nut clearance mode)
+        # 1b. COTS-M2-SCREW-LEN-01: Fastener length vs available blind-hole depth
+        if mod.get("screw_length_mm") is not None:
+            screw_len = float(mod["screw_length_mm"])
+            avail_depth: float | None = None
+            if mod.get("effective_depth_mm") is not None:
+                avail_depth = float(mod["effective_depth_mm"])
+            elif mod.get("bore_depth_mm") is not None:
+                clamped_t = float(mod.get("clamped_thickness_mm", mod.get("pcb_thickness_mm", 1.6)))
+                avail_depth = clamped_t + float(mod["bore_depth_mm"])
+            if avail_depth is not None:
+                if screw_len > avail_depth + 1e-6:
+                    msg = (
+                        f"[COTS-M2-SCREW-LEN-01] {inst_id}: screw_length_mm={screw_len:.2f} mm exceeds "
+                        f"available blind depth {avail_depth:.2f} mm (screw will bottom out or crack boss)."
+                    )
+                    errors.append(msg)
+                    checks.append({"rule_id": "COTS-M2-SCREW-LEN-01", "instance_id": inst_id, "status": "FAIL", "detail": msg})
+                else:
+                    checks.append({
+                        "rule_id": "COTS-M2-SCREW-LEN-01",
+                        "instance_id": inst_id,
+                        "status": "PASS",
+                        "detail": f"screw_length_mm={screw_len:.2f} mm <= available {avail_depth:.2f} mm",
+                    })
+
+        # Build MountBossAssembly from YAML card or explicit coords (skip standoff bosses for smd_blind_nut clearance & slide_slot modes)
         raw_coords = mod.get("coords_mm")
         coords = [(float(p[0]), float(p[1])) for p in raw_coords] if isinstance(raw_coords, list) and raw_coords else None
 
@@ -162,7 +237,11 @@ def check_cots_mount_spec(
             )
 
         asm = None
-        if (yaml_path is not None or coords is not None) and not (mtype == "smd_blind_nut" and mode not in ("m2_self_tap", "m2_locating_pin", "m2_heat_insert")):
+        if (
+            (yaml_path is not None or coords is not None)
+            and not is_slide_slot
+            and not (mtype == "smd_blind_nut" and mode not in ("m2_self_tap", "m2_locating_pin", "m2_heat_insert"))
+        ):
             try:
                 asm = build_cots_mount_bosses(
                     inst_id,
@@ -287,6 +366,35 @@ def check_cots_mount_spec(
                     "status": "PASS",
                     "detail": "XIAO cantilever support ledge declared",
                 })
+
+    # 6. COTS-RETENTION-01 (coverage): warn if cockpit Grove/Shield COTS modules are omitted from cots-mount-spec.json
+    if isinstance(cockpit_manifest, dict):
+        covered_ids: set[str] = set()
+        for mod in modules:
+            if not isinstance(mod, dict):
+                continue
+            for key in ("cots_id", "instance_id", "id"):
+                val = str(mod.get(key) or "").strip().lower()
+                if val:
+                    covered_ids.add(val)
+        uncovered: list[str] = []
+        for vol in cockpit_manifest.get("context_volumes") or []:
+            if not isinstance(vol, dict):
+                continue
+            model = str(vol.get("model") or "").strip().lower()
+            vid = str(vol.get("id") or "").strip().lower()
+            if not model or not _is_grove_or_shield(model):
+                continue
+            if model not in covered_ids and (not vid or vid not in covered_ids):
+                uncovered.append(model)
+        for umod in sorted(set(uncovered)):
+            warn_msg = (
+                f"[COTS-RETENTION-01] Cockpit references Grove/Shield module '{umod}' that is not declared "
+                "in design/cots-mount-spec.json; declare its mounting/retention mode (e.g. m2_self_tap, "
+                "smd_blind_nut, or slide_slot + retainer_part) so axial retention is verified."
+            )
+            warnings.append(warn_msg)
+            checks.append({"rule_id": "COTS-RETENTION-01", "instance_id": umod, "status": "WARN", "detail": warn_msg})
 
     status = "FAIL" if errors else ("WARN" if warnings else "PASS")
     return {

@@ -539,5 +539,45 @@ class TestCotsClearanceGate(unittest.TestCase):
             rep_opt_bad = run_gate(mpath)
             self.assertEqual(rep_opt_bad["overall"], "FAIL")
 
+    def test_external_port_deep_recess_warn_and_opt_out(self) -> None:
+        """COTS-PORT-02 warns when an external USB-C port is recessed > 22mm inside an enclosure."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            tris = []
+            tris.extend(_box_tris(-15.0, 45.0, -13.0, 13.0, -2.0, 0.0))
+            tris.extend(_box_tris(-15.0, -13.0, -13.0, 13.0, 0.0, 9.5))
+            tris.extend(_box_tris(-15.0, 45.0, -13.0, -10.5, 0.0, 9.5))
+            tris.extend(_box_tris(-15.0, 45.0, 10.5, 13.0, 0.0, 9.5))
+            tris.extend(_box_tris(43.0, 45.0, -13.0, -7.2, 0.0, 9.5))
+            tris.extend(_box_tris(43.0, 45.0, 7.2, 13.0, 0.0, 9.5))
+            _write_binary_stl(tdir / "deep_tray.stl", tris)
+
+            manifest = {
+                "title": "Deep Recess USB-C Fixture",
+                "parts": [{"id": "tray", "name": "Deep Tray", "stl": "deep_tray.stl", "step": 1}],
+                "context_volumes": [
+                    {
+                        "name": "XIAO ESP32-S3",
+                        "shape": "cots_model",
+                        "model": "xiao-esp32s3",
+                        "position": [0.0, 0.0, 1.5],
+                    }
+                ],
+            }
+            mpath = tdir / "cockpit-manifest.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            rep = run_gate(mpath, min_clearance=0.3)
+            self.assertEqual(rep["overall"], "PASS", json.dumps(rep, indent=2))
+            recess_warns = [c for c in rep["checks"] if c["id"] == "COTS-PORT-02"]
+            self.assertEqual(len(recess_warns), 1, json.dumps(rep["checks"], indent=2))
+            self.assertEqual(recess_warns[0]["status"], "WARN")
+            self.assertGreater(recess_warns[0]["measured_mm"], 22.0)
+
+            manifest["context_volumes"][0]["allow_deep_recess"] = True
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            rep_opt = run_gate(mpath, min_clearance=0.3)
+            self.assertEqual([c for c in rep_opt["checks"] if c["id"] == "COTS-PORT-02"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

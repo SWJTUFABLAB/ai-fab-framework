@@ -583,9 +583,15 @@ def run_fab_check(
 
     # 4b. COTS M2 Boss Contact, E3 Bore & Grove HY2.0-4P Connector Keepout Gate
     cots_mount_spec_path: Path | None = artifacts.get("cots_mount_spec")
+    ck_json_for_mount: dict[str, Any] | None = None
+    if cockpit_manifest is not None:
+        try:
+            ck_json_for_mount = json.loads(cockpit_manifest.read_text(encoding="utf-8"))
+        except Exception:
+            ck_json_for_mount = None
     if cots_mount_spec_path is not None:
         cm_data = json.loads(cots_mount_spec_path.read_text(encoding="utf-8"))
-        raw_cm = check_cots_mount_spec(cm_data)
+        raw_cm = check_cots_mount_spec(cm_data, cockpit_manifest=ck_json_for_mount)
         st_cm, errs_cm, warns_cm = _normalize_gate_result(raw_cm)
         gates["cots_mount_gate"] = {
             "status": st_cm,
@@ -593,20 +599,16 @@ def run_fab_check(
             "warnings": warns_cm,
             "modules_checked": raw_cm.get("modules_checked", 0),
         }
-    elif cockpit_manifest is not None:
-        try:
-            ck_json = json.loads(cockpit_manifest.read_text(encoding="utf-8"))
-            adv = audit_cockpit_for_missing_mount_spec(ck_json)
-            if adv is not None:
-                gates["cots_mount_gate"] = {
-                    "status": adv["status"],
-                    "errors": adv["errors"],
-                    "warnings": adv["warnings"],
-                    "modules_checked": 0,
-                    "detected_models": adv.get("detected_models", []),
-                }
-        except Exception:
-            pass
+    elif ck_json_for_mount is not None:
+        adv = audit_cockpit_for_missing_mount_spec(ck_json_for_mount)
+        if adv is not None:
+            gates["cots_mount_gate"] = {
+                "status": adv["status"],
+                "errors": adv["errors"],
+                "warnings": adv["warnings"],
+                "modules_checked": 0,
+                "detected_models": adv.get("detected_models", []),
+            }
 
     # 5. Budget Gate (only when explicit budget-spec.json is present)
     if artifacts["budget_spec"] is not None:

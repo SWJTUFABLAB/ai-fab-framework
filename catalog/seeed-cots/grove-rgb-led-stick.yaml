@@ -2,21 +2,30 @@ id: grove-rgb-led-stick
 name: "Grove - RGB LED Stick (10 - WS2813 Mini)"
 sku: "104020131"
 source_url: "https://wiki.seeedstudio.com/Grove-RGB_LED_Stick-10-WS2813_Mini/"
-verified_date: 2026-12-26
+verified_date: 2026-12-27
 evidence_level: E2_cad_verified
 envelope_mm:
-  length: 82.0
+  length: 82.0                  # bound GLB proxy bbox; official PCB body is 80.0 (see official_board_mm)
   width: 10.0
   height: 10.3
   thickness_pcb: 1.6
-  notes: "10x WS2813-Mini 3535 cascade with breakpoint-resume; bound CAD GLB 82x10x10.3. Use 1.0-1.5mm milky diffuser, 4-6mm mixing gap."
+  notes: "10x WS2813-Mini 3535 cascade with breakpoint-resume; bound CAD GLB 82x10x10.3 (proxy). Official PCB body 80.0x10.03 with R1.95 ear tabs at both ends (overall ~83.9). Use 1.0-1.5mm milky diffuser, 4-6mm mixing gap."
+official_board_mm:               # parsed 2026-12-27 from official Eagle .brd (layer 20), wiki res zip
+  body_length: 80.0
+  width: 10.03
+  ear_tab_radius: 1.95
+  ear_overall_length: 83.9
+  hole_centers_at_board_ends: true   # hole centre sits on the board end line (x=+-40.0), width-centred
+  source_url: "https://files.seeedstudio.com/wiki/Grove-RGB_LED_Stick-10-WS2813_Mini/res/Grove%20-%20RGB%20LED%20Stick%20(10-WS2813%20Mini).zip"
 mounting_holes:
   count: 2
-  diameter_mm: 2.0
+  diameter_mm: 2.2
+  pitch_mm: 80.0
+  width_centered: true
   recommended_screw: "M2"
   z_range_mm: [0.0, 1.6]
-  coords_mm: [[-34.0, 0.0], [34.0, 0.0]]
-  notes: "End M2 posts pitch ~68mm or slide-slot snap."
+  coords_mm: [[-40.0, 0.0], [40.0, 0.0]]   # model local x = length; hole axes along local z (PCB normal)
+  notes: "CORRECTED 2026-12-27 from official Eagle .brd: 2x dia 2.2 through holes at the R1.95 end ear tabs, centres +-40.0 -> pitch 80.0 mm, centred across the 10.03 mm width (earlier 68 mm/2.0 entry was wrong)."
 connector_keepout:
   plug_and_bend_clearance_mm: 18.0
   ports: ["grove"]

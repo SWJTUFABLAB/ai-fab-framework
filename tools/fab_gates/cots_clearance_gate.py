@@ -1263,6 +1263,64 @@ def run_gate(
                         **res,
                     }
                 )
+                # --- Check 2b: COTS-PORT-02 (External User-Facing Port Deep-Recess Advisory WARN) ---
+                pkind = str(port.get("kind") or "").lower()
+                pid_low = str(port.get("id") or "").lower()
+                is_external_io = (
+                    "usb" in pkind or "usb" in pid_low
+                    or "tf_slot" in pkind or "microsd" in pkind or "tf_slot" in pid_low or "microsd" in pid_low
+                    or "barrel" in pkind or "dc_jack" in pkind or "barrel" in pid_low
+                )
+                if (
+                    res["status"] == "PASS"
+                    and is_external_io
+                    and port.get("allow_deep_recess") is not True
+                    and vol.get("allow_deep_recess") is not True
+                    and res.get("world_port_xyz_mm")
+                    and res.get("world_axis")
+                ):
+                    wpos = tuple(float(v) for v in res["world_port_xyz_mm"])
+                    wax = tuple(float(v) for v in res["world_axis"])
+                    ref_u = (0.0, 1.0, 0.0) if abs(wax[0]) > 0.5 else (1.0, 0.0, 0.0)
+                    wu = _norm(_cross(wax, ref_u))
+                    wv = _norm(_cross(wax, wu))
+                    max_recess_limit = float(port.get("max_recess_mm", vol.get("max_recess_mm", 22.0)))
+                    max_recess_found = 0.0
+                    recess_part: str | None = None
+                    for part in active_parts:
+                        mn, mx = part["mn"], part["mx"]
+                        corners = [
+                            (x, y, z)
+                            for x in (mn[0], mx[0])
+                            for y in (mn[1], mx[1])
+                            for z in (mn[2], mx[2])
+                        ]
+                        u_vals = [_dot(_sub(c, wpos), wu) for c in corners]
+                        v_vals = [_dot(_sub(c, wpos), wv) for c in corners]
+                        # Only consider enclosure parts that wrap/surround the port cross-section
+                        if max(u_vals) < -25.0 or min(u_vals) > 25.0 or max(v_vals) < -25.0 or min(v_vals) > 25.0:
+                            continue
+                        a_vals = [_dot(_sub(c, wpos), wax) for c in corners]
+                        if max(a_vals) > max_recess_found:
+                            max_recess_found = max(a_vals)
+                            recess_part = part["name"]
+                    if max_recess_found > max_recess_limit + 1e-6:
+                        checks.append(
+                            {
+                                "id": "COTS-PORT-02",
+                                "target": f"{vname}:{port['id']}",
+                                "status": "WARN",
+                                "measured_mm": round(max_recess_found, 2),
+                                "required_mm": round(max_recess_limit, 2),
+                                "enclosing_part": recess_part,
+                                "detail": (
+                                    f"External port '{port['id']}' is recessed {max_recess_found:.2f} mm behind "
+                                    f"outer face of '{recess_part}' along plug axis (> {max_recess_limit:.1f} mm); "
+                                    "verify plug/finger reachability or move module closer to shell wall "
+                                    "(set allow_deep_recess=true for intentional internal cable tunnels)."
+                                ),
+                            }
+                        )
 
             # --- Check 3: COTS-INS-01 (Assembly Insertion-Path Sweep) ---
             ins_spec = vol.get("insert_dir", list(default_insert_dir))

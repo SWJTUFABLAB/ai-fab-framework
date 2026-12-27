@@ -516,8 +516,29 @@ def render_ortho_3view(
     draw.text((24, header_h + panel_size + 18), summary, fill=(68, 72, 82), font=font_sm)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    canvas.save(out_path)
+    save_png_filter0(canvas, out_path)
     return out_path
+
+
+def save_png_filter0(img: "Image.Image", out_path: Path) -> None:
+    """Write an RGB PNG whose scanlines all use filter type 0 (None)."""
+    import zlib
+
+    rgb = img.convert("RGB")
+    w, h = rgb.size
+    data = rgb.tobytes()
+    stride = w * 3
+    rows = bytearray()
+    for y in range(h):
+        rows.append(0)
+        rows.extend(data[y * stride : (y + 1) * stride])
+
+    def _chunk(tag: bytes, payload: bytes) -> bytes:
+        return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", zlib.crc32(tag + payload) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+    png = b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(bytes(rows), 6)) + _chunk(b"IEND", b"")
+    out_path.write_bytes(png)
 
 
 def collect_stl_files(stl_dir: Optional[str], stls: Optional[List[str]]) -> List[Path]:
