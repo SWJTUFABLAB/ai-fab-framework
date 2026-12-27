@@ -17,31 +17,43 @@ SNIPPET = r"""<!-- FAB_COCKPIT_I18N -->
 <style>
   #fabLangBar {
     position: fixed;
-    top: 14px;
+    top: 10px;
     right: 16px;
     z-index: 9999;
+    height: 30px;
     display: inline-flex;
     align-items: center;
-    background: rgba(251, 248, 241, 0.96);
-    border: 1.5px solid #1F2937;
+    background: var(--card, rgba(255, 255, 255, 0.94));
+    border: 1px solid var(--border-strong, #D4D4D8);
     border-radius: 999px;
-    box-shadow: 0 4px 12px rgba(31, 41, 55, 0.14);
+    box-shadow: var(--shadow-sm, 0 2px 8px rgba(24, 24, 27, 0.08));
     overflow: hidden;
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
   }
   #fabLangBar button {
     border: 0;
     background: transparent;
-    color: #1F2937;
-    padding: 5px 11px;
+    color: var(--ink, #18181B);
+    height: 100%;
+    padding: 0 11px;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
-    line-height: 1.2;
+    line-height: 1;
+    transition: background .15s, color .15s;
   }
   #fabLangBar button.active {
-    background: #1F2937;
-    color: #FFFFFF;
+    background: var(--ink, #18181B);
+    color: var(--card, #FFFFFF);
+    font-weight: 700;
+  }
+  html[data-theme="dark"] #fabLangBar {
+    background: var(--card, #131922);
+    border-color: var(--border-strong, #364152);
+  }
+  html[data-theme="dark"] #fabLangBar button.active {
+    background: var(--teal, #2DD4BF);
+    color: #0B1117;
   }
   html[data-theme="dark"] #fabLangBar {
     background: rgba(22, 27, 34, 0.96);

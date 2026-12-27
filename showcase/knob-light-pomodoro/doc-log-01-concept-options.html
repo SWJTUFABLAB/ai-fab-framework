@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<!-- fab-cockpit-subpage:v1.5 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>外观方案与系统框图 Log 01 · 桌面旋钮氛围灯番茄钟</title>
+<style>
+:root {
+  --bg: #F8F6F1; --card: #FFFFFF; --surface: #FFFFFF; --ink: #18181B; --muted: #52525B;
+  --line: #E4E4E7; --border-strong: #D4D4D8; --brand: #0F766E;
+  --accent: #D97706; --accent-soft: #FEF3C7;
+  --green: #059669; --green-soft: #ECFDF5; --teal: #0F766E;
+  --red: #DC2626; --red-soft: #FEF2F2;
+  --surface-soft: #F4F2EC; --code-bg: #F4F4F5;
+  --shadow-sm: 0 1px 2px rgba(24,24,27,0.04), 0 4px 12px rgba(24,24,27,0.03);
+  --shadow-md: 0 2px 6px rgba(24,24,27,0.05), 0 12px 28px rgba(24,24,27,0.06);
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+html[data-theme="dark"] {
+  --bg: #0B0F14; --card: #131922; --surface: #131922; --ink: #E6EDF3; --muted: #8B949E;
+  --line: #262E3A; --border-strong: #364152; --brand: #2DD4BF;
+  --accent: #F59E0B; --accent-soft: rgba(245, 158, 11, 0.14);
+  --green: #34D399; --green-soft: rgba(52, 211, 153, 0.12); --teal: #2DD4BF;
+  --red: #F87171; --red-soft: rgba(248, 113, 113, 0.13);
+  --surface-soft: #1A222D; --code-bg: #1F2733;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.28), 0 4px 14px rgba(0,0,0,0.22);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.36), 0 14px 32px rgba(0,0,0,0.28);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Inter", sans-serif;
+  background: var(--bg); color: var(--ink); line-height: 1.68;
+  -webkit-font-smoothing: antialiased;
+}
+#fabThemeBtn {
+  position: fixed; top: 10px; right: 112px; z-index: 9998;
+  height: 30px; display: inline-flex; align-items: center; gap: 4px;
+  border: 1px solid var(--border-strong); border-radius: 999px;
+  background: var(--card); color: var(--ink);
+  padding: 0 11px; font-size: 12px; font-weight: 600;
+  cursor: pointer; box-shadow: var(--shadow-sm); line-height: 1;
+  transition: border-color .15s, background .15s, color .15s;
+}
+#fabThemeBtn:hover { border-color: var(--accent); color: var(--accent); }
+.topbar {
+  position: sticky; top: 0; z-index: 900; min-height: 50px;
+  background: rgba(255,255,255,0.84); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 214px 8px 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+html[data-theme="dark"] .topbar { background: rgba(11,15,20,0.82); }
+.nav-back {
+  text-decoration: none; color: var(--ink); background: var(--surface-soft);
+  border: 1px solid var(--border-strong); border-radius: 999px;
+  padding: 4px 12px; font-size: 12px; font-weight: 700;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.nav-back:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.nav-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.nav-pill {
+  text-decoration: none; color: var(--muted); background: transparent;
+  border: 1px solid transparent; border-radius: 999px;
+  padding: 4px 11px; font-size: 12px; font-weight: 600;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.nav-pill:hover { background: var(--surface-soft); color: var(--ink); }
+.nav-pill.active { background: var(--teal); color: #FFFFFF; border-color: var(--teal); }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 72px; }
+.page-hero {
+  position: relative; overflow: hidden;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 24px 28px; box-shadow: var(--shadow-md); margin-bottom: 22px;
+}
+.page-hero::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--teal));
+}
+.kicker { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent); text-transform: uppercase; }
+.page-hero h1 { margin: 6px 0 6px; font-size: 25px; line-height: 1.28; letter-spacing: -0.015em; }
+.page-hero .sub { margin: 0; font-size: 14px; color: var(--muted); }
+.toc-bar {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.toc-bar a {
+  text-decoration: none; font-size: 12px; font-weight: 600; color: var(--teal);
+  background: var(--surface-soft); border: 1px solid var(--line); border-radius: 7px;
+  padding: 3px 9px; transition: border-color .15s, background .15s;
+}
+.toc-bar a:hover { border-color: var(--teal); background: var(--card); }
+.doc-card, .sec {
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 22px 26px; margin-bottom: 20px; box-shadow: var(--shadow-sm);
+}
+.doc-card h1 { font-size: 21px; margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.doc-card h2 { font-size: 17.5px; margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.doc-card h3 { font-size: 15px; margin: 16px 0 8px; color: var(--teal); }
+.doc-card h4 { font-size: 14px; margin: 12px 0 6px; }
+.doc-card p { margin: 8px 0; font-size: 14px; }
+.doc-card ul, .doc-card ol { margin: 8px 0 12px; padding-left: 22px; font-size: 14px; }
+.doc-card li { margin: 5px 0; }
+.doc-card li.task-li { list-style: none; margin-left: -18px; }
+.doc-card .task-box { display: inline-block; width: 18px; font-weight: 700; color: var(--teal); }
+.doc-card li.task-done { color: var(--muted); }
+.doc-card blockquote {
+  margin: 12px 0; padding: 10px 14px; border-left: 3px solid var(--accent);
+  background: var(--surface-soft); border-radius: 0 10px 10px 0; font-size: 13.5px;
+}
+.doc-card hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
+.code-block { margin: 12px 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface-soft); }
+.code-lang { font-size: 11px; font-weight: 700; color: var(--muted); padding: 4px 12px; border-bottom: 1px solid var(--line); text-transform: uppercase; font-family: var(--font-mono); }
+.code-block pre { margin: 0; padding: 12px 14px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; font-family: var(--font-mono); }
+.code-block pre code { background: transparent; padding: 0; }
+.table-wrap { overflow-x: auto; margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { border-bottom: 1px solid var(--line); padding: 9px 12px; text-align: left; vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: var(--surface-soft); }
+th { background: var(--surface-soft); font-weight: 700; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.sec-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.sec-title { margin: 0; font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 9px; letter-spacing: -0.01em; }
+.sec-num {
+  background: var(--accent-soft); color: #92400E; border: 1px solid rgba(217,119,6,0.32);
+  border-radius: 7px; padding: 2px 8px; font-size: 11.5px; font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+}
+.verdict-box { border-radius: 14px; padding: 18px 22px; border: 1px solid var(--line); border-left: 5px solid var(--teal); margin-bottom: 20px; box-shadow: var(--shadow-sm); }
+.verdict-ready { background: var(--green-soft); border-color: rgba(5,150,105,0.28); border-left-color: var(--green); }
+.verdict-conditional { background: var(--accent-soft); border-color: rgba(217,119,6,0.3); border-left-color: var(--accent); }
+.verdict-blocked { background: var(--red-soft); border-color: rgba(220,38,38,0.3); border-left-color: var(--red); }
+.verdict-badge { display: inline-block; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--card); border: 1px solid currentColor; margin-bottom: 6px; }
+.verdict-ready .verdict-badge { color: var(--green); }
+.verdict-conditional .verdict-badge { color: #92400E; }
+.verdict-blocked .verdict-badge { color: var(--red); }
+.batch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.batch-card { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.batch-card.batch-go { border-left: 4px solid var(--green); }
+.batch-card.batch-wait { border-left: 4px solid var(--accent); }
+.batch-card h4 { margin: 0 0 8px; font-size: 14px; }
+.batch-card ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.batch-card li { margin: 4px 0; }
+.dl-btn {
+  display: inline-block; text-decoration: none; font-size: 12px; font-weight: 700;
+  color: var(--ink); background: var(--surface-soft); border: 1px solid var(--border-strong);
+  border-radius: 7px; padding: 4px 10px; white-space: nowrap; transition: border-color .15s, background .15s;
+}
+.dl-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.chk-progress { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 9px 14px; border-radius: 10px; background: var(--surface-soft); border: 1px solid var(--line); font-size: 12.5px; }
+.chk-prog-bar { flex: 1; height: 7px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.chk-prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--teal), var(--green)); border-radius: 999px; transition: width .22s ease; }
+.chk-prog-txt { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.chk-list { display: flex; flex-direction: column; gap: 8px; }
+.chk-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--surface-soft); font-size: 13px; transition: border-color .15s, background .15s; }
+.chk-row:hover { border-color: var(--border-strong); }
+.chk-row.is-done { border-color: rgba(5,150,105,0.35); background: var(--green-soft); }
+.chk-row.is-done span:last-child { color: var(--muted); text-decoration: line-through; }
+.chk-gate { font-weight: 800; background: var(--ink); color: #FFF; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-family: var(--font-mono); }
+html[data-theme="dark"] .page-hero, html[data-theme="dark"] .doc-card, html[data-theme="dark"] .sec { border-color: var(--line); box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), var(--shadow-sm); }
+html[data-theme="dark"] .verdict-conditional .verdict-badge { color: #FCD34D; }
+html[data-theme="dark"] .nav-back { border-color: var(--border-strong); color: var(--ink); }
+html[data-theme="dark"] .nav-back:hover { border-color: var(--accent); color: #FCD34D; }
+html[data-theme="dark"] .nav-pill.active { background: var(--teal); color: #0B1117; }
+html[data-theme="dark"] .sec-num { background: var(--accent-soft); color: #FCD34D; border-color: rgba(245,158,11,0.35); }
+.laser-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.laser-kpi { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.laser-kpi-k { font-size: 11px; color: var(--muted); font-weight: 700; }
+.laser-kpi-v { font-size: 14.5px; font-weight: 800; margin-top: 2px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.laser-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 12px; margin-bottom: 14px; }
+.laser-legend-lbl { font-weight: 800; color: var(--ink); }
+.laser-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; }
+.laser-sheets-wrap { display: flex; flex-direction: column; gap: 14px; }
+.laser-sheet-card { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
+.laser-sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: var(--surface-soft); border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.laser-sheet-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.laser-svg-stage { background: #FFFFFF; padding: 12px; text-align: center; overflow: auto; }
+.laser-svg-stage svg { max-width: 100%; height: auto; display: inline-block; }
+.laser-part-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 14px; border-top: 1px dashed var(--line); background: var(--surface-soft); }
+.laser-chip { font-size: 11.5px; font-family: var(--font-mono); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; color: var(--ink); cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.laser-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+.laser-chip.active { background: var(--teal); color: #FFFFFF; border-color: var(--teal); font-weight: 700; }
+.laser-hint { margin-left: auto; font-size: 11.5px; color: var(--teal); font-weight: 700; }
+.laser-subasm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.laser-subasm-pill { font-size: 11.5px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--ink); }
+.laser-subasm-pill.ok { background: var(--green-soft); border-color: var(--green); color: #065F46; }
+.laser-subasm-pill.split { background: var(--accent-soft); border-color: var(--accent); color: #92400E; }
+.laser-svg-stage [data-panel] { cursor: pointer; transition: opacity .15s ease; }
+.laser-svg-stage.has-laser-hl [data-panel] { opacity: 0.24; }
+.laser-svg-stage [data-panel].laser-hl { opacity: 1 !important; filter: drop-shadow(0 0 1.4px rgba(15, 118, 110, 0.95)); }
+.laser-svg-stage [data-panel].laser-hl path, .laser-svg-stage [data-panel].laser-hl circle, .laser-svg-stage [data-panel].laser-hl line, .laser-svg-stage [data-panel].laser-hl rect { stroke-width: 0.75 !important; }
+html[data-theme="dark"] .chk-gate { background: var(--accent); color: #111827; }
+html[data-theme="dark"] .dl-btn { border-color: var(--border-strong); }
+html[data-theme="dark"] code { color: #FDE68A; }
+html[data-theme="dark"] .laser-svg-stage { background: #FFFFFF; }
+html[data-theme="dark"] .laser-chip.active { background: var(--teal); color: #0B1117; border-color: var(--teal); }
+html[data-theme="dark"] .laser-subasm-pill.ok { color: var(--green); }
+html[data-theme="dark"] .laser-subasm-pill.split { color: #FCD34D; }
+.slice-summary-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 14px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); font-size: 13px; }
+.slice-summary-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.slice-summary-meta span { color: var(--muted); }
+.slice-pill { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+.slice-pill-cli { background: rgba(16,185,129,.14); color: #047857; border: 1px solid rgba(16,185,129,.35); }
+.slice-pill-e2 { background: rgba(245,158,11,.14); color: #B45309; border: 1px solid rgba(245,158,11,.35); }
+.slice-sup-warn { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(245,158,11,.16); color: #B45309; }
+.slice-total-row td { font-weight: 700; border-top: 2px solid var(--line); background: rgba(128,128,128,.06); }
+html[data-theme="dark"] .slice-pill-cli { background: rgba(16,185,129,.2); color: #6EE7B7; border-color: rgba(16,185,129,.4); }
+html[data-theme="dark"] .slice-pill-e2 { background: rgba(245,158,11,.2); color: #FCD34D; border-color: rgba(245,158,11,.4); }
+html[data-theme="dark"] .slice-sup-warn { background: rgba(245,158,11,.22); color: #FCD34D; }
+html[data-theme="dark"] .slice-total-row td { background: rgba(255,255,255,.04); }
+.printer-wb { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; background: var(--surface-soft); }
+.printer-wb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-bottom: 10px; }
+.printer-wb-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; color: var(--muted); }
+.printer-wb-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: var(--card); border: 1px solid var(--line); color: var(--ink); }
+.spool-rack { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+.spool-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 12px; }
+.spool-dot { display: inline-block; width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid rgba(24,24,27,0.35); flex-shrink: 0; }
+.spool-slot-num { font-weight: 800; font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+.spool-tag { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); color: #92400E; font-weight: 700; }
+.plate-slot-dots { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.dfm-tip-box { margin-top: 10px; padding: 10px 14px; border-left: 3px solid var(--teal); border-radius: 0 8px 8px 0; background: var(--card); font-size: 12.5px; }
+.dfm-tip-box ul { margin: 4px 0 0; padding-left: 18px; }
+html[data-theme="dark"] .spool-tag { color: #FCD34D; }
+html[data-theme="dark"] .spool-dot { border-color: rgba(255,255,255,0.4); }
+@media print { #fabThemeBtn, #fabLangBar, .topbar { display: none !important; } .wrap { max-width: 100%; padding: 0; } }
+</style>
+</head>
+<body>
+<button id="fabThemeBtn" type="button" title="切换浅色图纸 / 深色暗房模式">🌙 暗房</button>
+<header class="topbar">
+  <a class="nav-back" href="index.html">← 返回驾驶舱主页</a>
+  <nav class="nav-pills" aria-label="Companion Pages"><a class="nav-pill" href="manufacturing.html">制造计划与工艺卡</a><a class="nav-pill" href="doc-prd.html">一页纸 PRD</a><a class="nav-pill" href="doc-log-00-needs-alignment.html">需求对齐记录 Log 00</a><a class="nav-pill active" href="doc-log-01-concept-options.html">外观方案与系统框图 Log 01</a><a class="nav-pill" href="doc-log-02-ortho-freeze.html">正交冻结与特征契约 Log 02</a><a class="nav-pill" href="doc-log-03-stage2-cots-and-constraints.html">Stage 2：COTS、光学/电…</a><a class="nav-pill" href="doc-measurement-plan.html">Stage 2/3 实测与首件核验…</a><a class="nav-pill" href="doc-log-04-stage3-cad.html">Stage 3 工程 CAD / …</a><a class="nav-pill" href="doc-firmware.html">固件说明与烧录/引脚映射</a><a class="nav-pill" href="doc-log-05-stage4-preflight.html">Stage 4 自动门禁预检 Lo…</a></nav>
+</header>
+<main class="wrap">
+  <section class="page-hero">
+    <div class="kicker">桌面旋钮氛围灯番茄钟 (v0.7.1) · 独立离线工程子页</div>
+    <h1>外观方案与系统框图 Log 01</h1>
+    <p class="sub">源文件相对路径：../log/log-01-concept-options.md · 已由驾驶舱编译器转为离线阅读页面</p>
+    <div class="toc-bar" aria-label="Table of Contents"><a href="#sec-2">1. 本节目标与边界</a><a href="#sec-3">2. 渲染策略与能力预检</a><a href="#sec-4">3. 三套外观方案</a><a href="#sec-5">方案 A · 月笼（直筒竖栅）</a><a href="#sec-6">方案 B · 折鹤（十二折收腰提灯）</a><a href="#sec-7">方案 C · 叠灯（层叠木环）</a><a href="#sec-8">4. 共用结构、电源树与信号框图</a><a href="#sec-9">4.1 共用机电分层</a><a href="#sec-10">4.2 电源树（初步，不是最终 BOM）</a><a href="#sec-11">4.3 信号框图（初步）</a><a href="#sec-12">5. 体块验证与风险</a><a href="#sec-13">6. 可复现源文件与命令</a><a href="#sec-14">7. 选型结果（已拍板）</a><a href="#sec-15">8. 本节沉淀（待结题回流）</a></div>
+  </section>
+  <article class="doc-card"><hr>
+<p>id: LOG-01 title: Log 01｜Stage 1A 外观三选一：直筒竖栅、十二折收腰与层叠木环 project: 03-knob-pomodoro-lamp fab_modules: [FA-01, FA-02, FA-04] ai_crosscutting: [AI-02, AI-04, AI-06] status: draft evidence: E1 date: 2026-12-18</p>
+<hr>
+<h1 id="sec-1">Log 01｜Stage 1A 外观三选一：直筒竖栅、十二折收腰与层叠木环</h1>
+<blockquote><strong>本节一句话总结：</strong> 在 Gate 0 约束下沿“薄木格栅 / 纸灯灯笼感”产出 3 套 1:1 灰模体块，全部共用 Ø50 顶部大旋钮与 USB-C 5V/2A 底座，差异集中在轮廓、木格栅拓扑与装配复杂度；用户已选定 <strong>C · 叠灯</strong>，Stage 1B 结果见 <a href="doc-log-02-ortho-freeze.html">Log 02</a>。</blockquote>
+<h2 id="sec-2">1. 本节目标与边界</h2>
+<ul><li>对应阶段：Stage 1A（单主干灰模候选对比），承接 2026-12-18 通过的 Gate 0。</li><li>Gate 0 已确认：显示器旁 Ø100 × H135 mm 目标、USB-C 5V/2A 常插电、4 态交互、连续液位灯柱 + 5 min 刻度、无声呼吸、薄木 + FDM + 2 层 PCB（不做亚克力）。</li><li>本轮只做 <strong>轻量体块 CAD</strong>：不建立 PCB、不画详细配合孔/榫卯/走线通道，也不宣称可打印或可装配验证通过。</li><li>三套方案都在用户选定的“薄木格栅 · 纸灯灯笼感”语言内，但分别在<strong>直筒、折面收腰、水平环叠</strong>三种轮廓/构造策略上展开，避免只是换颜色或改几条线。</li></ul>
+<h2 id="sec-3">2. 渲染策略与能力预检</h2>
+<ul><li>预检命令：<code>python3 tools/fab_render/concept_render.py --check</code></li><li>结果：<code>clay_fallback</code>（未检测到生图 API Key）。按 AGENTS.md / LSN-0032，Stage 1A 直接采用 1:1 工业灰模图，不文本生图、不手写 Blender/Cycles，也不做伪 PBR。</li><li>单一几何主干：<code>design/massing/option-{a,b,c}/*.stl</code> → <code>tools/fab_render/greybox_render.py</code> → <code>design/assets/option-*-clay.png</code>。</li><li>每套方案另输出 <code>option-*-metrics.json</code>（精确 bbox / H-D / 分件 Z-band）；PNG 保留为几何参考，驾驶舱展示使用同源 JPG（单张均 &lt; 400 KB）。</li><li>体块验证：各 STL 的 <code>open_edges = 0</code>、<code>non_manifold_edges = 0</code>、winding mismatches = 0。木栅条/木肋/木环的分组 STL 按设计包含多个独立实体；它们是<strong>体块参考组</strong>，不是 Stage 3 的打印件，未做 DFM 单连通/装配门禁。</li><li>驾驶舱已用标准编译器生成，并用无头 Chrome 截屏目检：三张 3/4 灰模均正常显示，选型待拍板横幅和尺寸/结构说明可见；单页 HTML 约 0.36 MB，低于 6 MB 上限。</li></ul>
+<h2 id="sec-4">3. 三套外观方案</h2>
+<div class="table-wrap"><table><thead><tr><th>对比项</th><th>A · 月笼</th><th>B · 折鹤</th><th>C · 叠灯</th></tr></thead><tbody><tr><td>设计语言</td><td>直筒提灯 / 克制平衡</td><td>十二折收腰提灯 / 手作纸灯感</td><td>层叠木环 / 细高建筑感</td></tr><tr><td>灰模尺寸（最大外径 × 总高）</td><td>Ø100.0 × H135.0 mm</td><td>Ø99.97 × H134.0 mm</td><td>Ø98.0 × H142.0 mm</td></tr><tr><td>H/D</td><td>1.35</td><td>1.34</td><td>1.45</td></tr><tr><td>木格栅构造</td><td>20 条等径直竖栅，宽 10 × 厚 3.2 mm</td><td>12 根下斜肋 + 12 根上斜肋，宽 13 × 厚 3.2 mm；中腰隐藏腰环</td><td>16 个水平木环，带宽 2.5 mm、间隙约 4.15 mm</td></tr><tr><td>柔光柱</td><td>中空 Ø80 筒，1.2 mm 壁厚，Z 18–113</td><td>中空 Ø76 筒，Z 16–112</td><td>中空 Ø84 筒，Z 18–121</td></tr><tr><td>顶部旋钮</td><td>共用 Ø50 × 12 mm 大旋钮</td><td>同左</td><td>同左</td></tr><tr><td>分件概要</td><td>木底座、20 栅条、顶盖、木/打印旋钮帽、柔光筒、顶部编码器支架、电子托架</td><td>木底座、24 斜肋、腰环、顶盖、旋钮帽、柔光筒、腰部定位环、编码器支架、电子托架</td><td>木底座、16 木环、顶盖、旋钮帽、柔光筒、3 根内部定位柱/隔套、编码器支架、电子托架</td></tr><tr><td>装配思路</td><td>柔光筒先与灯带组成内芯；栅条上下端分别进入底座/顶盖定位槽；隐藏立柱锁紧上下盖；顶盖下方装编码器支架与线束接插件</td><td>上下肋端分别入底/顶盖槽，中部夹持腰环；需 12 等分治具保证均布；其余同 A</td><td>3 根内部定位柱作导向，16 个木环从上方依次套入并隔开；顶盖压紧/锁紧；柔光筒居中；其余同 A</td></tr><tr><td>优点</td><td>读数最直接、零件最少、对称好装配、重心最低</td><td>收腰纸灯轮廓最有辨识度；折面与阴影层次最好</td><td>比例最纤细；水平环叠的光影节奏最强；单环激光切割简单</td></tr><tr><td>风险</td><td>直筒轮廓较常规；20 条栅的间距一致性依赖定位槽</td><td>24 根斜肋 + 腰环，装配公差链最长；收腰使中段更开阔、首尾较窄</td><td>16 个环 + 隔套，装配件最多；环间距/垂直度会累积误差；水平环可能挡住液位边界</td></tr><tr><td>5 min 刻度读取</td><td>最适合在一条前竖栅上激光刻 12 个刻度</td><td>可刻在前竖肋/腰环；中腰会短暂打断光柱</td><td>可做在前侧连续刻度条或每 4 环刻一点；环间遮挡需样机核验</td></tr><tr><td>FDM 时长估算</td><td>内件 + 柔光筒约 3–5 h（不含木件）</td><td>内件 + 柔光筒约 3–5 h（不含木件）</td><td>内件 + 柔光筒 + 定位柱/隔套约 3–5.5 h（不含木件）</td></tr></tbody></table></div>
+<h3 id="sec-5">方案 A · 月笼（直筒竖栅）</h3>
+<ul><li>轮廓是直筒等径的圆笼：Ø100 木底座、Ø100 栅条外缘、Ø94 顶盖、Ø50 顶旋钮，整体 H135。</li><li>光柱在中空柔光筒内，灯带贴内壁；20 条栅条的开放间隙约 5.2 mm，可沿整根灯柱连续读数。</li><li>结构最简单：20 条同规格直栅可以同一次激光排版完成；两端的定位槽与隐藏立柱足以约束姿态。</li><li><strong>边界</strong>：本方案最贴近“纸灯竖肋”的经典形式，但不会额外增加收腰或环叠的装饰件。</li></ul>
+<h3 id="sec-6">方案 B · 折鹤（十二折收腰提灯）</h3>
+<ul><li>12 折面，下段外扩、上段内收，最大外径出现在中腰 z≈64；上下端 Ø86/Ø85 盖板收口，轮廓最像传统提灯。</li><li>中腰用一道隐藏腰环承接上下各 12 根木肋；从外面看是一圈横向分界，也是结构的“腰带”。</li><li>12 根下肋 + 12 根上肋均为直条木板，可用激光切割，无需弯曲木板；但端部要按角度切斜。</li><li><strong>边界</strong>：轮廓最具造型表现力；代价是零件数量与对位要求高于 A，建议用激光切割或 FDM 制作一个 12 等分定位治具。</li></ul>
+<h3 id="sec-7">方案 C · 叠灯（层叠木环）</h3>
+<ul><li>16 个水平木环同轴叠置，最大 Ø98、总高 H142，是三者中最纤细高挑的一套。</li><li>每个环独立激光切割，4.15 mm 的环间隙形成连续的水平透光缝；内部 3 根定位柱/隔套负责间距与垂直度。</li><li>外观更像“木制纸灯笼”的横向骨架，也有传统灯笼的层叠节奏。</li><li><strong>边界</strong>：环的数量多，装配和公差管理最重；需要在 Stage 1B/2 用样机确认读数边界不会被木环明显遮挡。</li></ul>
+<h2 id="sec-8">4. 共用结构、电源树与信号框图</h2>
+<h3 id="sec-9">4.1 共用机电分层</h3>
+<div class="code-block"><div class="code-lang">text</div><pre><code>顶部：木/打印旋钮帽  Ø50
+      └─ EC11E 编码器 + 顶部安装支架（隐藏在顶盖/头部内托中）
+      └─ 顶盖（木）  ←→  木格栅上端定位
+中段：木格栅（A 竖栅 / B 折肋 / C 环叠）
+      └─ 中空乳白柔光筒（FDM）
+      └─ 5V 可寻址暖白灯带 + 走线/遮光结构
+底部：底座（木/打印复合）
+      └─ 主控 XIAO RP2040 + 2 层 PCB + USB-C 5V/2A 输入
+      └─ 灯带与顶部编码器线束的可插拔接插件</code></pre></div>
+<ul><li>三套方案都把电子件放在底部，把旋转编码器放在顶部；<strong>编码器/按键需要的头部安装腔体未在体块外形中显示</strong>，Stage 1B/2 必须补足这一腔体，并确保它不侵占“60 min 满柱”的有效发光区。体块只用于外观决策，不能当作内部堆叠已成立的证明。</li><li>5 min 刻度、USB-C 后置开孔、装配槽/榫、走线通道、顶部编码器支架在本阶段均未细化；它们将作为 Stage 1B 的 <code>visual_features</code> 和 Stage 3 的工程特征逐项核验。</li><li>目标维护路径：拆下顶盖/上盖后，可移除木格栅或木环，接触柔光筒、灯带接插件与顶部编码器。具体紧固方式待 Stage 1B/2。</li></ul>
+<h3 id="sec-10">4.2 电源树（初步，不是最终 BOM）</h3>
+<div class="code-block"><div class="code-lang">text</div><pre><code>USB-C 5V / 2A（常插电，无电池）
+   └─ 输入保护 / 滤波（Stage 3 按规范落实 CC 受电、限流与去耦）
+         ├─ 5V 灯带电源（灯带选型后核算峰值电流）
+         └─ XIAO RP2040（5V 输入 / 3.3V 逻辑）
+               └─ EC11E A/B/SW + 上拉/去抖</code></pre></div>
+<ul><li>主控优先 XIAO RP2040：本机无 Wi-Fi/BLE 需求，3.3V 逻辑；其 5V 输入与 5V 灯带共轨的细节留待 Stage 2/3 按数据手册核实。</li><li>灯带候选是 5V 可寻址暖白灯带，<strong>具体 SKU 未锁定、尚未入库</strong>；当前 catalog 仅收录 WS2812B 单体与 24 灯环。Stage 2 必须先按 <code>catalog/seeed-cots/RESEARCH-PROTOCOL.md</code> 补录尺寸、灯珠数、电流、暖白色温与接口证据，再定灯带/密度。</li><li>编码器采用 EC11E 带按压型（catalog 已收录，证据 <code>E1_wiki_only</code>）；具体轴长、轴形与按压行程需采购前确认。若集成按压手感不达标，可加一颗已核验 <code>E2</code> 的 6×6 轻触开关。</li><li>相机传感器、屏幕、扬声器、电池、无线通信均不纳入，以保持 0 dB 与单次手动倒计时边界。</li></ul>
+<h3 id="sec-11">4.3 信号框图（初步）</h3>
+<div class="code-block"><div class="code-lang">text</div><pre><code>             ┌──────────────────────────┐
+             │      XIAO RP2040         │
+EC11 A/B ───►│ GPIO（正交解码）         │
+EC11 SW  ───►│ GPIO（短按 / 2 s 长按）  │────► 5V 可寻址灯带 DIN
+             │                          │       （经 330 Ω 串联 + 就近储能/去耦）
+             └──────────────────────────┘
+                        ▲
+                 USB-C 5V / 2A</code></pre></div>
+<ul><li>固件职责：为 4 态状态机、按键去抖/长按计时、倒计时校时和灯柱液位映射提供服务；具体引脚映射与电气细节在 Stage 2/3 锁定，不在本阶段编造。</li><li>“液位显示/完成呼吸/无声”由 Stage 3 的灯带分区与固件映射实现；本阶段只锁定外观体块和显示区域的几何边界意图。</li></ul>
+<h2 id="sec-12">5. 体块验证与风险</h2>
+<ul><li>三套体块的 <code>greybox_render.py</code> 指标：</li><li>A：100.0 × 100.0 × 135.0 mm，H/D 1.35，5 个 STL 体块组</li><li>B：99.97 × 99.97 × 134.0 mm，H/D 1.3404，6 个 STL 体块组</li><li>C：98.0 × 98.0 × 142.0 mm，H/D 1.449，5 个 STL 体块组</li><li>单件 STL 水密性与法线闭合检查通过；木栅条/肋/环的分组 STL 为多组件体块组，<strong>不是最终 DFM 件</strong>，未做单连通、装配扫掠、干涉与紧固验证。</li><li>当前主要风险，按优先级：</li></ul>
+<ol><li><strong>读数与氛围的平衡</strong>：灰模只显示几何，没有真实暖白导光；Stage 1B/3 必须验证 5 min 刻度的可见性、液位边界的锐度与柔光均匀性。</li><li><strong>顶部编码器头部腔体</strong>：需要在不改变外观的前提下容纳 EC11E、安装板与线束；若头部占用过高，60 min 满柱的有效发光高度会不足，必须在 Stage 1B 量化。</li><li><strong>木格栅的结构与安全</strong>：薄木条/薄木环在装配、运输与日常按压下的强度；灯珠与木/柔光件的隔热、阻燃与温升。</li><li><strong>制造公差</strong>：A 的 20 条竖栅、B 的 24 根斜肋 + 腰环、C 的 16 个环都需要定位槽/治具；激光 kerf 与木板厚度尚未实测。</li><li><strong>灯带未入库</strong>：Stage 1A 的体积与外观不受影响，但 Stage 2 必须在真实尺寸与电流锁定后再进入 PCB/电源设计。</li></ol>
+<h2 id="sec-13">6. 可复现源文件与命令</h2>
+<ul><li>体块生成器：generate_stage1_massing.py (<code>../generators/generate_stage1_massing.py</code>)</li><li>A 体块 / 指标：<code>design/massing/option-a/</code>、<code>design/massing/option-a-metrics.json</code></li><li>B 体块 / 指标：<code>design/massing/option-b/</code>、<code>design/massing/option-b-metrics.json</code></li><li>C 体块 / 指标：<code>design/massing/option-c/</code>、<code>design/massing/option-c-metrics.json</code></li><li>3/4 灰模：<code>design/assets/option-a-clay.png</code>、<code>design/assets/option-b-clay.png</code>、<code>design/assets/option-c-clay.png</code>（展示用同源 JPG 已生成）</li><li>复现步骤：</li></ul>
+<div class="code-block"><div class="code-lang">bash</div><pre><code>python3 projects/03-knob-pomodoro-lamp/generators/generate_stage1_massing.py
+python3 tools/fab_render/concept_render.py --check
+python3 tools/fab_render/greybox_render.py \
+  --stl-dir projects/03-knob-pomodoro-lamp/design/massing/option-a \
+  --out-clay projects/03-knob-pomodoro-lamp/design/assets/option-a-clay.png \
+  --out-metrics projects/03-knob-pomodoro-lamp/design/massing/option-a-metrics.json
+# B、C 同理替换 option-a
+python3 tools/fab_cockpit/build_cockpit.py projects/03-knob-pomodoro-lamp/guide/cockpit-manifest.json</code></pre></div>
+<h2 id="sec-14">7. 选型结果（已拍板）</h2>
+<ul><li><strong>用户选定：C · 叠灯（层叠木环）</strong>（2026-12-18）。仅对 C 执行 Stage 1B；正交三视图、H/D 与 <code>visual_features</code> 契约见 <a href="doc-log-02-ortho-freeze.html">Log 02</a>。A / B 保留为选型历史，不参与后续工程设计。</li><li>选型前的建议记录：A 在“读数清晰 + 装配最少 + 结构稳定”上最稳，作为首选；B 适合把“纸灯灯笼感”放在第一优先；C 适合偏爱纤细比例与水平光影节奏、并接受更多装配工序的情况。</li><li>下一步不是直接进入 Stage 2：先由用户签 Gate 1；Gate 1 通过后才做 COTS 实测与工程 CAD/PCB/固件。</li></ul>
+<h2 id="sec-15">8. 本节沉淀（待结题回流）</h2>
+<ul><li>在无生图能力时，Stage 1A 用同一几何主干的灰模可以更诚实地比较<strong>轮廓与构造</strong>；本项目的旋钮、底座与灯柱显示逻辑应尽量共用，避免把“交互件差异”混入选型噪声。</li><li>外观体块不能掩盖内部功能空间：涉及顶部大旋钮 + 灯柱的产品，必须在 Stage 1B 明确量化编码器头部腔体与有效发光高度，否则“好看”可能在 Stage 3 被内部堆叠推翻。</li></ul></article>
+</main>
+
+<script>
+(function initSubpageTheme() {
+  const btn = document.getElementById('fabThemeBtn');
+  if (!btn) return;
+  function applyTheme(t) {
+    const isDk = t === 'dark';
+    document.documentElement.dataset.theme = isDk ? 'dark' : 'light';
+    btn.textContent = isDk ? '☀ 浅色' : '🌙 暗房';
+    try { localStorage.setItem('fab_theme', t); } catch (e) {}
+  }
+  btn.onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  const q = new URLSearchParams(window.location.search).get('theme');
+  let savedT = null;
+  try { savedT = localStorage.getItem('fab_theme'); } catch (e) {}
+  if (q === 'dark' || (!q && savedT === 'dark')) applyTheme('dark');
+})();
+</script>
+
+
+<!-- FAB_COCKPIT_I18N -->
+<style>
+  #fabLangBar {
+    position: fixed;
+    top: 10px;
+    right: 16px;
+    z-index: 9999;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    background: var(--card, rgba(255, 255, 255, 0.94));
+    border: 1px solid var(--border-strong, #D4D4D8);
+    border-radius: 999px;
+    box-shadow: var(--shadow-sm, 0 2px 8px rgba(24, 24, 27, 0.08));
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+  }
+  #fabLangBar button {
+    border: 0;
+    background: transparent;
+    color: var(--ink, #18181B);
+    height: 100%;
+    padding: 0 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    line-height: 1;
+    transition: background .15s, color .15s;
+  }
+  #fabLangBar button.active {
+    background: var(--ink, #18181B);
+    color: var(--card, #FFFFFF);
+    font-weight: 700;
+  }
+  html[data-theme="dark"] #fabLangBar {
+    background: var(--card, #131922);
+    border-color: var(--border-strong, #364152);
+  }
+  html[data-theme="dark"] #fabLangBar button.active {
+    background: var(--teal, #2DD4BF);
+    color: #0B1117;
+  }
+  html[data-theme="dark"] #fabLangBar {
+    background: rgba(22, 27, 34, 0.96);
+    border-color: #484F58;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+  html[data-theme="dark"] #fabLangBar button {
+    color: #E6EDF3;
+  }
+  html[data-theme="dark"] #fabLangBar button.active {
+    background: #F59E0B;
+    color: #111827;
+  }
+</style>
+<div id="fabLangBar" role="group" aria-label="Language switch">
+  <button type="button" id="fabLangZh" class="active">中文</button>
+  <button type="button" id="fabLangEn">EN</button>
+</div>
+<script>
+(function () {
+  const EXACT = {
+    "桌面/门牌两用低功耗毫米波墨水屏状态看板": "mmWave E-Paper Desk/Door Status Sign",
+    "端侧 AI 视觉双轴桌面追踪云台": "Edge AI Dual-Axis Vision Tracking Gimbal",
+    "桌面智能语音交互终端 · FA-VOICE-HUB": "Desktop AI Voice Hub · FA-VOICE-HUB",
+    "互动语音智能垃圾桶 · doudou-bin": "Hybrid-Process Smart Sorting Bin · doudou-bin",
+    "机械含羞草（Mechanical Mimosa）": "Mechanical Mimosa Desk Lamp",
+    "机械含羞草 v0.9.12（双动力制造交付版）": "Mechanical Mimosa v0.9.12 (Dual-Drive Fabrication Edition)",
+    "柴火创客空间 × SEEED STUDIO · 数字制造交互驾驶舱 (V0.4)": "CHAIHUO MAKERSPACE × SEEED STUDIO · DIGITAL FABRICATION COCKPIT (V0.4)",
+    "柴火创客空间 × SEEED STUDIO · 数字制造交互驾驶舱 (V0.5)": "CHAIHUO MAKERSPACE × SEEED STUDIO · DIGITAL FABRICATION COCKPIT (V0.5)",
+    "柴火创客空间 × SEEED STUDIO · 数字制造交互驾驶舱": "CHAIHUO MAKERSPACE × SEEED STUDIO · DIGITAL FABRICATION COCKPIT",
+    "适用场景": "Use Case",
+    "所需制造设备": "Lab Machines Required",
+    "供电与安全预算": "Power & Safety Budget",
+    "可维护性指标": "Serviceability",
+    "等轴测": "Isometric",
+    "正视": "Front",
+    "侧视": "Side",
+    "俯视": "Top",
+    "零件矩阵：关": "Parts Matrix: Off",
+    "零件矩阵：开": "Parts Matrix: On",
+    "爆炸系数": "Explode",
+    "特征棱线": "Crease Edges",
+    "幽灵透视 (Ghost)": "Ghost / X-Ray",
+    "参考壳/板卡": "Reference Shell",
+    "重置视角": "Reset View",
+    "居中聚焦": "Focus (F)",
+    "仅看此件": "Isolate (I)",
+    "退出独显": "Exit Isolate",
+    "隐藏此件": "Hide (H)",
+    "下载 STL": "Download STL",
+    "显示全部": "Show All",
+    "单击选中 · 双击或点 🎯 独显聚焦 · 👁 隐藏": "Click select · Double-click / 🎯 isolate · 👁 hide",
+    "左键旋转 · 右键/Shift平移 · 滚轮缩放 · 点击/双击零件聚焦独显": "Orbit (Left) · Pan (Right/Shift) · Zoom (Scroll) · Click/Dbl-Click to Inspect",
+    "分步细化装配引导（步内点选零件高亮，双击可独显聚焦）": "Step-by-Step Assembly Guide (click highlight, double-click isolate)",
+    "点击上方步骤号或「下一步」开始逐层拆解装配；单击或双击任意零件即可近距离聚焦独显。": "Click a step or 'Next' to inspect layer by layer; click or double-click any part to zoom & isolate.",
+    "← 上一步": "← Prev",
+    "下一步 →": "Next →",
+    "▶ 自动播放": "▶ Auto Play",
+    "⏸ 暂停播放": "⏸ Pause",
+    "整机视图": "Full View",
+    "3D 打印与结构件": "3D-Printed & Structural Parts",
+    "自制 PCB 板卡": "Custom PCBs",
+    "外购电子与模组": "COTS Electronics & Modules",
+    "标准五金紧固件": "Hardware & Fasteners",
+    "标准五金与紧固件": "Hardware & Fasteners",
+    "03 电子工程接线图与工程剖面 / 概念图": "03 Wiring Diagram, Cross-Section & Concept Views",
+    "分步细化装配引导（步内点选零件高亮，不跳转整机）": "Step-by-Step Assembly Guide (click parts to highlight)",
+    "左键旋转 · 滚轮缩放 · 支持零件矩阵平铺与分步装配引导": "Drag to orbit · Scroll to zoom · Parts Matrix & step-by-step assembly",
+    "点击上方步骤号或「下一步」开始逐层拆解装配；也可点击右上角「零件矩阵」一键平铺清点全部零件。": "Click a step number or 'Next' to inspect assembly layer by layer, or toggle 'Parts Matrix' to lay out all parts.",
+    "01 交互式 3D 装配视口（WebGL 硬件深度缓冲 · 真 STL 离线渲染）": "01 Interactive 3D Assembly Viewport (WebGL · Offline STL)",
+    "02A KiCad 原生电路原理图（板内电气逻辑）": "02A Native KiCad 9 Schematic (On-Board Circuit Logic)",
+    "02 KiCad 原生双面覆铜 PCB 蓝图（F.Cu / B.Cu）": "02 Native KiCad 9 2-Layer Copper-Pour PCB Blueprints (F.Cu / B.Cu)",
+    "03 电子工程接线图与外观概念图": "03 Engineering Wiring Diagram & Concept Sketch",
+    "04 引脚映射表与 1:1 物料清单（BOM）": "04 Pinout Table & 1:1 Bill of Materials (BOM)",
+    "05 G1–G5 现场制造验收单与源文件下载": "05 G1–G5 Lab Verification Checklist & Source Downloads",
+    "⚡ 重要待办与待拍板决策（Action Required）": "⚡ Pending Decisions & Open Actions",
+    "阻塞待修": "Blocker",
+    "待拍板": "Decision",
+    "待实测": "Verify",
+    "待采购": "Procure",
+    "00 需求基线与边界（Stage 0 PRD）": "00 Requirements Baseline & Scope (Stage 0 PRD)",
+    "外观与工业设计方案对比（Stage 1 Concept Options）": "Industrial Design Concept Options (Stage 1)",
+    "外观与工业设计定型（概念方案 + 正交三视图）": "Industrial Design & Orthographic 3-View (Stage 1)",
+    "Stage 1 外观方案对比与正交三视图标定，拍板后进入参数化 3D 建模": "Stage 1 concept comparison & orthographic 3-view calibration before parametric 3D CAD",
+    "Stage 1B 正交三视图标定卡（FRONT | SIDE | TOP）": "Stage 1B Orthographic 3-View Reference Sheet (FRONT | SIDE | TOP)",
+    "1:1 真实 STL 工程剖面图（壁厚 / 轴插入 / 接口穿孔核验）": "1:1 Real STL Cross-Section (Wall Thickness / Shaft Engagement / Port Clearance)",
+    "3D 机械结构装配与 1:1 工程剖面（WebGL 硬件深度缓冲 · 真 STL）": "3D Mechanical Assembly & 1:1 Cross-Section (WebGL · Offline STL)",
+    "电路原理图与双面覆铜 PCB 蓝图（KiCad 9 原生导出）": "KiCad 9 Schematic & 2-Layer Copper-Pour PCB Blueprints",
+    "KiCad 原生电路原理图（板内电气逻辑 · kicad-cli sch export svg）": "Native KiCad 9 Schematic (On-Board Logic · kicad-cli sch export svg)",
+    "电子工程标准接线图（板外线束与接插件）": "Engineering Wiring Diagram (Off-Board Harnesses & Connectors)",
+    "板外线束、供电与接插件连接关系，与板内 KiCad 原理图独立分离": "Off-board harnesses, power rails & connectors, separated from on-board KiCad schematic",
+    "点击卡片对比风格与制造权衡，拍板后进入参数化 3D 建模": "Click a card to compare form & fabrication trade-offs before parametric 3D CAD",
+    "推荐方案": "Recommended",
+    "已选定": "Selected",
+    "S0 需求 PRD": "S0 PRD",
+    "S1 外观与方案": "S1 Concept ID",
+    "S2 实测与约束": "S2 Specs & Lock",
+    "S3 机电软生成": "S3 CAD/PCB/FW",
+    "S4 硬门禁体检": "S4 Hard Gates",
+    "S5 交付就绪": "S5 Ready",
+    "🌙 暗房": "🌙 Dark",
+    "☀ 浅色": "☀ Light",
+    "仅 F.Cu 顶层": "F.Cu Top Only",
+    "仅 B.Cu 底层": "B.Cu Bottom Only",
+    "F.Cu 顶层覆铜 + 丝印 + 板框": "F.Cu Top Copper + Silkscreen + Edge",
+    "B.Cu 底层覆铜 + 板框": "B.Cu Bottom Copper + Edge",
+    "顶层（F.Cu + 丝印）": "Top Layer (F.Cu + Silkscreen)",
+    "底层（B.Cu 覆铜）": "Bottom Layer (B.Cu Copper Pour)",
+    "双面并排": "Side-by-Side",
+    "电子工程接线图": "Engineering Wiring Diagram",
+    "外观概念图": "Concept Sketch",
+    "引脚映射表": "Pinout Mapping",
+    "1:1 物料清单（BOM）": "1:1 Bill of Materials (BOM)",
+    "源文件下载": "Manufacturing File Downloads",
+    "G1–G5 现场制造与验收进度（自动保存在浏览器）": "G1–G5 Lab Fabrication & Verification Checklist (Auto-Saved)",
+    "标准 EE 电源树与 5 路防呆线束图 5 路防呆接插件 · 轮辐 4 大开放扇区": "Standard EE Power Tree & 5-Channel Keyed Harness Diagram",
+    "v0.9.12 双路线电路原理图、2 层双面覆铜布线图与丝印检视器 KiCad 9.0.6 0错误 · 双面覆铜 · Gerber ZIP": "v0.9.12 Dual-Route Schematics, 2L Copper-Pour PCB & Silkscreen Inspector",
+    "v0.9.12 实物制造与操作手册（点击即弹窗阅读，零 .md 源码）": "v0.9.12 Fabrication & Operation Manuals (Formatted In-Page Reader)",
+    "v0.9.12 制造交付包（一键下载分类 ZIP + 6 大标准目录）": "v0.9.12 Fabrication Packages (One-Click ZIP + 6 Standard Folders)",
+    "Live 3D 工程视图卡片 单源真相 · 取代过期 2D 矢量插图": "Live 3D Engineering View Cards (Single Source of Truth)",
+    "← 返回驾驶舱主页": "← Back to Cockpit Home",
+    "制造计划与工艺卡": "Manufacturing Plan",
+    "制造计划与工艺卡（Manufacturing Plan）": "Manufacturing Plan & Fabrication Playbook",
+    "查看完整制造计划 →": "Open Manufacturing Plan →",
+    "打开完整制造计划 →": "Open Manufacturing Plan →",
+    "📋 打开完整制造计划与工艺卡 →": "📋 Open Manufacturing Plan & Playbook →",
+    "打开固件烧录指引 →": "Open Firmware & Flashing Guide →",
+    "独立工程子页：": "Companion Pages:",
+    "G1–G5 现场制造验收单与分类交付清单": "G1–G5 Lab Verification Checklist & Categorized Delivery Matrix",
+    "全部制造与工程文件（按用途分组 · 相对路径本地交付）": "All Fabrication & Engineering Files (Grouped by Role · Local Relative Delivery)",
+    "文件与相对路径": "File & Relative Path",
+    "用途与去向": "Role & Destination",
+    "大小": "Size",
+    "操作": "Action",
+    "下载": "Download",
+    "打开阅读 →": "Read Page →",
+    "下载 Gerber": "Download Gerber",
+    "01 · 3D 打印件 STL": "01 · 3D-Printable STLs",
+    "02 · PCB 制板包（Gerber）": "02 · PCB Fabrication Packages (Gerber)",
+    "03 · 电子工程源文件与蓝图": "03 · Electronics Sources & Blueprints",
+    "04 · 固件源码与烧录指引": "04 · Firmware & Flashing Guide",
+    "05 · BOM 与 3D 装配参考模型（⚠️ 勿直接打印）": "05 · BOM & 3D Assembly Reference Models (⚠️ Do Not Print)",
+    "06 · 工程文档、制造计划与避坑账本": "06 · Engineering Docs, Manufacturing Plan & Pitfalls Ledger",
+    "分批启动路线图": "Phased Fabrication Roadmap",
+    "✅ 批次 A｜现在即可启动": "✅ Batch A | Ready to Start Now",
+    "⏳ 批次 B｜需等实物核验 / 采购后定稿": "⏳ Batch B | Gated Pending Verification / Procurement",
+    "✅ 现在即可启动": "✅ Ready to Start Now",
+    "⏳ 需核验/采买后再定稿": "⏳ Gated Pending Verification",
+    "3D 打印工艺卡（仅含可打印件 · 已隔离 PCB 参考模型）": "3D Printing Job Sheet (Printable STLs Only · PCB Ref Models Isolated)",
+    "PCB 制板下单参数卡": "PCB Ordering Specification",
+    "采购与备料清单（1:1 BOM）": "Procurement & 1:1 BOM",
+    "焊接、烧录与首次限流通电顺序": "Soldering, Flashing & Current-Limited Bring-up",
+    "总装顺序与 G1–G5 现场验收闭环": "Assembly Sequence & G1–G5 Lab Acceptance"
+  };
+
+  const REPLACE_RULES = [
+    [/^外观与工业设计定型（概念方案 \+ 正交三视图）$/, "Industrial Design & Orthographic 3-View (Stage 1)"],
+    [/^3D 机械结构装配与 1:1 工程剖面（WebGL 硬件深度缓冲 · 真 STL）$/, "3D Mechanical Assembly & 1:1 Cross-Section (WebGL · Offline STL)"],
+    [/^电路原理图与双面覆铜 PCB 蓝图（KiCad 9 原生导出）$/, "KiCad 9 Schematic & 2-Layer Copper-Pour PCB Blueprints"],
+    [/^电子工程标准接线图（板外线束与接插件）$/, "Engineering Wiring Diagram (Off-Board Harnesses & Connectors)"],
+    [/^交互式 3D 装配视口（WebGL 硬件深度缓冲 · 真 STL 离线渲染）$/, "Interactive 3D Assembly Viewport (WebGL · Offline STL)"],
+    [/^KiCad 原生电路原理图（板内电气逻辑）$/, "Native KiCad 9 Schematic (On-Board Circuit Logic)"],
+    [/^KiCad 原生双面覆铜 PCB 蓝图（F\.Cu \/ B\.Cu）$/, "Native KiCad 9 2-Layer Copper-Pour PCB Blueprints (F.Cu / B.Cu)"],
+    [/^电子工程接线图与外观概念图$/, "Engineering Wiring Diagram & Concept Sketch"],
+    [/^电子工程接线图与工程剖面 \/ 概念图$/, "Wiring Diagram, Cross-Section & Concept Views"],
+    [/^引脚映射表与 1:1 物料清单（BOM）$/, "Pinout Table & 1:1 Bill of Materials (BOM)"],
+    [/^G1–G5 现场制造验收单与源文件下载$/, "G1–G5 Lab Verification Checklist & Source Downloads"],
+    [/^整机装配总览（共\s*(\d+)\s*步）$/, "Full Assembly Overview ($1 Steps)"],
+    [/^第\s*(\d+)\s*步$/, "Step $1"],
+    [/^全部板卡\s*\((\d+)\)$/, "All Boards ($1)"],
+    [/^(\d+)\s*项待处理$/, "$1 open"],
+    [/^(\d+)\s*项$/, "$1 items"],
+    [/^整机装配\s*·\s*(\d+)\s*件\s*STL/, "Full Assembly · $1 STLs"],
+    [/包络\s*/, "Envelope "],
+    [/^零件矩阵：关$/, "Parts Matrix: Off"],
+    [/^零件矩阵：开$/, "Parts Matrix: On"]
+  ];
+
+  const savedOrig = new WeakMap();
+  let currentLang = "zh";
+
+  function translateString(s) {
+    const t = s.trim();
+    if (!t) return null;
+    if (Object.prototype.hasOwnProperty.call(EXACT, t)) {
+      return s.replace(t, EXACT[t]);
+    }
+    let out = t;
+    let changed = false;
+    for (const [re, rep] of REPLACE_RULES) {
+      if (re.test(out)) {
+        out = out.replace(re, rep);
+        changed = true;
+      }
+    }
+    return changed ? s.replace(t, out) : null;
+  }
+
+  function walkTextNodes(root, fn) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const p = node.parentElement;
+        if (!p) return NodeFilter.FILTER_REJECT;
+        const tag = p.tagName;
+        if (tag === "SCRIPT" || tag === "STYLE" || tag === "SVG" || p.closest("#fabLangBar")) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return node.nodeValue && node.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    let n;
+    while ((n = walker.nextNode())) fn(n);
+  }
+
+  // Project title (hero <h1> and <title>) localized from the optional manifest `title_en`.
+  const titleZh = document.querySelector("h1[data-en-title]");
+  if (titleZh) titleZh.setAttribute("data-en-title", "Knob Ambient Pomodoro Lamp");
+  const titleTag = document.querySelector("title[data-en-title]");
+  if (titleZh) titleZh.setAttribute("data-zh-title", titleZh.textContent);
+  if (titleTag) titleTag.setAttribute("data-zh-title", titleTag.getAttribute("data-zh-title") || titleTag.textContent.split(" · ")[0]);
+
+  function applyLang(lang) {
+    currentLang = lang;
+    const isEn = lang === "en";
+    document.documentElement.lang = isEn ? "en" : "zh-CN";
+    walkTextNodes(document.body, (node) => {
+      if (!savedOrig.has(node)) savedOrig.set(node, node.nodeValue);
+      const orig = savedOrig.get(node);
+      if (isEn) {
+        const tr = translateString(orig);
+        if (tr !== null) node.nodeValue = tr;
+      } else {
+        node.nodeValue = orig;
+      }
+    });
+    if (titleZh) {
+      const enT = titleZh.getAttribute("data-en-title");
+      if (enT) titleZh.textContent = isEn ? enT : titleZh.getAttribute("data-zh-title");
+    }
+    if (titleTag) {
+      const enT = titleTag.getAttribute("data-en-title");
+      if (enT) titleTag.textContent = (isEn ? enT : titleTag.getAttribute("data-zh-title")) + " · 柴火×Seeed 制造驾驶舱";
+    }
+    document.getElementById("fabLangZh").classList.toggle("active", !isEn);
+    document.getElementById("fabLangEn").classList.toggle("active", isEn);
+    try { localStorage.setItem("fab_lang", lang); } catch (e) {}
+  }
+
+  document.getElementById("fabLangZh").addEventListener("click", () => applyLang("zh"));
+  document.getElementById("fabLangEn").addEventListener("click", () => applyLang("en"));
+
+  // Re-translate dynamic button text (e.g., Parts Matrix toggle / Step transitions) when in EN mode
+  const btnMatrix = document.getElementById("btnMatrix");
+  if (btnMatrix) {
+    btnMatrix.addEventListener("click", () => {
+      if (currentLang === "en") {
+        setTimeout(() => {
+          const tr = translateString(btnMatrix.textContent || "");
+          if (tr) btnMatrix.textContent = tr;
+        }, 0);
+      }
+    });
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const q = params.get("lang");
+  let saved = null;
+  try { saved = localStorage.getItem("fab_lang"); } catch (e) {}
+  if (q === "en" || (!q && saved === "en")) {
+    applyLang("en");
+  }
+})();
+</script>
+
+</body>
+</html>

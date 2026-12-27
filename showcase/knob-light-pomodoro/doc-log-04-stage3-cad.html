@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<!-- fab-cockpit-subpage:v1.5 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stage 3 工程 CAD / PCB / BOM Log 04 · 桌面旋钮氛围灯番茄钟</title>
+<style>
+:root {
+  --bg: #F8F6F1; --card: #FFFFFF; --surface: #FFFFFF; --ink: #18181B; --muted: #52525B;
+  --line: #E4E4E7; --border-strong: #D4D4D8; --brand: #0F766E;
+  --accent: #D97706; --accent-soft: #FEF3C7;
+  --green: #059669; --green-soft: #ECFDF5; --teal: #0F766E;
+  --red: #DC2626; --red-soft: #FEF2F2;
+  --surface-soft: #F4F2EC; --code-bg: #F4F4F5;
+  --shadow-sm: 0 1px 2px rgba(24,24,27,0.04), 0 4px 12px rgba(24,24,27,0.03);
+  --shadow-md: 0 2px 6px rgba(24,24,27,0.05), 0 12px 28px rgba(24,24,27,0.06);
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+html[data-theme="dark"] {
+  --bg: #0B0F14; --card: #131922; --surface: #131922; --ink: #E6EDF3; --muted: #8B949E;
+  --line: #262E3A; --border-strong: #364152; --brand: #2DD4BF;
+  --accent: #F59E0B; --accent-soft: rgba(245, 158, 11, 0.14);
+  --green: #34D399; --green-soft: rgba(52, 211, 153, 0.12); --teal: #2DD4BF;
+  --red: #F87171; --red-soft: rgba(248, 113, 113, 0.13);
+  --surface-soft: #1A222D; --code-bg: #1F2733;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.28), 0 4px 14px rgba(0,0,0,0.22);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.36), 0 14px 32px rgba(0,0,0,0.28);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Inter", sans-serif;
+  background: var(--bg); color: var(--ink); line-height: 1.68;
+  -webkit-font-smoothing: antialiased;
+}
+#fabThemeBtn {
+  position: fixed; top: 10px; right: 112px; z-index: 9998;
+  height: 30px; display: inline-flex; align-items: center; gap: 4px;
+  border: 1px solid var(--border-strong); border-radius: 999px;
+  background: var(--card); color: var(--ink);
+  padding: 0 11px; font-size: 12px; font-weight: 600;
+  cursor: pointer; box-shadow: var(--shadow-sm); line-height: 1;
+  transition: border-color .15s, background .15s, color .15s;
+}
+#fabThemeBtn:hover { border-color: var(--accent); color: var(--accent); }
+.topbar {
+  position: sticky; top: 0; z-index: 900; min-height: 50px;
+  background: rgba(255,255,255,0.84); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 214px 8px 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+html[data-theme="dark"] .topbar { background: rgba(11,15,20,0.82); }
+.nav-back {
+  text-decoration: none; color: var(--ink); background: var(--surface-soft);
+  border: 1px solid var(--border-strong); border-radius: 999px;
+  padding: 4px 12px; font-size: 12px; font-weight: 700;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.nav-back:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.nav-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.nav-pill {
+  text-decoration: none; color: var(--muted); background: transparent;
+  border: 1px solid transparent; border-radius: 999px;
+  padding: 4px 11px; font-size: 12px; font-weight: 600;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.nav-pill:hover { background: var(--surface-soft); color: var(--ink); }
+.nav-pill.active { background: var(--teal); color: #FFFFFF; border-color: var(--teal); }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 72px; }
+.page-hero {
+  position: relative; overflow: hidden;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 24px 28px; box-shadow: var(--shadow-md); margin-bottom: 22px;
+}
+.page-hero::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--teal));
+}
+.kicker { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent); text-transform: uppercase; }
+.page-hero h1 { margin: 6px 0 6px; font-size: 25px; line-height: 1.28; letter-spacing: -0.015em; }
+.page-hero .sub { margin: 0; font-size: 14px; color: var(--muted); }
+.toc-bar {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.toc-bar a {
+  text-decoration: none; font-size: 12px; font-weight: 600; color: var(--teal);
+  background: var(--surface-soft); border: 1px solid var(--line); border-radius: 7px;
+  padding: 3px 9px; transition: border-color .15s, background .15s;
+}
+.toc-bar a:hover { border-color: var(--teal); background: var(--card); }
+.doc-card, .sec {
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 22px 26px; margin-bottom: 20px; box-shadow: var(--shadow-sm);
+}
+.doc-card h1 { font-size: 21px; margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.doc-card h2 { font-size: 17.5px; margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.doc-card h3 { font-size: 15px; margin: 16px 0 8px; color: var(--teal); }
+.doc-card h4 { font-size: 14px; margin: 12px 0 6px; }
+.doc-card p { margin: 8px 0; font-size: 14px; }
+.doc-card ul, .doc-card ol { margin: 8px 0 12px; padding-left: 22px; font-size: 14px; }
+.doc-card li { margin: 5px 0; }
+.doc-card li.task-li { list-style: none; margin-left: -18px; }
+.doc-card .task-box { display: inline-block; width: 18px; font-weight: 700; color: var(--teal); }
+.doc-card li.task-done { color: var(--muted); }
+.doc-card blockquote {
+  margin: 12px 0; padding: 10px 14px; border-left: 3px solid var(--accent);
+  background: var(--surface-soft); border-radius: 0 10px 10px 0; font-size: 13.5px;
+}
+.doc-card hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
+.code-block { margin: 12px 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface-soft); }
+.code-lang { font-size: 11px; font-weight: 700; color: var(--muted); padding: 4px 12px; border-bottom: 1px solid var(--line); text-transform: uppercase; font-family: var(--font-mono); }
+.code-block pre { margin: 0; padding: 12px 14px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; font-family: var(--font-mono); }
+.code-block pre code { background: transparent; padding: 0; }
+.table-wrap { overflow-x: auto; margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { border-bottom: 1px solid var(--line); padding: 9px 12px; text-align: left; vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: var(--surface-soft); }
+th { background: var(--surface-soft); font-weight: 700; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.sec-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.sec-title { margin: 0; font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 9px; letter-spacing: -0.01em; }
+.sec-num {
+  background: var(--accent-soft); color: #92400E; border: 1px solid rgba(217,119,6,0.32);
+  border-radius: 7px; padding: 2px 8px; font-size: 11.5px; font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+}
+.verdict-box { border-radius: 14px; padding: 18px 22px; border: 1px solid var(--line); border-left: 5px solid var(--teal); margin-bottom: 20px; box-shadow: var(--shadow-sm); }
+.verdict-ready { background: var(--green-soft); border-color: rgba(5,150,105,0.28); border-left-color: var(--green); }
+.verdict-conditional { background: var(--accent-soft); border-color: rgba(217,119,6,0.3); border-left-color: var(--accent); }
+.verdict-blocked { background: var(--red-soft); border-color: rgba(220,38,38,0.3); border-left-color: var(--red); }
+.verdict-badge { display: inline-block; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--card); border: 1px solid currentColor; margin-bottom: 6px; }
+.verdict-ready .verdict-badge { color: var(--green); }
+.verdict-conditional .verdict-badge { color: #92400E; }
+.verdict-blocked .verdict-badge { color: var(--red); }
+.batch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.batch-card { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.batch-card.batch-go { border-left: 4px solid var(--green); }
+.batch-card.batch-wait { border-left: 4px solid var(--accent); }
+.batch-card h4 { margin: 0 0 8px; font-size: 14px; }
+.batch-card ul { margin: 0; padding-left: 18px; font-size: 13px; }
+.batch-card li { margin: 4px 0; }
+.dl-btn {
+  display: inline-block; text-decoration: none; font-size: 12px; font-weight: 700;
+  color: var(--ink); background: var(--surface-soft); border: 1px solid var(--border-strong);
+  border-radius: 7px; padding: 4px 10px; white-space: nowrap; transition: border-color .15s, background .15s;
+}
+.dl-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.chk-progress { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 9px 14px; border-radius: 10px; background: var(--surface-soft); border: 1px solid var(--line); font-size: 12.5px; }
+.chk-prog-bar { flex: 1; height: 7px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.chk-prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--teal), var(--green)); border-radius: 999px; transition: width .22s ease; }
+.chk-prog-txt { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.chk-list { display: flex; flex-direction: column; gap: 8px; }
+.chk-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--surface-soft); font-size: 13px; transition: border-color .15s, background .15s; }
+.chk-row:hover { border-color: var(--border-strong); }
+.chk-row.is-done { border-color: rgba(5,150,105,0.35); background: var(--green-soft); }
+.chk-row.is-done span:last-child { color: var(--muted); text-decoration: line-through; }
+.chk-gate { font-weight: 800; background: var(--ink); color: #FFF; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-family: var(--font-mono); }
+html[data-theme="dark"] .page-hero, html[data-theme="dark"] .doc-card, html[data-theme="dark"] .sec { border-color: var(--line); box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), var(--shadow-sm); }
+html[data-theme="dark"] .verdict-conditional .verdict-badge { color: #FCD34D; }
+html[data-theme="dark"] .nav-back { border-color: var(--border-strong); color: var(--ink); }
+html[data-theme="dark"] .nav-back:hover { border-color: var(--accent); color: #FCD34D; }
+html[data-theme="dark"] .nav-pill.active { background: var(--teal); color: #0B1117; }
+html[data-theme="dark"] .sec-num { background: var(--accent-soft); color: #FCD34D; border-color: rgba(245,158,11,0.35); }
+.laser-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.laser-kpi { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.laser-kpi-k { font-size: 11px; color: var(--muted); font-weight: 700; }
+.laser-kpi-v { font-size: 14.5px; font-weight: 800; margin-top: 2px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.laser-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 12px; margin-bottom: 14px; }
+.laser-legend-lbl { font-weight: 800; color: var(--ink); }
+.laser-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; }
+.laser-sheets-wrap { display: flex; flex-direction: column; gap: 14px; }
+.laser-sheet-card { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
+.laser-sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: var(--surface-soft); border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.laser-sheet-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.laser-svg-stage { background: #FFFFFF; padding: 12px; text-align: center; overflow: auto; }
+.laser-svg-stage svg { max-width: 100%; height: auto; display: inline-block; }
+.laser-part-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 14px; border-top: 1px dashed var(--line); background: var(--surface-soft); }
+.laser-chip { font-size: 11.5px; font-family: var(--font-mono); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; color: var(--ink); cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.laser-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+.laser-chip.active { background: var(--teal); color: #FFFFFF; border-color: var(--teal); font-weight: 700; }
+.laser-hint { margin-left: auto; font-size: 11.5px; color: var(--teal); font-weight: 700; }
+.laser-subasm-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.laser-subasm-pill { font-size: 11.5px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--ink); }
+.laser-subasm-pill.ok { background: var(--green-soft); border-color: var(--green); color: #065F46; }
+.laser-subasm-pill.split { background: var(--accent-soft); border-color: var(--accent); color: #92400E; }
+.laser-svg-stage [data-panel] { cursor: pointer; transition: opacity .15s ease; }
+.laser-svg-stage.has-laser-hl [data-panel] { opacity: 0.24; }
+.laser-svg-stage [data-panel].laser-hl { opacity: 1 !important; filter: drop-shadow(0 0 1.4px rgba(15, 118, 110, 0.95)); }
+.laser-svg-stage [data-panel].laser-hl path, .laser-svg-stage [data-panel].laser-hl circle, .laser-svg-stage [data-panel].laser-hl line, .laser-svg-stage [data-panel].laser-hl rect { stroke-width: 0.75 !important; }
+html[data-theme="dark"] .chk-gate { background: var(--accent); color: #111827; }
+html[data-theme="dark"] .dl-btn { border-color: var(--border-strong); }
+html[data-theme="dark"] code { color: #FDE68A; }
+html[data-theme="dark"] .laser-svg-stage { background: #FFFFFF; }
+html[data-theme="dark"] .laser-chip.active { background: var(--teal); color: #0B1117; border-color: var(--teal); }
+html[data-theme="dark"] .laser-subasm-pill.ok { color: var(--green); }
+html[data-theme="dark"] .laser-subasm-pill.split { color: #FCD34D; }
+.slice-summary-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 14px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); font-size: 13px; }
+.slice-summary-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.slice-summary-meta span { color: var(--muted); }
+.slice-pill { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+.slice-pill-cli { background: rgba(16,185,129,.14); color: #047857; border: 1px solid rgba(16,185,129,.35); }
+.slice-pill-e2 { background: rgba(245,158,11,.14); color: #B45309; border: 1px solid rgba(245,158,11,.35); }
+.slice-sup-warn { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(245,158,11,.16); color: #B45309; }
+.slice-total-row td { font-weight: 700; border-top: 2px solid var(--line); background: rgba(128,128,128,.06); }
+html[data-theme="dark"] .slice-pill-cli { background: rgba(16,185,129,.2); color: #6EE7B7; border-color: rgba(16,185,129,.4); }
+html[data-theme="dark"] .slice-pill-e2 { background: rgba(245,158,11,.2); color: #FCD34D; border-color: rgba(245,158,11,.4); }
+html[data-theme="dark"] .slice-sup-warn { background: rgba(245,158,11,.22); color: #FCD34D; }
+html[data-theme="dark"] .slice-total-row td { background: rgba(255,255,255,.04); }
+.printer-wb { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; background: var(--surface-soft); }
+.printer-wb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-bottom: 10px; }
+.printer-wb-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; color: var(--muted); }
+.printer-wb-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: var(--card); border: 1px solid var(--line); color: var(--ink); }
+.spool-rack { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+.spool-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 12px; }
+.spool-dot { display: inline-block; width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid rgba(24,24,27,0.35); flex-shrink: 0; }
+.spool-slot-num { font-weight: 800; font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+.spool-tag { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); color: #92400E; font-weight: 700; }
+.plate-slot-dots { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.dfm-tip-box { margin-top: 10px; padding: 10px 14px; border-left: 3px solid var(--teal); border-radius: 0 8px 8px 0; background: var(--card); font-size: 12.5px; }
+.dfm-tip-box ul { margin: 4px 0 0; padding-left: 18px; }
+html[data-theme="dark"] .spool-tag { color: #FCD34D; }
+html[data-theme="dark"] .spool-dot { border-color: rgba(255,255,255,0.4); }
+@media print { #fabThemeBtn, #fabLangBar, .topbar { display: none !important; } .wrap { max-width: 100%; padding: 0; } }
+</style>
+</head>
+<body>
+<button id="fabThemeBtn" type="button" title="切换浅色图纸 / 深色暗房模式">🌙 暗房</button>
+<header class="topbar">
+  <a class="nav-back" href="index.html">← 返回驾驶舱主页</a>
+  <nav class="nav-pills" aria-label="Companion Pages"><a class="nav-pill" href="manufacturing.html">制造计划与工艺卡</a><a class="nav-pill" href="doc-prd.html">一页纸 PRD</a><a class="nav-pill" href="doc-log-00-needs-alignment.html">需求对齐记录 Log 00</a><a class="nav-pill" href="doc-log-01-concept-options.html">外观方案与系统框图 Log 01</a><a class="nav-pill" href="doc-log-02-ortho-freeze.html">正交冻结与特征契约 Log 02</a><a class="nav-pill" href="doc-log-03-stage2-cots-and-constraints.html">Stage 2：COTS、光学/电…</a><a class="nav-pill" href="doc-measurement-plan.html">Stage 2/3 实测与首件核验…</a><a class="nav-pill active" href="doc-log-04-stage3-cad.html">Stage 3 工程 CAD / …</a><a class="nav-pill" href="doc-firmware.html">固件说明与烧录/引脚映射</a><a class="nav-pill" href="doc-log-05-stage4-preflight.html">Stage 4 自动门禁预检 Lo…</a></nav>
+</header>
+<main class="wrap">
+  <section class="page-hero">
+    <div class="kicker">桌面旋钮氛围灯番茄钟 (v0.7.1) · 独立离线工程子页</div>
+    <h1>Stage 3 工程 CAD / PCB / BOM Log 04</h1>
+    <p class="sub">源文件相对路径：../log/log-04-stage3-cad.md · 已由驾驶舱编译器转为离线阅读页面</p>
+    <div class="toc-bar" aria-label="Table of Contents"><a href="#sec-2">1. 本阶段交付一览</a><a href="#sec-3">2. 3A 机械：最终结构与冻结外观的关系</a><a href="#sec-4">2.1 外轮廓与 H/D</a><a href="#sec-5">2.2 轴与旋钮：同时适配 15 mm / 20 mm</a><a href="#sec-6">2.3 底座：从内环改为顶部支架，换取完整圆形 PCB</a><a href="#sec-7">2.4 顶部编码器杯、顶盖与装配</a><a href="#sec-8">2.5 USB-C 口：不是把 3 mm 木窗全堵上</a><a href="#sec-9">2.6 灯光、FPC 路径与 5 min 刻度</a><a href="#sec-10">2.7 木环叠支撑（2026-12-19，PIT-006 补齐）</a><a href="#sec-11">2.8 DFM、支撑与打印方案</a><a href="#sec-12">2.9 机械门禁汇总</a><a href="#sec-13">3. 3B KiCad 原理图与 2 层 PCB</a><a href="#sec-14">3.1 主控 PCB（Ø87.0，2 层）</a><a href="#sec-15">3.2 编码器顶板（Ø33.0，2 层）</a></div>
+  </section>
+  <article class="doc-card"><h1 id="sec-1">Log 04 — Stage 3：工程 CAD、PCB/原理图、固件与 Stage 3 门禁证据</h1>
+<ul><li><strong>日期</strong>：2026-12-18（2026-12-19 依用户评审补木环支撑 PIT-006）</li><li><strong>阶段</strong>：Stage 3（3A 机械 CAD / 3B KiCad 原理图与 2 层 PCB / 3C 固件、BOM、接线）</li><li><strong>状态</strong>：Stage 3 工程交付物已完成（含 2026-12-19 木环叠 3 柱+隔套支撑补齐）；<strong>Gate 3 于 2026-12-19 用户评审通过（“感觉可以了，继续”）</strong>，进入 Stage 4 自动预检（见 <a href="doc-log-05-stage4-preflight.html">Log 05</a>）；E3 实物测量仍未开始。<strong>不把待测项写成已验证，不伪造 PASS。</strong></li><li><strong>上游约束</strong>：<a href="doc-log-03-stage2-cots-and-constraints.html">Stage 2 Log 03</a>、<a href="doc-prd.html">一页纸 PRD</a>、constraints.yaml (<code>../electronics/pcb/constraints.yaml</code>)、genome.json (<code>../design/genome.json</code>)</li></ul>
+<h2 id="sec-2">1. 本阶段交付一览</h2>
+<div class="table-wrap"><table><thead><tr><th>类别</th><th>文件</th><th>结果</th></tr></thead><tbody><tr><td>机械生成器</td><td>generate_stage3_mechanical.py (<code>../generators/generate_stage3_mechanical.py</code>)</td><td>manifold3d/trimesh；9 个 FDM STL + 5 个参考模型 + 两套激光 SVG + 两个 1:1 剖面</td></tr><tr><td>机械指标</td><td>3d-metrics.json (<code>../design/3d-metrics.json</code>)</td><td>体积、bbox、轴配合、环节距与 H/D</td></tr><tr><td>FDM STL</td><td>design/exports/ (<code>../design/exports/</code>)</td><td>9 件：diffuser, light_core, base_hub, base_top_bracket, base_tray, port_bezel, top_head, ring_spacer, knob</td></tr><tr><td>参考模型</td><td>design/reference/ (<code>../design/reference/</code>)</td><td>木环叠（含3个导杆槽）、木底座壳、木顶盖（3层）、编码器 PCB 包络、木环支撑参考</td></tr><tr><td>1:1 剖面</td><td>section-yz.svg (<code>../design/section-yz.svg</code>)、section-xz.svg (<code>../design/section-xz.svg</code>)</td><td>真实 STL 切片 + XIAO / 编码器 / PCB / 灯带 COTS 参考框</td></tr><tr><td>激光图</td><td>sheet-01-wood-rings.svg (<code>../design/laser/sheet-01-wood-rings.svg</code>)、sheet-02-base-and-top-cap.svg (<code>../design/laser/sheet-02-base-and-top-cap.svg</code>)、tick-scale.svg (<code>../design/laser/tick-scale.svg</code>)</td><td>内孔先切、外轮廓后切；600×400 床；kerf 0.15 名义补偿</td></tr><tr><td>装配规格</td><td>assembly-spec.json (<code>../design/assembly-spec.json</code>)、assembly-gate-report.json (<code>../design/assembly-gate-report.json</code>)</td><td>23/23 PASS</td></tr><tr><td>DFM</td><td>dfm-gate-report.json (<code>../design/dfm-gate-report.json</code>)</td><td><code>--allow-supports</code> PASS；0 结构错误；2 微型件 WARN（port_bezel / ring_spacer）</td></tr><tr><td>正交对比</td><td>qa/assembly-multiview.png (<code>../design/qa/assembly-multiview.png</code>)、qa/ortho-compare.json (<code>../design/qa/ortho-compare.json</code>)</td><td>PASS；IoU 0.9826；H/D 误差 0.008</td></tr><tr><td>主控 PCB</td><td>manifest (<code>../electronics/pcb/main-pcb-manifest.json</code>)、schematic (<code>../electronics/pcb/main/03-knob-main.kicad_sch</code>)、PCB (<code>../electronics/pcb/main/03-knob-main.kicad_pcb</code>)、Gerber (<code>../electronics/pcb/main/03-knob-main-gerbers.zip</code>)</td><td>16 封装（10 电气 + 6 机械孔）、8 网络；DRC PASS，0 error / 0 unconnected</td></tr><tr><td>编码器 PCB</td><td>manifest (<code>../electronics/pcb/encoder-pcb-manifest.json</code>)、schematic (<code>../electronics/pcb/encoder/03-knob-encoder.kicad_sch</code>)、PCB (<code>../electronics/pcb/encoder/03-knob-encoder.kicad_pcb</code>)、Gerber (<code>../electronics/pcb/encoder/03-knob-encoder-gerbers.zip</code>)</td><td>5 封装（EC11 + 4P 排针 + 3 机械孔）、4 网络；DRC PASS</td></tr><tr><td>原理图与 ERC</td><td>主板 ERC (<code>../design/kicad-gate-main-sch.json</code>)、顶板 ERC (<code>../design/kicad-gate-encoder-sch.json</code>)</td><td>0 error；仅有 <code>FabSch</code> 符号库名告警</td></tr><tr><td>固件</td><td>firmware.ino (<code>../firmware/firmware.ino</code>)、<a href="doc-firmware.html">README</a>、SIL 测试 (<code>../firmware/test/test_firmware.cpp</code>)、firmware-gate-report.json (<code>../design/firmware-gate-report.json</code>)</td><td>本机 Arduino-Pico 编译 PASS；host SIL PASS</td></tr><tr><td>接线</td><td>wiring-manifest.json (<code>../design/wiring-manifest.json</code>)、wiring.svg (<code>../design/wiring.svg</code>)</td><td>12 条网络；2D 板外线束图</td></tr><tr><td>BOM</td><td>bom.csv (<code>../electronics/pcb/bom.csv</code>)</td><td>41 行；budget_gate PASS；BOM 不含编造单价</td></tr><tr><td>驾驶舱</td><td>cockpit-manifest.json (<code>../guide/cockpit-manifest.json</code>)</td><td>更新 parts / PCB / wiring / sections / BOM / context volumes</td></tr></tbody></table></div>
+<h2 id="sec-3">2. 3A 机械：最终结构与冻结外观的关系</h2>
+<h3 id="sec-4">2.1 外轮廓与 H/D</h3>
+<ul><li>外轮廓 <strong>Ø98.0 × H142.0 mm，H/D = 1.449</strong>；<code>3d-metrics.json</code> 与 <code>ortho_measure</code> 一致。</li><li>木环最终 <strong>16 × OD98 / ID85.0 / 3.0 mm 高</strong>，节距 <strong>6.6667 mm</strong>、透光缝 <strong>3.6667 mm</strong>，Z18–121；Stage 2 的 120.75 / 6.65 / ID84.6 被 Stage 3 的 3.667 缝高和 0.5 mm 径向间隙取代。新值与 Gate 1 的 120.25 相差 0.75 mm，在 ±3 mm 特征带内。</li><li><strong>顶盖保留 9 mm、Ø90 外轮廓</strong>：3 层 3 mm 桦木；下层两环 ID57，上层外环 ID64.4。上层外环包住 FDM 顶头法兰 Ø64（0.2 mm 径向间隙），因此从侧面看顶盖仍是 Ø90 × 9 mm，没有把顶盖外径缩成 Ø64。这在 <code>ortho-measure</code> 中把 IoU 从旧版 0.9779 提到 0.9826。</li><li>顶部编码器/旋钮：FDM 顶头外环和顶板在壳体内；旋钮仍是 Ø49.73 × 12 mm，Z130–142。外轮廓未增加额外开口。</li></ul>
+<h3 id="sec-5">2.2 轴与旋钮：同时适配 15 mm / 20 mm</h3>
+<ul><li>EC11 安装面从 Stage 2 的 124.9 mm 降到 <strong>Z=120.0</strong>。这样：</li><li>15 mm 轴顶 Z135.0：进入旋钮 <strong>5.0 mm</strong>，盲顶残壁 <strong>7.0 mm</strong>；</li><li>20 mm 轴顶 Z140.0：进入旋钮 <strong>10.0 mm</strong>，盲顶残壁 <strong>2.0 mm</strong>。</li></ul>
+<p>两个都通过 <code>assert_shaft_engagement(min_engagement=5, min_top_wall=1.6)</code>。</p>
+<ul><li>背景：项目卡早期写 15 mm，但 Alps 当前 EC11E09244BS 产品列表给 20 mm；本版不押注任一轴长。已写入 PIT-004 (<code>pitfalls.yaml</code>) 并增加可执行检查 <code>ec11_dual_shaft_support</code>。到货后仍需量轴长、D 轴/梅花、按压行程（0.5 vs 1.5 mm）与 18 det/9 PPR。</li><li>顶头的 3 个 M3 螺钉在 R20.5、90/210/330°；为让旋钮下 1.5 mm 静态间隙/0.5 mm 按压行程可用，顶板孔增加了沉口，BOM 规定用 <strong>M3×12 沉头/平头</strong>，螺钉头不得高出 Z=128.5。该决定在 PIT 检查/装配中没有被遮挡。</li></ul>
+<h3 id="sec-6">2.3 底座：从内环改为顶部支架，换取完整圆形 PCB</h3>
+<p>最初 Stage 3A 的底座内圈（base_insert_ring，R40–43.4）会挡住 Ø87 主控板的边缘和 XIAO 外排焊盘。最终改为：</p>
+<ul><li>木质外壳：4 层侧环 Z3–15、顶板 Z15–18（中心孔 Ø71）、底沿 Z0–3；后部木窗 18×12 mm；木壳胶合。<strong>不再有内部 FDM 环</strong>。</li><li>FDM <strong>base_top_bracket</strong>：粘在木顶板下，Z8–15，3 个 M3 热熔嵌件在 R40、0/120/240°；底托用 3×M3×12 从下穿过主控板的 Ø3.2 清孔锁到该支架。</li><li>FDM <strong>base_tray</strong>：Ø86.6×3 可拆服务盖，3 个 M2.5 嵌件柱在 R28、60/180/300°托住主控板；拆底托即带下主控板。</li><li>FDM <strong>base_hub</strong>：OD70/ID49，Z15–18，填顶板中心孔和灯芯下部；+X FPC 槽。</li><li>主控板因没有再被内环切割，简化为 <strong>Ø87.0 完整圆形</strong>（R43.5，木壳 ID88 的 0.5 mm 径向间隙），板边与 XIAO 焊盘/机械孔的电源相关约束仍按 PCB 门禁单独检查。</li><li>装配门禁 23/23 检查全部通过，包括：LED 包络对柔光筒 14.8 mm、柔光筒对木环 0.5 mm、灯芯对 hub 0.5 mm、顶杯对芯柱 0.6 mm、木顶盖对顶头外壳 0.7 mm、底托对木壳 0.7 mm 等。</li></ul>
+<h3 id="sec-7">2.4 顶部编码器杯、顶盖与装配</h3>
+<ul><li>顶头改为 Z104.4–127.2 的编码器杯；编码器 PCB 在 Z108.4–110.0，EC11 本体 Z110–120，轴从安装面 Z=120 向上，木顶盖/翻边在 Z121–130。</li><li>编码器 PCB 为 <strong>Ø33.0</strong>，3×M2.5 嵌件柱在 R14、30/150/270°；顶头内杯 ID34，PCB 0.5 mm 径向间隙。</li><li>顶头外翻边 R26–32、Z127–130，嵌入木顶盖上环 ID64.4；木上环 R32.2–45 保持外轮廓。顶头内板 Z127–128.5 有 3×M3 沉头孔（R20.5）和 +X FPC 尾槽；编码器轴孔为 Ø15 清空。</li><li><strong>按压轴行程</strong>仍待 E3：若实际 SKU 是 1.5 mm 行程，旋钮从 Z130 下压到 128.5 刚好碰到 FDM 内板面；当前静态间隙 1.5 mm。该风险在 <a href="doc-measurement-plan.html">measurement-plan.md</a> M3 和 Log 本节的待测项里明确列出；不编造 0.5/1.5 的最终值。</li><li>两件全部为 PCB 直接焊接固定：EC11 的 5 个 THT 信号脚 + 2 个 Ø2 NPTH 定位耳；EC11 的金属定位耳和 5 个焊点承担防转（不是倒装在顶盖上）。采购仍必须核对轴与按压，不把卡里的“15 mm”当作唯一事实。</li><li>没有采用 M7 面板螺母；如果到货 SKU 带螺纹衬套，可选加 M7 螺母但不得改变顶盖外观 Z-band。当前 CAD 不依赖它。</li></ul>
+<h3 id="sec-8">2.5 USB-C 口：不是把 3 mm 木窗全堵上</h3>
+<ul><li>木壳后部窗口 18×12 mm；FDM <code>port_bezel</code> <strong>只占外 1.5 mm</strong>（R45.5–47），定义真实的 <strong>14.0×8.2 mm</strong> 开口、中心 Z=9.0；木窗内侧 1.5 mm 留空。</li><li>XIAO 中心 (0, 33.3)，USB-C 端约 R45.0–45.1；外壁 R47，即母座前端距外壁约 <strong>1.9–2.0 mm</strong>；外部插入净空 ≥12 mm。原 Stage 2 的 XIAO 包络（USB-C 朝 +Y）也在 1:1 Y-Z 剖面里显示，USB-C 射线标注通过。</li><li>若不改成前框，3 mm 厚的整厚前框会撞 XIAO 模块本体角部（17.8 mm 宽；角部半径约 44.7 mm，比 14 mm 开口宽）。已增加 PIT-005 (<code>pitfalls.yaml</code>) 与 <code>port_frame_clears_xiao_body</code> 检查；现在前框最小半径 45.5 mm，与 XIAO 本体角 R44.70 之间约 0.8 mm。</li><li>最终底座无 Stage 1B 体块的盲槽；USB-C 接口是实际靠壁母座，木窗 + 前框的叠层。</li></ul>
+<h3 id="sec-9">2.6 灯光、FPC 路径与 5 min 刻度</h3>
+<ul><li>最终灯带排布：A 段 7 颗在 +X、B 段 6 颗在 −X；A 底部 DIN 接主板 J2，A 顶部 DOUT 接 B 顶部 DIN，B 倒装（DIN 朝上）。13 个物理行仍在 Z19.4–119.6；主控板固件链顺序为</li></ul>
+<p><code>A 底→顶 (7) → B 顶→底 (6)</code>，即 <code>[19.4, 36.1, 52.8, 69.5, 86.2, 102.9, 119.6, 111.25, 94.55, 77.85, 61.15, 44.45, 27.75]</code>。</p>
+<ul><li>+X 的 12 mm FPC 槽穿过芯法兰、hub 和顶头内板，供 A 段两端的 FPC 尾/顶部跳线。灯带 FPC 贴在芯外表面 R≈26；芯顶部 ID38 collar 与 5 mm 内锥（110→115）避免内部大平面支撑；diffuser ID81.6；混光净距 14.8 mm。</li><li><strong>5 min 刻度</strong>不在柔光筒上切槽：它是独立 1:1 7×105 mm 前中线贴膜/水贴 tick-scale.svg (<code>../design/laser/tick-scale.svg</code>)，贴在正面外侧（非柔光筒内壁），0/60 分钟在柱端，12 个 5 min 刻度、每 10 min 标数字；这样保持 1.2 mm 壁连续、无漏光缝，也不改变 Ø98。该承载方式取代 Gate 1 早期“透过木环缝隙读刻度”的想法，外观评审点记录在此。</li><li>不新增灯带支架打印件；使用 FPC 背胶（3M 467MP/9485）直贴灯芯外表面，顶部 5V/GND/DOUT→DIN 三根短跳线在灯带头部焊接并热缩；LED 行中心/胶厚待 E3 测量确认，不能因此关闭混光净距。该固定方式写入 BOM 与 firmware README。</li></ul>
+<h3 id="sec-10">2.7 木环叠支撑（2026-12-19，PIT-006 补齐）</h3>
+<p>用户评审提问后核查：原 Stage 3 的 16 个木环只有底座顶板和顶盖夹持，环间 15 个 3.667 mm 间隙没有定位柱/隔套；Stage 1 的“3 根内部定位柱”被 deferred 后未落实。这一版补为：</p>
+<ul><li><strong>3 根内部导杆</strong>：Ø2.5 不锈钢棒，长 103 mm，R=43.7 mm，0/120/240°，Z18–121。导杆底端落在木底座顶板上，底部用胶固定；顶端在 Ø90 木顶盖半径内（43.7 + 1.25 = 44.95 &lt; 45），由木顶盖压紧——顶头 3×M3 螺钉通过木顶盖/顶环把整个栈压紧。<strong>不在底座顶板/木顶盖开孔</strong>，支撑是压缩式的。</li><li><strong>每个木环 3 个内缘径向槽</strong>：槽宽 3.0 mm、径向至 R45.2，外唇保留 3.8 mm；槽朝内缘，不穿外轮廓，Ø98 不变。激光图 sheet-01 (<code>../design/laser/sheet-01-wood-rings.svg</code>) 已含槽。</li><li><strong>45 个 FDM 隔套</strong>：每根导杆 15 个，每个 3.667 mm 高；外廓 3.3 mm 径向×4.0 mm 切向；导杆孔 Ø2.6；C 形开槽以避开 &lt;0.3 mm 的薄壁。实际径向范围 42.5–45.8 mm，避开 Ø84 柔光筒（0.5 mm 净距），藏在环外唇内；隔套在环间隙中支撑上一层环。件 ring_spacer.stl (<code>../design/exports/ring_spacer.stl</code>)，共 45 件。</li><li><strong>装配顺序</strong>：底座顶板上放/粘 3 根导杆（或先套入底环），依次套 16 环和 45 隔套，压上木顶盖/顶头；顶头 3 颗 M3 沉头螺钉锁到芯柱。拆顶盖后可整组取下支撑和环（导杆脚胶固，不要硬拉）；这比把环逐层粘在柔光筒上更可维护。</li><li><strong>新增验证</strong>：<code>ring_support_reference.stl</code> 含 3 根导杆和 45 隔套；支撑参考多视图 (<code>../design/qa/ring-support-multiview.png</code>)；<code>check_pitfalls.py</code> 新增 <code>ring_stack_has_3post_support</code>，既核对 R43.7/Ø2.5/45 隔套，也在木环叠 STL 的 R44.5/0°处用竖直线检验槽确实是空的、R47 外唇确实是实心。E3 需量三根导杆同轴、16 环与 45 隔套的总高、顶盖压紧力和环槽/隔套配合，并检查 3 条支撑线是否漏光或产生暗条。</li><li><strong>限制/风险</strong>：导杆是压缩支撑而非顶盖打孔固定；搬运/拆装时需防止顶盖松脱。隔套是微型件：需 brim/整批打印，公差 ±0.1 mm；15 层累计高度必须与 121 mm 环顶对齐，首件要实测并修正隔套高度/顶盖位置，不能把 CAD 值当实测。</li></ul>
+<h3 id="sec-11">2.8 DFM、支撑与打印方案</h3>
+<ul><li><code>dfm_gate.py design/exports --allow-supports</code>：<strong>PASS</strong>，0 open edges / 0 non-manifold / 0 winding / 0 disconnected；<code>port_bezel</code> 为 0.15 cm³ 微型件 WARN。</li><li>需要支撑的 4 件（DFM 报告的平悬垂表）：<code>top_head</code>、<code>base_top_bracket</code>、<code>light_core</code>、<code>knob</code>。<strong>未使用 <code>--allow-supports</code> 时 DFM 会按设计拒绝</strong>；这是有意接受的支持计划，不是隐藏失败。新增 <code>ring_spacer</code> 为 0.03 cm³ 微型件（共 45 个），与 <code>port_bezel</code> 一样按微型件警告管理，需 brim/整批打印。</li><li><code>port_bezel</code> 现为前框，DFM 未列为平悬垂，但体积很小；BOM 要求 brim、慢速取件并备 2 片。</li><li>装配与支撑清理计划：</li><li><code>top_head</code>：竖直打印，杯内/翻边下树状支撑；支撑在 Z121–127 与 Z127–130 的杯内/翻边空腔，装前清理，不得伤到编码器杯 ID34 与 R20.5 沉口。</li><li><code>base_top_bracket</code>：法兰在上的悬垂；推荐将支架<strong>倒置</strong>打印（法兰贴床、3 个嵌件柱朝上），或加支撑；无论哪种，3 个 Ø4.2 嵌件孔必须完全清通。BOM 记录为需支撑件，生产时可切到倒置无支撑朝向后重出对应 STL；本版 export 仍在装配坐标。</li><li><code>light_core</code>：竖直打印；内部 110–115 锥面已有 5 mm 过渡，仍需清理顶部 FPC 槽桥；孔 r20.5 的嵌件位按 90/210/330。</li><li><code>knob</code>：盲孔顶壁为悬空面；竖直打印，盲孔内支撑/可溶支撑或改用顶面朝下；BOM 记录为需支撑。顶壁 1.6 mm 不允许为了支撑削薄。</li><li><code>port_bezel</code>：前框朝下/侧放加 brim；0.15 cm³ 微型。</li><li><code>base_top_bracket</code>、<code>top_head</code>、<code>base_hub</code>、<code>base_tray</code>、<code>light_core</code> 的材料为不透光黑 PLA（底托/支架可选同料）；<code>knob</code> 为哑光暖白 PLA；<code>diffuser</code> 为半透白 PLA 1.2 mm。BOM 含各件体积与耗材说明。</li><li>颜色/表面：导光腔内部不可用亮色；木壳内侧与顶部接缝需遮光。当前 CAD 没有把黑色遮光涂层建模成实体，装配时按 PIT/门禁要求在接缝内贴遮光胶带。</li></ul>
+<h3 id="sec-12">2.9 机械门禁汇总</h3>
+<div class="table-wrap"><table><thead><tr><th>门禁</th><th>命令</th><th>结果</th></tr></thead><tbody><tr><td>DFM（允许支撑）</td><td><code>python3 tools/fab_gates/dfm_gate.py design/exports --allow-supports --render design/qa/dfm-multiview.png</code></td><td><strong>PASS</strong>；2 微型 WARN；4 件需支撑；报告 dfm-gate-report.json (<code>../design/dfm-gate-report.json</code>)</td></tr><tr><td>装配</td><td><code>python3 tools/fab_gates/assembly_gate.py design/assembly-spec.json --out design/assembly-gate-report.json</code></td><td><strong>PASS 23/23</strong></td></tr><tr><td>激光排版（1/2）</td><td><code>laser_gate.py design/laser-spec.json --svg ...</code></td><td><strong>WARN 0 FAIL</strong>，每张 3 条：kerf source assumed、厚度未实测、未声明 joints（本项目为胶合/螺接结构，不伪造指接）</td></tr><tr><td>正交对比</td><td><code>ortho_measure.py compare concept-ortho-3view.png qa/assembly-multiview.png</code></td><td><strong>PASS</strong>，IoU 0.9826，boundary F1@2px 1.0，H/D 误差 0.008</td></tr><tr><td>装配与外壳回归</td><td><code>log/check_pitfalls.py</code></td><td><strong>PASS 8/8</strong>（含 PIT-004/005/006/007/008；后两条在 Stage 4 预检补入）</td></tr><tr><td>BOM/体积一致</td><td><code>python3 tools/fab_gates/budget_gate.py .</code></td><td><strong>PASS</strong>，9 个 STL、131.8 cm³ 实体、41 行 BOM；未编造价格</td></tr></tbody></table></div>
+<blockquote>说明：<code>dfm_gate</code> 在无支撑时不通过是有意的（支撑件明确列出）；<code>kicad_gate</code>/<code>laser_gate</code> 的警告均为丝印/库名/E3 未测等项目，没有把它们改成 FAIL 或 PASS 的假象。<code>iot_gate</code> 的 ESP32 专项仍是 N/A（XIAO RP2040，无 Wi-Fi），不伪造通过。</blockquote>
+<h2 id="sec-13">3. 3B KiCad 原理图与 2 层 PCB</h2>
+<h3 id="sec-14">3.1 主控 PCB（Ø87.0，2 层）</h3>
+<ul><li>形状：完整圆形 R43.5，1.6 mm FR4；XIAO SMD 贴片中心 (0,33.3)，180° 旋转，USB-C 朝 +Y；XIAO 14 个主邮票孔中只用 pad1/2/3=D0/D1/D2 编码器、pad4=D3 LED、pad13=GND、pad14=5V；内部上拉，编码器线束不带 3V3。</li><li>机械：3×M3 清孔 R40（0/120/240°，底托锁到 top bracket）、3×M2.5 安装孔 R28（60/180/300°，主板托在 tray 嵌件柱上）。编码器由主板上 J1 4P 排针到顶板 J1。</li><li>电气：</li><li>U2 SN74AHCT125N：1A=LED_DATA（D3），1Y→R1 330Ω→J2 pin3；1OE=GND；未用门输入 5/9/12=GND，OE 4/10/13=5V，输出 6/8/11 NC；VCC 14=5V，C2 100nF。</li><li>C1 470µF RHA0J471MCN1GS 聚合物 SMD 放在 J2 入口；C3–C5 100nF 做 ENC_A/B/SW 硬件去抖；J2=JST PH 3P（1=5V, 2=GND, 3=DIN），J1=1×4 2.54（1=GND,2=A,3=B,4=SW）。</li><li>XIAO 5V pad14 = USB VBUS；5V 灯带轨不经 3.3V LDO；GND 为 F.Cu+B.Cu 双面铺铜。</li><li><strong>XIAO SMD 焊盘</strong>：官方 SMD 焊盘较宽，放在 Ø87/木壳 ID88 内时外角会压到板边；最终自建 footprint 使用中心 (±8.0825, ±7.62) mm 的 1.8×1.4 mm 焊盘，板边留出至少 0.55 mm（审计值），这是 E3 手工/返修重点。<code>XIAO</code> 本体 USB-C 伸出板外，但板边与 14×8.2 前框的装配关系在机械剖面中已核对；核心不是把所有铜都塞进圆内。</li><li>规则：clearance 0.2 mm，signal 0.25 mm，5V 1.2 mm，via 0.6/0.3 mm，edge 0.6 mm，GND 双面铺铜；18 个 0.5 mm 网格。</li><li>结果：16 封装（10 电气 + 6 安装孔）、8 网络；52 段、12 个过孔；路由失败 0；KiCad DRC <strong>PASS，0 error / 0 unconnected / 0 drill hazards</strong>。</li><li>警告 24 条：16 条“当前配置不包含 FabPCB 封装库”（编译器的本地库路径/库表问题）、6 条丝印覆盖铜、2 条丝印碰板边。没有电气/铜/未连接错误；丝印问题来自自定义封装轮廓与 XIAO 模块伸出板边，记录为外观/库配置警告，不是制板阻断。</li><li>报告：kicad-gate-main-pcb.json (<code>../design/kicad-gate-main-pcb.json</code>)。</li><li>蓝图：main blueprint-top.svg (<code>../electronics/pcb/main/blueprint-top.svg</code>)、bottom (<code>../electronics/pcb/main/blueprint-bottom.svg</code>)；原理图 SVG main schematic.svg (<code>../electronics/pcb/main/schematic.svg</code>)。</li></ul>
+<h3 id="sec-15">3.2 编码器顶板（Ø33.0，2 层）</h3>
+<ul><li>圆形 R16.5，1.6 mm FR4；EC11_ENCODER 在中心；4P 2.54 排针在顶部；3×M2.5 安装孔 R14、30/150/270°，与顶头杯嵌件柱对齐。</li><li>网络：EC11 A/B/C/SW1/SW2 → J1 GND/A/B/SW（C、SW2=GND）；无有源器件。100nF 去抖与内部上拉都在主板。</li><li>DRC <strong>PASS，0 error / 0 unconnected / 0 drill hazards</strong>；警告 10 条：5 条 FabPCB 库、4 条丝印覆盖铜、1 条丝印碰边。报告：kicad-gate-encoder-pcb.json (<code>../design/kicad-gate-encoder-pcb.json</code>)。</li><li>蓝图：encoder blueprint-top.svg (<code>../electronics/pcb/encoder/blueprint-top.svg</code>)、bottom (<code>../electronics/pcb/encoder/blueprint-bottom.svg</code>)；原理图 SVG encoder schematic.svg (<code>../electronics/pcb/encoder/schematic.svg</code>)。</li></ul>
+<h3 id="sec-16">3.3 原理图与 ERC</h3>
+<ul><li>主控原理图：03-knob-main.kicad_sch (<code>../electronics/pcb/main/03-knob-main.kicad_sch</code>)；编码器：03-knob-encoder.kicad_sch (<code>../electronics/pcb/encoder/03-knob-encoder.kicad_sch</code>)。</li><li>ERC：主控 0 error、20 条库名/FabSch 告警；编码器 0 error、4 条库名告警；报告 主 ERC (<code>../design/kicad-gate-main-sch.json</code>)、顶板 ERC (<code>../design/kicad-gate-encoder-sch.json</code>)。</li><li>原理图与 PCB 使用同一组网络名，PCBNetlist 由 manifest 的 pin map 产生；未用 XIAO 引脚/未用 74AHCT125 输出都显式 NC，不能因为“看起来没用到”而悬空。</li></ul>
+<h3 id="sec-17">3.4 新增/修正的 COTS 证据</h3>
+<ul><li>新增 cap-polymer-470uf-6v3.yaml (<code>../../../catalog/power-battery/cap-polymer-470uf-6v3.yaml</code>)：Nichicon RHA0J471MCN1GS，470µF 6.3V 聚合物 SMD、Ø8×6.7 mm；用 Nichicon FPCAP 推荐焊盘 X=2.0、Y=3.5、a=3.0 mm 建模（pad centres ±3.25 mm）。<code>validate_catalog.py</code> 0 error / 0 warning。</li><li>EC11 卡仍与官方当前列表存在 15/20 mm 差异；不修改共享卡来臆测 SKU，先在 PIT-004 (<code>pitfalls.yaml</code>) 与约束中显式记下，CAD 同时适配两种轴长；采购前复核。</li></ul>
+<h2 id="sec-18">4. 3C 固件：4 态交互、13 行显示与限流</h2>
+<h3 id="sec-19">4.1 代码组织</h3>
+<ul><li>firmware.ino (<code>../firmware/firmware.ino</code>)：只做 Arduino 板级 glue：D0/D1/D2/D3 引脚、NeoPixel、1 ms 轮询、20 ms 显示刷新。</li><li>纯 C++ 模块（host SIL 可编译）：</li><li>pomodoro_fsm.h/cpp (<code>../firmware/src/pomodoro_fsm.h</code>)：IDLE/RUNNING/PAUSED/COMPLETE；5–60 min、1 min/格、默认25；短按/2s长按；COMPLETE 不超时、任意旋转确认并按新设定回到 IDLE；RUNNING/PAUSED 旋转忽略；长按任何状态复位。</li><li>quadrature_decoder.h/cpp (<code>../firmware/src/quadrature_decoder.h</code>)：18 det / 9 PPR，两个有效 Gray 跳变计一格；反向/抖动累加相消。</li><li>debounced_button.h/cpp (<code>../firmware/src/debounced_button.h</code>)：20 ms 去抖，2 s 长按；长按触发后释放不再误发短按。</li><li>light_model.h/cpp (<code>../firmware/src/light_model.h</code>)：W-only 13 颗、链顺序 A/B、0–60 min 线性映射到 Z18–121、4 mm 软边、暂停压暗、完成 4 s 呼吸、电流限制。</li><li>测试：test_firmware.cpp (<code>../firmware/test/test_firmware.cpp</code>) 覆盖状态机、亮度与电流、编码器正反转/回弹、按键短/长按；host 测试 PASS。</li></ul>
+<h3 id="sec-20">4.2 显示模型（重要决策）</h3>
+<ul><li>PRD 的硬要求是“0–60 min 连续映射到灯柱全高”。固件采用 <strong>物理 Z 线性映射</strong>：<code>edge_z = 18 + (remaining/60) × 103</code>，13 个 LED 行按真实 Z（A 段 7 行 + B 段倒装 6 行）计算软边亮度；每个 LED 亮度 = base + (high-base)×clamp(0.5+(edge-z)/4 mm,0,1)，RGB 恒 0。</li><li>与 Stage 2 的“13 行覆盖 13 个 5 min 边界”的近似说明相比，这更直接满足 5 min 刻度（贴膜 Z=26.58…121）与 60 min 满柱。13 个物理行落在 Z19.4–119.6，两端各约1.4 mm 的漫射余量不是灯珠，不能伪造第14颗灯；液位边界由相邻行的 PWM 软边表现。</li><li>W 通道高电平 255, base 18；暂停 base 8、high 96，冻结液位并明显压暗；完成时全柱 <code>24 + (255-24)*(0.5-0.5cos(2πt/4000))</code>，4 s 周期。IDLE/RUNNING 已走过段保留 base 18，不熄灭整柱。</li><li>全局亮度 <strong>127/255 = 49.8%</strong>，比 PRD 的“≤50%”略低，换取保守 13×80 mA 模型下 <strong>518 mA</strong> &lt; 520 mA 软件限流；<code>limitCurrent</code> 仍会在任何超限画面下重缩放帧值。不能通过任何路径把 global brightness 提高到 255。</li><li>SK6812 数据序按卡片设 <strong>NEO_GRBW + NEO_KHZ800</strong>；RGB 三路写 0。灯带 B 倒装，顶部 DOUT→DIN 与并排 5V/GND 由三根短跳线/热缩实现。</li></ul>
+<h3 id="sec-21">4.3 编译、SIL 和待上机</h3>
+<ul><li>本机使用 Arduino-Pico core（<code>rp2040:rp2040:seeed_xiao_rp2040</code>）和 Adafruit NeoPixel 1.15.2；<code>firmware_gate.py --fqbn ...</code> 的 MCU 编译 <strong>PASS</strong>，Flash 58,348 bytes（2%），RAM 8,996 bytes（3%），SIL host <strong>PASS</strong>。报告 firmware-gate-report.json (<code>../design/firmware-gate-report.json</code>)。没有把默认的 ESP32 FQBN 当作本项目通过；本项目用 RP2040 FQBN。</li><li>未上硬件验证，必须 E3：</li><li>顺时针计数符号（<code>kEncoderDirectionSign</code>）及每格1min；</li><li>15/20 mm 轴、按压行程与旋钮/顶板间隙；</li><li>W-only 50% 电流、色温、低亮底光与完成呼吸的肉眼/慢门检查；</li><li>60 min 计时误差 ≤±1 min（Stage 4 台架）。</li><li>线路板上的 J1/J2 连接器与 firmware pin map 一一对应：J1 pin1 GND / pin2 A / pin3 B / pin4 SW；J2 pin1 5V / pin2 GND / pin3 LED_DIN。BOM 的 4P 排线/母-母线只传四根（不含 3V3）。</li><li>3D 打印/PCB 组装说明与维护：拆下三颗底托 M3 螺钉可整体降下底托+主控板；顶头由三颗沉头 M3 固定在芯上，拆下旋钮/顶头后可触及编码器顶板；木壳为胶合固定壳，不拆。</li></ul>
+<h2 id="sec-22">5. BOM、接线与文件</h2>
+<ul><li>bom.csv (<code>../electronics/pcb/bom.csv</code>) 共 41 行：电子、紧固件、9 件 FDM、木件/激光、贴膜、胶带/胶水/热缩、USB 表/万用表。BOM 含 qty / 来源 / 备注，不含编造单价；<code>budget_gate.py</code> 的 BOM 数学部分因无单价列而只做行数与 catalog 引用核对，结果 PASS。下单时需询价并填入。</li><li>wiring.svg (<code>../design/wiring.svg</code>) 是 2D 板外线束图：USB-C→XIAO、编码器 4P→J1、XIAO 5V/GND/D3→J2→灯带 A 底端、A 顶→B 顶三线、灯带 B 倒装。图上有 5V/GND/GPIO 图例与 6 条电源/去抖/电流说明；对应 manifest wiring-manifest.json (<code>../design/wiring-manifest.json</code>)。</li><li>PCB 源/制板文件：主板 main 目录 (<code>../electronics/pcb/main/</code>)、编码器 encoder 目录 (<code>../electronics/pcb/encoder/</code>)；Gerber ZIP 可在 cockpit 制造页下载。</li><li>电容卡新增后 <code>scripts/validate_catalog.py</code> 通过（113 张卡、68 个模型，0 error / 0 warning）。<code>scripts/validate_repo.py</code> 将在文档/驾驶舱更新后复跑。</li></ul>
+<h2 id="sec-23">6. 门禁与问题记录</h2>
+<div class="table-wrap"><table><thead><tr><th>项目</th><th>状态</th><th>证据</th></tr></thead><tbody><tr><td>DFM</td><td>PASS with supports；微型件 WARN</td><td>dfm-gate-report.json (<code>../design/dfm-gate-report.json</code>)</td></tr><tr><td>Assembly</td><td>PASS 23/23</td><td>assembly-gate-report.json (<code>../design/assembly-gate-report.json</code>)</td></tr><tr><td>Laser</td><td>WARN 0 FAIL ×2：E3 kerf/thickness、无 joints</td><td>sheet01 (<code>../design/laser-gate-sheet-01.json</code>)、sheet02 (<code>../design/laser-gate-sheet-02.json</code>)</td></tr><tr><td>Ortho compare</td><td>PASS；IoU 0.9826</td><td>ortho-compare.json (<code>../design/qa/ortho-compare.json</code>)</td></tr><tr><td>Main schematic ERC</td><td>PASS 0 error；20 条库名 warning</td><td>kicad-gate-main-sch.json (<code>../design/kicad-gate-main-sch.json</code>)</td></tr><tr><td>Encoder schematic ERC</td><td>PASS 0 error；4 条库名 warning</td><td>kicad-gate-encoder-sch.json (<code>../design/kicad-gate-encoder-sch.json</code>)</td></tr><tr><td>Main PCB DRC</td><td>PASS 0 error / 0 unconnected；24 条丝印/库 warning</td><td>kicad-gate-main-pcb.json (<code>../design/kicad-gate-main-pcb.json</code>)</td></tr><tr><td>Encoder PCB DRC</td><td>PASS 0 error / 0 unconnected；10 条丝印/库 warning</td><td>kicad-gate-encoder-pcb.json (<code>../design/kicad-gate-encoder-pcb.json</code>)</td></tr><tr><td>Firmware gate</td><td>PASS；MCU compile + host SIL</td><td>firmware-gate-report.json (<code>../design/firmware-gate-report.json</code>)</td></tr><tr><td>Budget/BOM</td><td>PASS；41 行、9 STL、131.8 cm³</td><td>budget-gate-report.json (<code>../design/budget-gate-report.json</code>)</td></tr><tr><td>PIT-004 / PIT-005 / PIT-006 / PIT-007 / PIT-008</td><td>watching / fixed / fixed / fixed / fixed；8 条不变量全过</td><td>pitfalls.yaml (<code>pitfalls.yaml</code>)、check_pitfalls.py (<code>check_pitfalls.py</code>)</td></tr></tbody></table></div>
+<p>新增 PIT：</p>
+<ul><li><strong>PIT-004（watching）</strong>：EC11E09244BS 轴长 15/20 mm 卡/官方列表冲突；CAD 双适配，采购仍待实测。检查 <code>ec11_dual_shaft_support</code> 通过。</li><li><strong>PIT-005（fixed）</strong>：前框如果填满 3 mm 窗口会撞 XIAO 模块本体角；前框改为外 1.5 mm R45.5–47，保持 14×8.2 开口。检查 <code>port_frame_clears_xiao_body</code> 通过。</li><li><strong>PIT-006（fixed）</strong>：用户在评审中追问“木环叠是如何支持的”，发现 Stage 3 的木环叠只有顶/底夹持而没有环间支撑；已补 3 根内部导杆 + 45 个 3.667 mm 隔套和环槽。检查 <code>ring_stack_has_3post_support</code> 通过。</li></ul>
+<h2 id="sec-24">7. Gate 3 评审前仍需确认 / E3 清单</h2>
+<ol><li><strong>EC11 采购 SKU</strong>：实际轴长、D/梅花、18 det/9 PPR、按压行程 0.5/1.5；若 1.5 mm 行程，旋钮底到顶头内板 1.5 mm 静态间隙处于边界，需要改顶头内板局部让位或换 0.5 mm 行程 SKU。</li><li><strong>板材/kerf</strong>：两张 600×400 3 mm 桦木板的四点厚度与梳尺；当前激光门禁为 E3 未测 WARN。木顶盖上环/木环轮廓以实际 kerf/厚度复核。</li><li><strong>XIAO 焊盘可焊性/装配</strong>：1.8×1.4 mm 缩小焊盘、SMD 邮票孔、无排针；需要首件焊接确认。XIAO USB-C 实体高度/中心（当前按 GLB 估计 Z≈8.98 mm）也要卡尺。</li><li><strong>FDM 支撑清理</strong>：top_head / base_top_bracket / light_core / knob；检查装配后强度、编码器杯同轴、沉头螺钉高度、旋钮盲孔 D 形。</li><li><strong>USB-C 实物插拔</strong>：14×8.2 前框、木窗 18×12、XIAO 模块本体清空、母座前端 ≤2 mm；PIT-005 只验证了 CAD 前框半径，实插仍待做。</li><li><strong>电气/热</strong>：60 min 连续 W-only 50% 的电流/温升、470µF 入口、5V 轨压降、3.3V 电平转换、GND 铺铜连接。</li><li><strong>固件台架</strong>：编码器方向/去抖、长按 2 s、完成呼吸、暂停压暗、低底光、60 min 计时 ±1 min、LED 13 行物理链顺序（A/B 倒装）。</li><li><strong>木环支撑 E3</strong>：3 根 Ø2.5×103 导杆（R43.7/0/120/240）、16 环槽、45 个 3.667 mm 隔套；检查环间隙 3.667 mm、总高至 Z121、顶盖压缩、导杆脚胶接、3 条支撑线光斑/暗条。</li><li><strong>完整 iot_gate</strong>：仍是 ESP32 专项不适用（XIAO RP2040，无 Wi-Fi），记录在案，不伪造 PASS；Gate 4/5 需补充适用的替代检查。</li></ol>
+<blockquote>Gate 3 结论仅是“工程交付物可供评审”，不是“首件通过”。到货/打印后先完成 <a href="doc-measurement-plan.html">measurement-plan.md</a> 的 E3 回写，再进入 Stage 4 台架/首件门禁。</blockquote></article>
+</main>
+
+<script>
+(function initSubpageTheme() {
+  const btn = document.getElementById('fabThemeBtn');
+  if (!btn) return;
+  function applyTheme(t) {
+    const isDk = t === 'dark';
+    document.documentElement.dataset.theme = isDk ? 'dark' : 'light';
+    btn.textContent = isDk ? '☀ 浅色' : '🌙 暗房';
+    try { localStorage.setItem('fab_theme', t); } catch (e) {}
+  }
+  btn.onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  const q = new URLSearchParams(window.location.search).get('theme');
+  let savedT = null;
+  try { savedT = localStorage.getItem('fab_theme'); } catch (e) {}
+  if (q === 'dark' || (!q && savedT === 'dark')) applyTheme('dark');
+})();
+</script>
+
+
+<!-- FAB_COCKPIT_I18N -->
+<style>
+  #fabLangBar {
+    position: fixed;
+    top: 10px;
+    right: 16px;
+    z-index: 9999;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    background: var(--card, rgba(255, 255, 255, 0.94));
+    border: 1px solid var(--border-strong, #D4D4D8);
+    border-radius: 999px;
+    box-shadow: var(--shadow-sm, 0 2px 8px rgba(24, 24, 27, 0.08));
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+  }
+  #fabLangBar button {
+    border: 0;
+    background: transparent;
+    color: var(--ink, #18181B);
+    height: 100%;
+    padding: 0 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    line-height: 1;
+    transition: background .15s, color .15s;
+  }
+  #fabLangBar button.active {
+    background: var(--ink, #18181B);
+    color: var(--card, #FFFFFF);
+    font-weight: 700;
+  }
+  html[data-theme="dark"] #fabLangBar {
+    background: var(--card, #131922);
+    border-color: var(--border-strong, #364152);
+  }
+  html[data-theme="dark"] #fabLangBar button.active {
+    background: var(--teal, #2DD4BF);
+    color: #0B1117;
+  }
+  html[data-theme="dark"] #fabLangBar {
+    background: rgba(22, 27, 34, 0.96);
+    border-color: #484F58;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+  html[data-theme="dark"] #fabLangBar button {
+    color: #E6EDF3;
+  }
+  html[data-theme="dark"] #fabLangBar button.active {
+    background: #F59E0B;
+    color: #111827;
+  }
+</style>
+<div id="fabLangBar" role="group" aria-label="Language switch">
+  <button type="button" id="fabLangZh" class="active">中文</button>
+  <button type="button" id="fabLangEn">EN</button>
+</div>
+<script>
+(function () {
+  const EXACT = {
+    "桌面/门牌两用低功耗毫米波墨水屏状态看板": "mmWave E-Paper Desk/Door Status Sign",
+    "端侧 AI 视觉双轴桌面追踪云台": "Edge AI Dual-Axis Vision Tracking Gimbal",
+    "桌面智能语音交互终端 · FA-VOICE-HUB": "Desktop AI Voice Hub · FA-VOICE-HUB",
+    "互动语音智能垃圾桶 · doudou-bin": "Hybrid-Process Smart Sorting Bin · doudou-bin",
+    "机械含羞草（Mechanical Mimosa）": "Mechanical Mimosa Desk Lamp",
+    "机械含羞草 v0.9.12（双动力制造交付版）": "Mechanical Mimosa v0.9.12 (Dual-Drive Fabrication Edition)",
+    "柴火创客空间 × SEEED STUDIO · 数字制造交互驾驶舱 (V0.4)": "CHAIHUO MAKERSPACE × SEEED STUDIO · DIGITAL FABRICATION COCKPIT (V0.4)",
+    "柴火创客空间 × SEEED STUDIO · 数字制造交互驾驶舱 (V0.5)": "CHAIHUO MAKERSPACE × SEEED STUDIO · DIGITAL FABRICATION COCKPIT (V0.5)",
+    "柴火创客空间 × SEEED STUDIO · 数字制造交互驾驶舱": "CHAIHUO MAKERSPACE × SEEED STUDIO · DIGITAL FABRICATION COCKPIT",
+    "适用场景": "Use Case",
+    "所需制造设备": "Lab Machines Required",
+    "供电与安全预算": "Power & Safety Budget",
+    "可维护性指标": "Serviceability",
+    "等轴测": "Isometric",
+    "正视": "Front",
+    "侧视": "Side",
+    "俯视": "Top",
+    "零件矩阵：关": "Parts Matrix: Off",
+    "零件矩阵：开": "Parts Matrix: On",
+    "爆炸系数": "Explode",
+    "特征棱线": "Crease Edges",
+    "幽灵透视 (Ghost)": "Ghost / X-Ray",
+    "参考壳/板卡": "Reference Shell",
+    "重置视角": "Reset View",
+    "居中聚焦": "Focus (F)",
+    "仅看此件": "Isolate (I)",
+    "退出独显": "Exit Isolate",
+    "隐藏此件": "Hide (H)",
+    "下载 STL": "Download STL",
+    "显示全部": "Show All",
+    "单击选中 · 双击或点 🎯 独显聚焦 · 👁 隐藏": "Click select · Double-click / 🎯 isolate · 👁 hide",
+    "左键旋转 · 右键/Shift平移 · 滚轮缩放 · 点击/双击零件聚焦独显": "Orbit (Left) · Pan (Right/Shift) · Zoom (Scroll) · Click/Dbl-Click to Inspect",
+    "分步细化装配引导（步内点选零件高亮，双击可独显聚焦）": "Step-by-Step Assembly Guide (click highlight, double-click isolate)",
+    "点击上方步骤号或「下一步」开始逐层拆解装配；单击或双击任意零件即可近距离聚焦独显。": "Click a step or 'Next' to inspect layer by layer; click or double-click any part to zoom & isolate.",
+    "← 上一步": "← Prev",
+    "下一步 →": "Next →",
+    "▶ 自动播放": "▶ Auto Play",
+    "⏸ 暂停播放": "⏸ Pause",
+    "整机视图": "Full View",
+    "3D 打印与结构件": "3D-Printed & Structural Parts",
+    "自制 PCB 板卡": "Custom PCBs",
+    "外购电子与模组": "COTS Electronics & Modules",
+    "标准五金紧固件": "Hardware & Fasteners",
+    "标准五金与紧固件": "Hardware & Fasteners",
+    "03 电子工程接线图与工程剖面 / 概念图": "03 Wiring Diagram, Cross-Section & Concept Views",
+    "分步细化装配引导（步内点选零件高亮，不跳转整机）": "Step-by-Step Assembly Guide (click parts to highlight)",
+    "左键旋转 · 滚轮缩放 · 支持零件矩阵平铺与分步装配引导": "Drag to orbit · Scroll to zoom · Parts Matrix & step-by-step assembly",
+    "点击上方步骤号或「下一步」开始逐层拆解装配；也可点击右上角「零件矩阵」一键平铺清点全部零件。": "Click a step number or 'Next' to inspect assembly layer by layer, or toggle 'Parts Matrix' to lay out all parts.",
+    "01 交互式 3D 装配视口（WebGL 硬件深度缓冲 · 真 STL 离线渲染）": "01 Interactive 3D Assembly Viewport (WebGL · Offline STL)",
+    "02A KiCad 原生电路原理图（板内电气逻辑）": "02A Native KiCad 9 Schematic (On-Board Circuit Logic)",
+    "02 KiCad 原生双面覆铜 PCB 蓝图（F.Cu / B.Cu）": "02 Native KiCad 9 2-Layer Copper-Pour PCB Blueprints (F.Cu / B.Cu)",
+    "03 电子工程接线图与外观概念图": "03 Engineering Wiring Diagram & Concept Sketch",
+    "04 引脚映射表与 1:1 物料清单（BOM）": "04 Pinout Table & 1:1 Bill of Materials (BOM)",
+    "05 G1–G5 现场制造验收单与源文件下载": "05 G1–G5 Lab Verification Checklist & Source Downloads",
+    "⚡ 重要待办与待拍板决策（Action Required）": "⚡ Pending Decisions & Open Actions",
+    "阻塞待修": "Blocker",
+    "待拍板": "Decision",
+    "待实测": "Verify",
+    "待采购": "Procure",
+    "00 需求基线与边界（Stage 0 PRD）": "00 Requirements Baseline & Scope (Stage 0 PRD)",
+    "外观与工业设计方案对比（Stage 1 Concept Options）": "Industrial Design Concept Options (Stage 1)",
+    "外观与工业设计定型（概念方案 + 正交三视图）": "Industrial Design & Orthographic 3-View (Stage 1)",
+    "Stage 1 外观方案对比与正交三视图标定，拍板后进入参数化 3D 建模": "Stage 1 concept comparison & orthographic 3-view calibration before parametric 3D CAD",
+    "Stage 1B 正交三视图标定卡（FRONT | SIDE | TOP）": "Stage 1B Orthographic 3-View Reference Sheet (FRONT | SIDE | TOP)",
+    "1:1 真实 STL 工程剖面图（壁厚 / 轴插入 / 接口穿孔核验）": "1:1 Real STL Cross-Section (Wall Thickness / Shaft Engagement / Port Clearance)",
+    "3D 机械结构装配与 1:1 工程剖面（WebGL 硬件深度缓冲 · 真 STL）": "3D Mechanical Assembly & 1:1 Cross-Section (WebGL · Offline STL)",
+    "电路原理图与双面覆铜 PCB 蓝图（KiCad 9 原生导出）": "KiCad 9 Schematic & 2-Layer Copper-Pour PCB Blueprints",
+    "KiCad 原生电路原理图（板内电气逻辑 · kicad-cli sch export svg）": "Native KiCad 9 Schematic (On-Board Logic · kicad-cli sch export svg)",
+    "电子工程标准接线图（板外线束与接插件）": "Engineering Wiring Diagram (Off-Board Harnesses & Connectors)",
+    "板外线束、供电与接插件连接关系，与板内 KiCad 原理图独立分离": "Off-board harnesses, power rails & connectors, separated from on-board KiCad schematic",
+    "点击卡片对比风格与制造权衡，拍板后进入参数化 3D 建模": "Click a card to compare form & fabrication trade-offs before parametric 3D CAD",
+    "推荐方案": "Recommended",
+    "已选定": "Selected",
+    "S0 需求 PRD": "S0 PRD",
+    "S1 外观与方案": "S1 Concept ID",
+    "S2 实测与约束": "S2 Specs & Lock",
+    "S3 机电软生成": "S3 CAD/PCB/FW",
+    "S4 硬门禁体检": "S4 Hard Gates",
+    "S5 交付就绪": "S5 Ready",
+    "🌙 暗房": "🌙 Dark",
+    "☀ 浅色": "☀ Light",
+    "仅 F.Cu 顶层": "F.Cu Top Only",
+    "仅 B.Cu 底层": "B.Cu Bottom Only",
+    "F.Cu 顶层覆铜 + 丝印 + 板框": "F.Cu Top Copper + Silkscreen + Edge",
+    "B.Cu 底层覆铜 + 板框": "B.Cu Bottom Copper + Edge",
+    "顶层（F.Cu + 丝印）": "Top Layer (F.Cu + Silkscreen)",
+    "底层（B.Cu 覆铜）": "Bottom Layer (B.Cu Copper Pour)",
+    "双面并排": "Side-by-Side",
+    "电子工程接线图": "Engineering Wiring Diagram",
+    "外观概念图": "Concept Sketch",
+    "引脚映射表": "Pinout Mapping",
+    "1:1 物料清单（BOM）": "1:1 Bill of Materials (BOM)",
+    "源文件下载": "Manufacturing File Downloads",
+    "G1–G5 现场制造与验收进度（自动保存在浏览器）": "G1–G5 Lab Fabrication & Verification Checklist (Auto-Saved)",
+    "标准 EE 电源树与 5 路防呆线束图 5 路防呆接插件 · 轮辐 4 大开放扇区": "Standard EE Power Tree & 5-Channel Keyed Harness Diagram",
+    "v0.9.12 双路线电路原理图、2 层双面覆铜布线图与丝印检视器 KiCad 9.0.6 0错误 · 双面覆铜 · Gerber ZIP": "v0.9.12 Dual-Route Schematics, 2L Copper-Pour PCB & Silkscreen Inspector",
+    "v0.9.12 实物制造与操作手册（点击即弹窗阅读，零 .md 源码）": "v0.9.12 Fabrication & Operation Manuals (Formatted In-Page Reader)",
+    "v0.9.12 制造交付包（一键下载分类 ZIP + 6 大标准目录）": "v0.9.12 Fabrication Packages (One-Click ZIP + 6 Standard Folders)",
+    "Live 3D 工程视图卡片 单源真相 · 取代过期 2D 矢量插图": "Live 3D Engineering View Cards (Single Source of Truth)",
+    "← 返回驾驶舱主页": "← Back to Cockpit Home",
+    "制造计划与工艺卡": "Manufacturing Plan",
+    "制造计划与工艺卡（Manufacturing Plan）": "Manufacturing Plan & Fabrication Playbook",
+    "查看完整制造计划 →": "Open Manufacturing Plan →",
+    "打开完整制造计划 →": "Open Manufacturing Plan →",
+    "📋 打开完整制造计划与工艺卡 →": "📋 Open Manufacturing Plan & Playbook →",
+    "打开固件烧录指引 →": "Open Firmware & Flashing Guide →",
+    "独立工程子页：": "Companion Pages:",
+    "G1–G5 现场制造验收单与分类交付清单": "G1–G5 Lab Verification Checklist & Categorized Delivery Matrix",
+    "全部制造与工程文件（按用途分组 · 相对路径本地交付）": "All Fabrication & Engineering Files (Grouped by Role · Local Relative Delivery)",
+    "文件与相对路径": "File & Relative Path",
+    "用途与去向": "Role & Destination",
+    "大小": "Size",
+    "操作": "Action",
+    "下载": "Download",
+    "打开阅读 →": "Read Page →",
+    "下载 Gerber": "Download Gerber",
+    "01 · 3D 打印件 STL": "01 · 3D-Printable STLs",
+    "02 · PCB 制板包（Gerber）": "02 · PCB Fabrication Packages (Gerber)",
+    "03 · 电子工程源文件与蓝图": "03 · Electronics Sources & Blueprints",
+    "04 · 固件源码与烧录指引": "04 · Firmware & Flashing Guide",
+    "05 · BOM 与 3D 装配参考模型（⚠️ 勿直接打印）": "05 · BOM & 3D Assembly Reference Models (⚠️ Do Not Print)",
+    "06 · 工程文档、制造计划与避坑账本": "06 · Engineering Docs, Manufacturing Plan & Pitfalls Ledger",
+    "分批启动路线图": "Phased Fabrication Roadmap",
+    "✅ 批次 A｜现在即可启动": "✅ Batch A | Ready to Start Now",
+    "⏳ 批次 B｜需等实物核验 / 采购后定稿": "⏳ Batch B | Gated Pending Verification / Procurement",
+    "✅ 现在即可启动": "✅ Ready to Start Now",
+    "⏳ 需核验/采买后再定稿": "⏳ Gated Pending Verification",
+    "3D 打印工艺卡（仅含可打印件 · 已隔离 PCB 参考模型）": "3D Printing Job Sheet (Printable STLs Only · PCB Ref Models Isolated)",
+    "PCB 制板下单参数卡": "PCB Ordering Specification",
+    "采购与备料清单（1:1 BOM）": "Procurement & 1:1 BOM",
+    "焊接、烧录与首次限流通电顺序": "Soldering, Flashing & Current-Limited Bring-up",
+    "总装顺序与 G1–G5 现场验收闭环": "Assembly Sequence & G1–G5 Lab Acceptance"
+  };
+
+  const REPLACE_RULES = [
+    [/^外观与工业设计定型（概念方案 \+ 正交三视图）$/, "Industrial Design & Orthographic 3-View (Stage 1)"],
+    [/^3D 机械结构装配与 1:1 工程剖面（WebGL 硬件深度缓冲 · 真 STL）$/, "3D Mechanical Assembly & 1:1 Cross-Section (WebGL · Offline STL)"],
+    [/^电路原理图与双面覆铜 PCB 蓝图（KiCad 9 原生导出）$/, "KiCad 9 Schematic & 2-Layer Copper-Pour PCB Blueprints"],
+    [/^电子工程标准接线图（板外线束与接插件）$/, "Engineering Wiring Diagram (Off-Board Harnesses & Connectors)"],
+    [/^交互式 3D 装配视口（WebGL 硬件深度缓冲 · 真 STL 离线渲染）$/, "Interactive 3D Assembly Viewport (WebGL · Offline STL)"],
+    [/^KiCad 原生电路原理图（板内电气逻辑）$/, "Native KiCad 9 Schematic (On-Board Circuit Logic)"],
+    [/^KiCad 原生双面覆铜 PCB 蓝图（F\.Cu \/ B\.Cu）$/, "Native KiCad 9 2-Layer Copper-Pour PCB Blueprints (F.Cu / B.Cu)"],
+    [/^电子工程接线图与外观概念图$/, "Engineering Wiring Diagram & Concept Sketch"],
+    [/^电子工程接线图与工程剖面 \/ 概念图$/, "Wiring Diagram, Cross-Section & Concept Views"],
+    [/^引脚映射表与 1:1 物料清单（BOM）$/, "Pinout Table & 1:1 Bill of Materials (BOM)"],
+    [/^G1–G5 现场制造验收单与源文件下载$/, "G1–G5 Lab Verification Checklist & Source Downloads"],
+    [/^整机装配总览（共\s*(\d+)\s*步）$/, "Full Assembly Overview ($1 Steps)"],
+    [/^第\s*(\d+)\s*步$/, "Step $1"],
+    [/^全部板卡\s*\((\d+)\)$/, "All Boards ($1)"],
+    [/^(\d+)\s*项待处理$/, "$1 open"],
+    [/^(\d+)\s*项$/, "$1 items"],
+    [/^整机装配\s*·\s*(\d+)\s*件\s*STL/, "Full Assembly · $1 STLs"],
+    [/包络\s*/, "Envelope "],
+    [/^零件矩阵：关$/, "Parts Matrix: Off"],
+    [/^零件矩阵：开$/, "Parts Matrix: On"]
+  ];
+
+  const savedOrig = new WeakMap();
+  let currentLang = "zh";
+
+  function translateString(s) {
+    const t = s.trim();
+    if (!t) return null;
+    if (Object.prototype.hasOwnProperty.call(EXACT, t)) {
+      return s.replace(t, EXACT[t]);
+    }
+    let out = t;
+    let changed = false;
+    for (const [re, rep] of REPLACE_RULES) {
+      if (re.test(out)) {
+        out = out.replace(re, rep);
+        changed = true;
+      }
+    }
+    return changed ? s.replace(t, out) : null;
+  }
+
+  function walkTextNodes(root, fn) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const p = node.parentElement;
+        if (!p) return NodeFilter.FILTER_REJECT;
+        const tag = p.tagName;
+        if (tag === "SCRIPT" || tag === "STYLE" || tag === "SVG" || p.closest("#fabLangBar")) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return node.nodeValue && node.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    let n;
+    while ((n = walker.nextNode())) fn(n);
+  }
+
+  // Project title (hero <h1> and <title>) localized from the optional manifest `title_en`.
+  const titleZh = document.querySelector("h1[data-en-title]");
+  if (titleZh) titleZh.setAttribute("data-en-title", "Knob Ambient Pomodoro Lamp");
+  const titleTag = document.querySelector("title[data-en-title]");
+  if (titleZh) titleZh.setAttribute("data-zh-title", titleZh.textContent);
+  if (titleTag) titleTag.setAttribute("data-zh-title", titleTag.getAttribute("data-zh-title") || titleTag.textContent.split(" · ")[0]);
+
+  function applyLang(lang) {
+    currentLang = lang;
+    const isEn = lang === "en";
+    document.documentElement.lang = isEn ? "en" : "zh-CN";
+    walkTextNodes(document.body, (node) => {
+      if (!savedOrig.has(node)) savedOrig.set(node, node.nodeValue);
+      const orig = savedOrig.get(node);
+      if (isEn) {
+        const tr = translateString(orig);
+        if (tr !== null) node.nodeValue = tr;
+      } else {
+        node.nodeValue = orig;
+      }
+    });
+    if (titleZh) {
+      const enT = titleZh.getAttribute("data-en-title");
+      if (enT) titleZh.textContent = isEn ? enT : titleZh.getAttribute("data-zh-title");
+    }
+    if (titleTag) {
+      const enT = titleTag.getAttribute("data-en-title");
+      if (enT) titleTag.textContent = (isEn ? enT : titleTag.getAttribute("data-zh-title")) + " · 柴火×Seeed 制造驾驶舱";
+    }
+    document.getElementById("fabLangZh").classList.toggle("active", !isEn);
+    document.getElementById("fabLangEn").classList.toggle("active", isEn);
+    try { localStorage.setItem("fab_lang", lang); } catch (e) {}
+  }
+
+  document.getElementById("fabLangZh").addEventListener("click", () => applyLang("zh"));
+  document.getElementById("fabLangEn").addEventListener("click", () => applyLang("en"));
+
+  // Re-translate dynamic button text (e.g., Parts Matrix toggle / Step transitions) when in EN mode
+  const btnMatrix = document.getElementById("btnMatrix");
+  if (btnMatrix) {
+    btnMatrix.addEventListener("click", () => {
+      if (currentLang === "en") {
+        setTimeout(() => {
+          const tr = translateString(btnMatrix.textContent || "");
+          if (tr) btnMatrix.textContent = tr;
+        }, 0);
+      }
+    });
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const q = params.get("lang");
+  let saved = null;
+  try { saved = localStorage.getItem("fab_lang"); } catch (e) {}
+  if (q === "en" || (!q && saved === "en")) {
+    applyLang("en");
+  }
+})();
+</script>
+
+</body>
+</html>

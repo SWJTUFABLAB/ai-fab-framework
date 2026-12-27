@@ -7,132 +7,166 @@
 <title>一页纸 PRD · DoseDial 6 · 桌面 6 格定时补剂转盘盒</title>
 <style>
 :root {
-  --bg: #FBF8F1; --card: #FFFFFF; --ink: #18181B; --muted: #52525B;
-  --line: #E4E4E7; --accent: #D97706; --accent-soft: #FEF3C7;
-  --green: #059669; --green-soft: #D1FAE5; --teal: #0F766E;
-  --red: #DC2626; --red-soft: #FEE2E2;
-  --surface-soft: #F5F2EB; --code-bg: #F4F4F5;
+  --bg: #F8F6F1; --card: #FFFFFF; --surface: #FFFFFF; --ink: #18181B; --muted: #52525B;
+  --line: #E4E4E7; --border-strong: #D4D4D8; --brand: #0F766E;
+  --accent: #D97706; --accent-soft: #FEF3C7;
+  --green: #059669; --green-soft: #ECFDF5; --teal: #0F766E;
+  --red: #DC2626; --red-soft: #FEF2F2;
+  --surface-soft: #F4F2EC; --code-bg: #F4F4F5;
+  --shadow-sm: 0 1px 2px rgba(24,24,27,0.04), 0 4px 12px rgba(24,24,27,0.03);
+  --shadow-md: 0 2px 6px rgba(24,24,27,0.05), 0 12px 28px rgba(24,24,27,0.06);
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 }
 html[data-theme="dark"] {
-  --bg: #0D1117; --card: #161B22; --ink: #E6EDF3; --muted: #8B949E;
-  --line: #30363D; --accent: #F59E0B; --accent-soft: #3B2A11;
-  --green: #34D399; --green-soft: #0D3326; --teal: #2DD4BF;
-  --red: #F87171; --red-soft: #3B1219;
-  --surface-soft: #1C232D; --code-bg: #21262D;
+  --bg: #0B0F14; --card: #131922; --surface: #131922; --ink: #E6EDF3; --muted: #8B949E;
+  --line: #262E3A; --border-strong: #364152; --brand: #2DD4BF;
+  --accent: #F59E0B; --accent-soft: rgba(245, 158, 11, 0.14);
+  --green: #34D399; --green-soft: rgba(52, 211, 153, 0.12); --teal: #2DD4BF;
+  --red: #F87171; --red-soft: rgba(248, 113, 113, 0.13);
+  --surface-soft: #1A222D; --code-bg: #1F2733;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.28), 0 4px 14px rgba(0,0,0,0.22);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.36), 0 14px 32px rgba(0,0,0,0.28);
 }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.7; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Inter", sans-serif;
+  background: var(--bg); color: var(--ink); line-height: 1.68;
+  -webkit-font-smoothing: antialiased;
+}
 #fabThemeBtn {
-  position: fixed; top: 14px; right: 112px; z-index: 9998;
-  border: 1.5px solid var(--ink); border-radius: 999px;
+  position: fixed; top: 10px; right: 112px; z-index: 9998;
+  height: 30px; display: inline-flex; align-items: center; gap: 4px;
+  border: 1px solid var(--border-strong); border-radius: 999px;
   background: var(--card); color: var(--ink);
-  padding: 5px 11px; font-size: 12px; font-weight: 700;
-  cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.14); line-height: 1.2;
+  padding: 0 11px; font-size: 12px; font-weight: 600;
+  cursor: pointer; box-shadow: var(--shadow-sm); line-height: 1;
+  transition: border-color .15s, background .15s, color .15s;
 }
-#fabThemeBtn:hover { border-color: var(--accent); }
+#fabThemeBtn:hover { border-color: var(--accent); color: var(--accent); }
 .topbar {
-  position: sticky; top: 0; z-index: 900;
-  background: var(--card); border-bottom: 1.5px solid var(--line);
-  padding: 10px 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding-right: 210px;
+  position: sticky; top: 0; z-index: 900; min-height: 50px;
+  background: rgba(255,255,255,0.84); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 214px 8px 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
 }
+html[data-theme="dark"] .topbar { background: rgba(11,15,20,0.82); }
 .nav-back {
-  text-decoration: none; color: var(--ink); background: var(--accent-soft);
-  border: 1.5px solid var(--ink); border-radius: 999px;
-  padding: 4px 12px; font-size: 12.5px; font-weight: 800;
+  text-decoration: none; color: var(--ink); background: var(--surface-soft);
+  border: 1px solid var(--border-strong); border-radius: 999px;
+  padding: 4px 12px; font-size: 12px; font-weight: 700;
+  transition: border-color .15s, background .15s, color .15s;
 }
-.nav-back:hover { background: var(--accent); color: #FFF; }
+.nav-back:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
 .nav-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .nav-pill {
-  text-decoration: none; color: var(--muted); background: var(--surface-soft);
-  border: 1px solid var(--line); border-radius: 999px;
-  padding: 3px 10px; font-size: 12px; font-weight: 700;
+  text-decoration: none; color: var(--muted); background: transparent;
+  border: 1px solid transparent; border-radius: 999px;
+  padding: 4px 11px; font-size: 12px; font-weight: 600;
+  transition: background .15s, color .15s, border-color .15s;
 }
-.nav-pill:hover { border-color: var(--accent); color: var(--ink); }
-.nav-pill.active { background: var(--teal); color: #FFF; border-color: var(--teal); }
-.wrap { max-width: 1040px; margin: 0 auto; padding: 24px 20px 64px; }
+.nav-pill:hover { background: var(--surface-soft); color: var(--ink); }
+.nav-pill.active { background: var(--teal); color: #FFFFFF; border-color: var(--teal); }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 72px; }
 .page-hero {
-  background: var(--card); border: 1.5px solid var(--ink); border-radius: 16px;
-  padding: 22px 26px; box-shadow: 4px 4px 0 var(--ink); margin-bottom: 22px;
+  position: relative; overflow: hidden;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 24px 28px; box-shadow: var(--shadow-md); margin-bottom: 22px;
 }
-.kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent); text-transform: uppercase; }
-.page-hero h1 { margin: 4px 0 6px; font-size: 26px; line-height: 1.25; }
+.page-hero::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--teal));
+}
+.kicker { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent); text-transform: uppercase; }
+.page-hero h1 { margin: 6px 0 6px; font-size: 25px; line-height: 1.28; letter-spacing: -0.015em; }
 .page-hero .sub { margin: 0; font-size: 14px; color: var(--muted); }
 .toc-bar {
   display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 12px;
-  border-top: 1px dashed var(--line);
+  border-top: 1px solid var(--line);
 }
 .toc-bar a {
   text-decoration: none; font-size: 12px; font-weight: 600; color: var(--teal);
-  background: var(--surface-soft); border: 1px solid var(--line); border-radius: 6px;
-  padding: 2px 8px;
+  background: var(--surface-soft); border: 1px solid var(--line); border-radius: 7px;
+  padding: 3px 9px; transition: border-color .15s, background .15s;
 }
-.toc-bar a:hover { border-color: var(--teal); }
+.toc-bar a:hover { border-color: var(--teal); background: var(--card); }
 .doc-card, .sec {
-  background: var(--card); border: 1.5px solid var(--ink); border-radius: 16px;
-  padding: 22px 26px; margin-bottom: 20px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 22px 26px; margin-bottom: 20px; box-shadow: var(--shadow-sm);
 }
-.doc-card h1 { font-size: 22px; margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-.doc-card h2 { font-size: 18px; margin: 22px 0 10px; padding-bottom: 5px; border-bottom: 1px dashed var(--line); color: var(--ink); }
-.doc-card h3 { font-size: 15.5px; margin: 16px 0 8px; color: var(--teal); }
+.doc-card h1 { font-size: 21px; margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.doc-card h2 { font-size: 17.5px; margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.doc-card h3 { font-size: 15px; margin: 16px 0 8px; color: var(--teal); }
 .doc-card h4 { font-size: 14px; margin: 12px 0 6px; }
 .doc-card p { margin: 8px 0; font-size: 14px; }
 .doc-card ul, .doc-card ol { margin: 8px 0 12px; padding-left: 22px; font-size: 14px; }
-.doc-card li { margin: 4px 0; }
+.doc-card li { margin: 5px 0; }
 .doc-card li.task-li { list-style: none; margin-left: -18px; }
 .doc-card .task-box { display: inline-block; width: 18px; font-weight: 700; color: var(--teal); }
 .doc-card li.task-done { color: var(--muted); }
 .doc-card blockquote {
-  margin: 12px 0; padding: 10px 14px; border-left: 4px solid var(--accent);
-  background: var(--surface-soft); border-radius: 0 8px 8px 0; font-size: 13.5px;
+  margin: 12px 0; padding: 10px 14px; border-left: 3px solid var(--accent);
+  background: var(--surface-soft); border-radius: 0 10px 10px 0; font-size: 13.5px;
 }
-.doc-card hr { border: 0; border-top: 1px dashed var(--line); margin: 18px 0; }
+.doc-card hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 .code-block { margin: 12px 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface-soft); }
-.code-lang { font-size: 11px; font-weight: 700; color: var(--muted); padding: 4px 12px; border-bottom: 1px solid var(--line); text-transform: uppercase; }
+.code-lang { font-size: 11px; font-weight: 700; color: var(--muted); padding: 4px 12px; border-bottom: 1px solid var(--line); text-transform: uppercase; font-family: var(--font-mono); }
 .code-block pre { margin: 0; padding: 12px 14px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; }
-code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; font-family: var(--font-mono); }
 .code-block pre code { background: transparent; padding: 0; }
-.table-wrap { overflow-x: auto; margin: 10px 0; }
-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
-th { background: var(--surface-soft); font-weight: 700; white-space: nowrap; }
-.sec-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-.sec-title { margin: 0; font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
-.sec-num { background: var(--accent-soft); color: #92400E; border: 1px solid var(--ink); border-radius: 7px; padding: 1px 7px; font-size: 12px; }
-.verdict-box { border-radius: 14px; padding: 16px 20px; border: 2px solid var(--ink); margin-bottom: 20px; }
-.verdict-ready { background: var(--green-soft); border-color: var(--green); }
-.verdict-conditional { background: var(--accent-soft); border-color: var(--accent); }
-.verdict-blocked { background: var(--red-soft); border-color: var(--red); }
-.verdict-badge { display: inline-block; font-size: 13px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--card); border: 1.5px solid currentColor; margin-bottom: 6px; }
+.table-wrap { overflow-x: auto; margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { border-bottom: 1px solid var(--line); padding: 9px 12px; text-align: left; vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: var(--surface-soft); }
+th { background: var(--surface-soft); font-weight: 700; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.sec-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.sec-title { margin: 0; font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 9px; letter-spacing: -0.01em; }
+.sec-num {
+  background: var(--accent-soft); color: #92400E; border: 1px solid rgba(217,119,6,0.32);
+  border-radius: 7px; padding: 2px 8px; font-size: 11.5px; font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+}
+.verdict-box { border-radius: 14px; padding: 18px 22px; border: 1px solid var(--line); border-left: 5px solid var(--teal); margin-bottom: 20px; box-shadow: var(--shadow-sm); }
+.verdict-ready { background: var(--green-soft); border-color: rgba(5,150,105,0.28); border-left-color: var(--green); }
+.verdict-conditional { background: var(--accent-soft); border-color: rgba(217,119,6,0.3); border-left-color: var(--accent); }
+.verdict-blocked { background: var(--red-soft); border-color: rgba(220,38,38,0.3); border-left-color: var(--red); }
+.verdict-badge { display: inline-block; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--card); border: 1px solid currentColor; margin-bottom: 6px; }
 .verdict-ready .verdict-badge { color: var(--green); }
 .verdict-conditional .verdict-badge { color: #92400E; }
 .verdict-blocked .verdict-badge { color: var(--red); }
 .batch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
 .batch-card { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
-.batch-card.batch-go { border-left: 5px solid var(--green); }
-.batch-card.batch-wait { border-left: 5px solid var(--accent); }
+.batch-card.batch-go { border-left: 4px solid var(--green); }
+.batch-card.batch-wait { border-left: 4px solid var(--accent); }
 .batch-card h4 { margin: 0 0 8px; font-size: 14px; }
 .batch-card ul { margin: 0; padding-left: 18px; font-size: 13px; }
 .batch-card li { margin: 4px 0; }
 .dl-btn {
   display: inline-block; text-decoration: none; font-size: 12px; font-weight: 700;
-  color: var(--ink); background: var(--surface-soft); border: 1.5px solid var(--ink);
-  border-radius: 7px; padding: 3px 10px; white-space: nowrap;
+  color: var(--ink); background: var(--surface-soft); border: 1px solid var(--border-strong);
+  border-radius: 7px; padding: 4px 10px; white-space: nowrap; transition: border-color .15s, background .15s;
 }
-.dl-btn:hover { background: var(--accent-soft); }
+.dl-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.chk-progress { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 9px 14px; border-radius: 10px; background: var(--surface-soft); border: 1px solid var(--line); font-size: 12.5px; }
+.chk-prog-bar { flex: 1; height: 7px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.chk-prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--teal), var(--green)); border-radius: 999px; transition: width .22s ease; }
+.chk-prog-txt { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
 .chk-list { display: flex; flex-direction: column; gap: 8px; }
-.chk-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--surface-soft); font-size: 13px; }
-.chk-gate { font-weight: 800; background: var(--ink); color: #FFF; padding: 2px 7px; border-radius: 6px; font-size: 11px; }
-html[data-theme="dark"] .page-hero, html[data-theme="dark"] .doc-card, html[data-theme="dark"] .sec { border-color: #30363D; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
-html[data-theme="dark"] .verdict-conditional .verdict-badge { color: var(--accent); }
-html[data-theme="dark"] .nav-back { border-color: var(--accent); color: var(--accent); }
-html[data-theme="dark"] .nav-back:hover { background: var(--accent); color: #111827; }
+.chk-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--surface-soft); font-size: 13px; transition: border-color .15s, background .15s; }
+.chk-row:hover { border-color: var(--border-strong); }
+.chk-row.is-done { border-color: rgba(5,150,105,0.35); background: var(--green-soft); }
+.chk-row.is-done span:last-child { color: var(--muted); text-decoration: line-through; }
+.chk-gate { font-weight: 800; background: var(--ink); color: #FFF; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-family: var(--font-mono); }
+html[data-theme="dark"] .page-hero, html[data-theme="dark"] .doc-card, html[data-theme="dark"] .sec { border-color: var(--line); box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), var(--shadow-sm); }
+html[data-theme="dark"] .verdict-conditional .verdict-badge { color: #FCD34D; }
+html[data-theme="dark"] .nav-back { border-color: var(--border-strong); color: var(--ink); }
+html[data-theme="dark"] .nav-back:hover { border-color: var(--accent); color: #FCD34D; }
 html[data-theme="dark"] .nav-pill.active { background: var(--teal); color: #0B1117; }
-html[data-theme="dark"] .sec-num { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+html[data-theme="dark"] .sec-num { background: var(--accent-soft); color: #FCD34D; border-color: rgba(245,158,11,0.35); }
 .laser-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }
 .laser-kpi { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .laser-kpi-k { font-size: 11px; color: var(--muted); font-weight: 700; }
-.laser-kpi-v { font-size: 14.5px; font-weight: 800; margin-top: 2px; color: var(--ink); }
+.laser-kpi-v { font-size: 14.5px; font-weight: 800; margin-top: 2px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .laser-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 12px; margin-bottom: 14px; }
 .laser-legend-lbl { font-weight: 800; color: var(--ink); }
 .laser-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; }
@@ -143,7 +177,7 @@ html[data-theme="dark"] .sec-num { background: var(--accent-soft); color: var(--
 .laser-svg-stage { background: #FFFFFF; padding: 12px; text-align: center; overflow: auto; }
 .laser-svg-stage svg { max-width: 100%; height: auto; display: inline-block; }
 .laser-part-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 14px; border-top: 1px dashed var(--line); background: var(--surface-soft); }
-.laser-chip { font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; color: var(--ink); cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.laser-chip { font-size: 11.5px; font-family: var(--font-mono); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; color: var(--ink); cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
 .laser-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
 .laser-chip.active { background: var(--teal); color: #FFFFFF; border-color: var(--teal); font-weight: 700; }
 .laser-hint { margin-left: auto; font-size: 11.5px; color: var(--teal); font-weight: 700; }
@@ -156,14 +190,14 @@ html[data-theme="dark"] .sec-num { background: var(--accent-soft); color: var(--
 .laser-svg-stage [data-panel].laser-hl { opacity: 1 !important; filter: drop-shadow(0 0 1.4px rgba(15, 118, 110, 0.95)); }
 .laser-svg-stage [data-panel].laser-hl path, .laser-svg-stage [data-panel].laser-hl circle, .laser-svg-stage [data-panel].laser-hl line, .laser-svg-stage [data-panel].laser-hl rect { stroke-width: 0.75 !important; }
 html[data-theme="dark"] .chk-gate { background: var(--accent); color: #111827; }
-html[data-theme="dark"] .dl-btn { border-color: var(--line); }
+html[data-theme="dark"] .dl-btn { border-color: var(--border-strong); }
 html[data-theme="dark"] code { color: #FDE68A; }
 html[data-theme="dark"] .laser-svg-stage { background: #FFFFFF; }
 html[data-theme="dark"] .laser-chip.active { background: var(--teal); color: #0B1117; border-color: var(--teal); }
 html[data-theme="dark"] .laser-subasm-pill.ok { color: var(--green); }
-html[data-theme="dark"] .laser-subasm-pill.split { color: var(--accent); }
-.slice-summary-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 14px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 13px; }
-.slice-summary-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--ink); }
+html[data-theme="dark"] .laser-subasm-pill.split { color: #FCD34D; }
+.slice-summary-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 14px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); font-size: 13px; }
+.slice-summary-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .slice-summary-meta span { color: var(--muted); }
 .slice-pill { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
 .slice-pill-cli { background: rgba(16,185,129,.14); color: #047857; border: 1px solid rgba(16,185,129,.35); }
@@ -174,6 +208,20 @@ html[data-theme="dark"] .slice-pill-cli { background: rgba(16,185,129,.2); color
 html[data-theme="dark"] .slice-pill-e2 { background: rgba(245,158,11,.2); color: #FCD34D; border-color: rgba(245,158,11,.4); }
 html[data-theme="dark"] .slice-sup-warn { background: rgba(245,158,11,.22); color: #FCD34D; }
 html[data-theme="dark"] .slice-total-row td { background: rgba(255,255,255,.04); }
+.printer-wb { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; background: var(--surface-soft); }
+.printer-wb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-bottom: 10px; }
+.printer-wb-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; color: var(--muted); }
+.printer-wb-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: var(--card); border: 1px solid var(--line); color: var(--ink); }
+.spool-rack { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+.spool-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 12px; }
+.spool-dot { display: inline-block; width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid rgba(24,24,27,0.35); flex-shrink: 0; }
+.spool-slot-num { font-weight: 800; font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+.spool-tag { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); color: #92400E; font-weight: 700; }
+.plate-slot-dots { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.dfm-tip-box { margin-top: 10px; padding: 10px 14px; border-left: 3px solid var(--teal); border-radius: 0 8px 8px 0; background: var(--card); font-size: 12.5px; }
+.dfm-tip-box ul { margin: 4px 0 0; padding-left: 18px; }
+html[data-theme="dark"] .spool-tag { color: #FCD34D; }
+html[data-theme="dark"] .spool-dot { border-color: rgba(255,255,255,0.4); }
 @media print { #fabThemeBtn, #fabLangBar, .topbar { display: none !important; } .wrap { max-width: 100%; padding: 0; } }
 </style>
 </head>
@@ -185,28 +233,28 @@ html[data-theme="dark"] .slice-total-row td { background: rgba(255,255,255,.04);
 </header>
 <main class="wrap">
   <section class="page-hero">
-    <div class="kicker">DoseDial 6 · 桌面 6 格定时补剂转盘盒 (v2.1) · 独立离线工程子页</div>
+    <div class="kicker">DoseDial 6 · 桌面 6 格定时补剂转盘盒 (v2.2) · 独立离线工程子页</div>
     <h1>一页纸 PRD</h1>
     <p class="sub">源文件相对路径：../prd.md · 已由驾驶舱编译器转为离线阅读页面</p>
     <div class="toc-bar" aria-label="Table of Contents"><a href="#sec-2">1. 产品一句话与使用场景</a><a href="#sec-3">2. 核心交互与状态机（5 个状态）</a><a href="#sec-4">3. 功能边界（做与不做）</a><a href="#sec-5">4. 物理、供电与制造工艺约束</a><a href="#sec-6">5. 初步硬件选型（全部来自 `catalog/seeed-cots/` 已核验实测库 + `catalog/models/` 实模）</a><a href="#sec-7">6. Stage 1｜概念草图与系统框图（写代码前必出）</a><a href="#sec-8">6.1 外形与交互形态（3 套参数化体块比选，详见 `concept_options`）</a><a href="#sec-9">6.2 结构分解与装配思路（自上而下）</a><a href="#sec-10">6.3 电源树与信号框图</a><a href="#sec-11">7. Stage 1 接口结论（Gate 0 超参数 → 待 Gate 1 / Stage 2 锁定）</a><a href="#sec-12">8. 人类签核（Gate 0 &amp; Gate 1）</a></div>
   </section>
   <article class="doc-card"><h1 id="sec-1">DoseDial 6 · 桌面 6 格定时补剂/投药转盘盒 — 一页纸 PRD（Stage 0 / Gate 0）</h1>
-<blockquote>遵循 <code>ai-digital-fabrication</code> AGENTS.md 6 阶段工作流。本文档为 <strong>Gate 0 需求基线</strong>，先于任何 CAD / PCB / 固件代码。<br>项目 slug：<code>08-dosedial-6</code> ｜ 版本：v1.0 ｜ 日期：2026-12-21</blockquote>
+<blockquote>遵循 <code>ai-digital-fabrication</code> AGENTS.md 6 阶段工作流。本文档为 <strong>Gate 0 需求基线</strong>，先于任何 CAD / PCB / 固件代码。<br>项目 slug：<code>08-dosedial-6</code> ｜ 版本：v1.1（2026-12-22 机械口径同步：608ZZ 座 r11.08 / 双面扁 D 轴孔 / 全周 60 齿 / 裙边缺口归零 / M2.5 电机压板）｜ 日期：2026-12-21</blockquote>
 <h2 id="sec-2">1. 产品一句话与使用场景</h2>
 <ul><li><strong>项目名称</strong>：<code>DoseDial 6 · 桌面 6 格定时补剂转盘盒</code></li><li><strong>解决什么问题 / 带来什么体验</strong>：把一天 6 次（早/上午/午/下午/晚/睡前）的补剂或宠物药分装进 6 个扇形格；整机按设定时刻把对应格转到前窗并蜂鸣提示、OLED 显示&quot;第 N 格 · 该吃药了&quot;；按下 EC11 旋钮确认取药后，下一时段继续自动值守。</li><li><strong>目标使用者</strong>：桌面自用（长期服药/补剂人群）与创客工作坊教学演示（机电软一体化样板项目）。</li></ul>
 <h2 id="sec-3">2. 核心交互与状态机（5 个状态）</h2>
-<div class="table-wrap"><table><thead><tr><th>状态名</th><th>触发条件（传感器/按键）</th><th>灯光/声音/屏幕反馈</th><th>机械动作</th><th>待机功耗与噪声要求</th></tr></thead><tbody><tr><td>BOOT / HOMING 归零</td><td>上电自检</td><td>OLED <code>Homing...</code>，蜂鸣短鸣 60ms</td><td>28BYJ-48 慢速反转至 KW12 微动压下（凸轮归零），再正向回 0 位（1 格=60°）</td><td>归零 ≤15s</td></tr><tr><td>IDLE 待机（时钟走时）</td><td>归零完成 / 取药确认后</td><td>OLED 显示当前时间 + 下一格号与倒计时；蜂鸣静音</td><td>电机断电（28BYJ-48 自重保持），转盘不动</td><td>待机仅 XIAO 亮屏，无电机电流</td></tr><tr><td>ALERT 到点提醒</td><td>内部 RTC/计时到点</td><td>OLED 闪烁 <code>TAKE #N</code>，蜂鸣 2kHz 间歇鸣响 30s</td><td>分度转盘正转到位（6 格精确停靠）</td><td>单次提醒 ≤30s，任意键消音</td></tr><tr><td>DISPENSE 取药确认</td><td>EC11 旋转/按下确认</td><td>OLED 显示已取药并记录；蜂鸣 1 声确认</td><td>可选：用户旋钮可点动换格（步进半格/整格）；确认后锁定本时段</td><td>—</td></tr><tr><td>FAULT 异常保护</td><td>限位超时 / 步进丢步 / 无凸轮信号</td><td>OLED 显示 <code>E-LIMIT</code> / <code>E-STEP</code>，蜂鸣 3 短鸣</td><td>立即停电机并断电，等待长按复位重新归零</td><td>故障态电机 0 电流</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>状态名</th><th>触发条件（传感器/按键）</th><th>灯光/声音/屏幕反馈</th><th>机械动作</th><th>待机功耗与噪声要求</th></tr></thead><tbody><tr><td>BOOT / HOMING 归零</td><td>上电自检</td><td>OLED <code>Homing...</code>，蜂鸣短鸣 60ms</td><td>28BYJ-48 慢速回转找 KW12：转盘裙边底缘（z44.8）压住弹片，270° 处 4.8 mm 缺口（顶 z47.0）让弹片回弹产生归零边沿，再正向回到 0 格（1 格=60°，电机 3 圈）</td><td>归零 ≤60s</td></tr><tr><td>IDLE 待机（时钟走时）</td><td>归零完成 / 取药确认后</td><td>OLED 显示当前时间 + 下一格号与倒计时；蜂鸣静音</td><td>电机断电（28BYJ-48 自重保持），转盘不动</td><td>待机仅 XIAO 亮屏，无电机电流</td></tr><tr><td>ALERT 到点提醒</td><td>内部 RTC/计时到点</td><td>OLED 闪烁 <code>TAKE #N</code>，蜂鸣 2kHz 间歇鸣响 30s</td><td>分度转盘正转到位（6 格精确停靠）</td><td>单次提醒 ≤30s，任意键消音</td></tr><tr><td>DISPENSE 取药确认</td><td>EC11 旋转/按下确认</td><td>OLED 显示已取药并记录；蜂鸣 1 声确认</td><td>可选：用户旋钮可点动换格（步进半格/整格）；确认后锁定本时段</td><td>—</td></tr><tr><td>FAULT 异常保护</td><td>限位超时 / 步进丢步 / 无归零缺口信号</td><td>OLED 显示 <code>E-LIMIT</code> / <code>E-STEP</code>，蜂鸣 3 短鸣</td><td>立即停电机并断电，等待长按复位重新归零</td><td>故障态电机 0 电流</td></tr></tbody></table></div>
 <h2 id="sec-4">3. 功能边界（做与不做）</h2>
-<ul><li><strong>本期必做（MVP）</strong>：</li><li class="task-li task-done"><span class="task-box">☑</span>6 格转盘（60°/格），28BYJ-48 + m1.0 z20/z60 齿轮分度（3:1），KW12 机械微动 + 转盘底面凸轮实现上电硬件归零</li><li class="task-li task-done"><span class="task-box">☑</span>EC11 旋转编码器（旋转选格 / 按下确认 / 长按 2s 重新归零）＋ 0.96&quot; SSD1306 OLED（I²C）＋ 12mm 蜂鸣器</li><li class="task-li task-done"><span class="task-box">☑</span>主控 Seeed XIAO ESP32-C3 + 自制 2 层 KiCad 载板（ULN2003A 驱动 5V 步进、限流/保护、JST-PH 接插件全可拆）</li><li class="task-li task-done"><span class="task-box">☑</span>5V USB-C 供电（单路输入，500mA PTC 保护电机支路）</li><li class="task-li task-done"><span class="task-box">☑</span>纯 FDM 免支撑 PETG 打印（256×256×256 平台），全部打印件可翻转/平放免支撑</li><li class="task-li task-done"><span class="task-box">☑</span>离线多页面驾驶舱（index / manufacturing / doc-*）+ 3D 物理线束 + COTS 实模</li><li><strong>本期明确不做（防止范围蔓延）</strong>：</li><li class="task-li task-open"><span class="task-box">☐</span>不做 Wi-Fi/App 配网、云端闹钟（首版纯本地时钟）</li><li class="task-li task-open"><span class="task-box">☐</span>不做电池供电 / 无线充电</li><li class="task-li task-open"><span class="task-box">☐</span>不做湿度传感器、药量称重、开盖检测</li><li class="task-li task-open"><span class="task-box">☐</span>不做多于 6 格或异形格</li></ul>
+<ul><li><strong>本期必做（MVP）</strong>：</li><li class="task-li task-done"><span class="task-box">☑</span>6 格转盘（60°/格），28BYJ-48 + m1.0 z20/z60 齿轮分度（3:1，全周 60 齿连续啮合），KW12 机械微动 + 转盘裙边缺口实现上电硬件归零</li><li class="task-li task-done"><span class="task-box">☑</span>EC11 旋转编码器（旋转选格 / 按下确认 / 长按 2s 重新归零）＋ 0.96&quot; SSD1306 OLED（I²C）＋ 12mm 蜂鸣器</li><li class="task-li task-done"><span class="task-box">☑</span>主控 Seeed XIAO ESP32-C3 + 自制 2 层 KiCad 载板（ULN2003A 驱动 5V 步进、限流/保护、JST-PH 接插件全可拆）</li><li class="task-li task-done"><span class="task-box">☑</span>5V USB-C 供电（单路输入，500mA PTC 保护电机支路）</li><li class="task-li task-done"><span class="task-box">☑</span>纯 FDM 免支撑 PETG 打印（256×256×256 平台），全部打印件可翻转/平放免支撑</li><li class="task-li task-done"><span class="task-box">☑</span>离线多页面驾驶舱（index / manufacturing / doc-*）+ 3D 物理线束 + COTS 实模</li><li><strong>本期明确不做（防止范围蔓延）</strong>：</li><li class="task-li task-open"><span class="task-box">☐</span>不做 Wi-Fi/App 配网、云端闹钟（首版纯本地时钟）</li><li class="task-li task-open"><span class="task-box">☐</span>不做电池供电 / 无线充电</li><li class="task-li task-open"><span class="task-box">☐</span>不做湿度传感器、药量称重、开盖检测</li><li class="task-li task-open"><span class="task-box">☐</span>不做多于 6 格或异形格</li></ul>
 <h2 id="sec-5">4. 物理、供电与制造工艺约束</h2>
 <ul><li><strong>预期整体尺寸</strong>：<code>130 (X) × 155 (Y) × 82 (Z) mm</code>（底座 43 + 转盘外露 33.5 + 顶盖 4，含 1.5 间隙）</li><li><strong>供电方式与预算</strong>：<code>USB-C 5V/2A 输入</code>；XIAO 3.3V 逻辑 &lt;150mA，28BYJ-48 单相励磁峰值 0.24A（ULN2003A 供电，500mA PTC 限流），整机 5V 峰值 &lt;0.6A。</li><li><strong>你手头可用的制造设备</strong>：</li><li class="task-li task-done"><span class="task-box">☑</span>FDM 3D 打印机（耗材：<code>PETG</code>，256×256×256 mm 平台，免支撑）</li><li class="task-li task-open"><span class="task-box">☐</span>激光切割机（本项目不用）</li><li class="task-li task-done"><span class="task-box">☑</span>PCB 委外打样（嘉立创 2 层 1.6mm 1oz）/ 自制 2 层 KiCad 载板</li><li><strong>关键体验红线</strong>：</li><li>桌面摆放待机 <strong>0 dB</strong>（蜂鸣器不响、无啸叫）</li><li>旋转件与静止件间隙 ≥1.5 mm，手指伸不进啮合区（转盘裙边遮挡齿区）</li><li>全部电子件通过 JST-PH 插拔可拆，免焊维护；结构件仅用 M2.5/M3 螺钉 + 轴承压配，无胶水</li></ul>
 <h2 id="sec-6">5. 初步硬件选型（全部来自 <code>catalog/seeed-cots/</code> 已核验实测库 + <code>catalog/models/</code> 实模）</h2>
-<div class="table-wrap"><table><thead><tr><th>子系统</th><th>拟选型号 / SKU</th><th>是否已在 <code>catalog/seeed-cots/</code> 核验尺寸</th><th>备注（电压/电流/接口）</th></tr></thead><tbody><tr><td>主控 MCU</td><td>Seeed XIAO ESP32-C3（<code>xiao-esp32c3</code>）</td><td>☑ 已核验（实模 <code>catalog/models/seeed/xiao-esp32c3.glb</code>）</td><td>3.3V，I²C/GPIO，USB-C 5V 输入，22.46×17.78×4.21</td></tr><tr><td>执行器</td><td>28BYJ-48 5V 步进 + ULN2003A 达林顿阵列</td><td>☑ 已核验（<code>stepper-28byj48.glb</code>）</td><td>5V / 4 相 / 0.24A 峰值，1:64 减速，Ø28×19，轴 Ø5 D 平面</td></tr><tr><td>归零传感器</td><td>KW12 机械微动限位开关</td><td>☑ 已核验（<code>limit-switch-kw12.glb</code>）</td><td>COM→GND，NO→GPIO8（外置 10k 上拉），凸轮每圈压 1 次</td></tr><tr><td>人机交互</td><td>EC11 旋转编码器（带按压）</td><td>☑ 已核验（<code>rotary-encoder-ec11.glb</code>）</td><td>A→GPIO2, B→GPIO20（10k 上拉），SW→GPIO9</td></tr><tr><td>显示</td><td>0.96&quot; SSD1306 OLED（128×64，I²C）</td><td>☑ 已核验（<code>oled-ssd1306-096.glb</code>）</td><td>3.3V，SDA→GPIO6, SCL→GPIO7</td></tr><tr><td>声音</td><td>12mm 有源蜂鸣器 5V</td><td>☑ 已核验（<code>buzzer-active-12mm.glb</code>）</td><td>S8050 NPN 低边驱动，GPIO21，并 1N4148 续流</td></tr><tr><td>传动</td><td>608ZZ 深沟球轴承 ×1 + 打印 PETG 齿轮 z20/z60</td><td>☑ <code>bearing-608zz.glb</code></td><td>转盘中心定位，m1.0，中心距 40.15，3:1 分度</td></tr><tr><td>电源</td><td>USB-C 5V → 500mA PTC → 电机支路；板载 470µF + 100nF</td><td>设计</td><td>5V 单电源，共地</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>子系统</th><th>拟选型号 / SKU</th><th>是否已在 <code>catalog/seeed-cots/</code> 核验尺寸</th><th>备注（电压/电流/接口）</th></tr></thead><tbody><tr><td>主控 MCU</td><td>Seeed XIAO ESP32-C3（<code>xiao-esp32c3</code>）</td><td>☑ 已核验（实模 <code>catalog/models/seeed/xiao-esp32c3.glb</code>）</td><td>3.3V，I²C/GPIO，USB-C 5V 输入，22.46×17.78×4.21</td></tr><tr><td>执行器</td><td>28BYJ-48 5V 步进 + ULN2003A 达林顿阵列（DIP-16 W7.62）</td><td>☑ 已核验（<code>stepper-28byj48.glb</code>）</td><td>5V / 4 相 / 0.24A 峰值，1:64 减速，Ø28×19，Ø5 双面扁 D 轴（对边 3.0，小齿轮用双面扁孔 3.25 定向传扭 + M3 顶丝）</td></tr><tr><td>归零传感器</td><td>KW12 机械微动限位开关</td><td>☑ 已核验（<code>limit-switch-kw12.glb</code>）</td><td>COM→GND，NO→GPIO8（外置 10k 上拉）；裙边整圈压合（行程 1.15 mm），每圈 270° 缺口释放 1 次</td></tr><tr><td>人机交互</td><td>EC11 旋转编码器（带按压）</td><td>☑ 已核验（<code>rotary-encoder-ec11.glb</code>）</td><td>A→GPIO2, B→GPIO20（10k 上拉），SW→GPIO9</td></tr><tr><td>显示</td><td>0.96&quot; SSD1306 OLED（128×64，I²C）</td><td>☑ 已核验（<code>oled-ssd1306-096.glb</code>）</td><td>3.3V，SDA→GPIO6, SCL→GPIO7</td></tr><tr><td>声音</td><td>12mm 有源蜂鸣器 5V</td><td>☑ 已核验（<code>buzzer-active-12mm.glb</code>）</td><td>S8050 NPN 低边驱动，GPIO21，并 1N4148 续流</td></tr><tr><td>传动</td><td>608ZZ 深沟球轴承 ×1 + 打印 PETG 齿轮 z20/z60</td><td>☑ <code>bearing-608zz.glb</code></td><td>转盘中心定位，m1.0，中心距 40.15，3:1 分度</td></tr><tr><td>电源</td><td>USB-C 5V → 500mA PTC → 电机支路；板载 470µF + 100nF</td><td>设计</td><td>5V 单电源，共地</td></tr></tbody></table></div>
 <h2 id="sec-7">6. Stage 1｜概念草图与系统框图（写代码前必出）</h2>
 <h3 id="sec-8">6.1 外形与交互形态（3 套参数化体块比选，详见 <code>concept_options</code>）</h3>
 <ul><li><strong>方案 A · 前操作台 + 后转盘（选定）</strong>：130×155 圆角方形底座（R18）+ 后置 Ø110 6 格转盘（裙边悬浮）+ 同轮廓顶盖；前方 34mm 操作台：<strong>左侧下沉式 OLED 屏 · 中间蜂鸣器出声孔 · 右侧 EC11 旋钮</strong>。</li><li>方案 B · 方圆拼盘：更方正工业风，但 6 等分格与方形转盘不匹配，弃用。</li><li>方案 C · 立式音响：转盘竖置前倾，需支撑与配重，超出免支撑工艺红线，弃用。</li></ul>
 <h3 id="sec-9">6.2 结构分解与装配思路（自上而下）</h3>
-<div class="table-wrap"><table><thead><tr><th>#</th><th>零件</th><th>材料/工艺</th><th>说明</th></tr></thead><tbody><tr><td>1</td><td><code>base_shell</code> 底座壳 130×155×43（塔至 z55）</td><td>PETG FDM 一体</td><td>底板 3 + 围壁 3 + 内腔止口（z35.2–39.2 经 3.7 mm 台阶收至 116.6×141.6 托甲板，局部开「PCB 轮廓+0.45」落装走廊与 XIAO 插入缺口）+ 中央 Ø30 轴承塔（顶 z41.5）+ 塔顶一体 Ø7.8 销轴（z41–55，r5.7 肩台 z48.2 托 608 内圈）+ 电机杯座（Ø34 外 / Ø29 内，出线槽 15.6×7 覆盖 5 针与连接器塑座）+ 4 角甲板螺柱 + 4 根 PCB 支撑柱</td></tr><tr><td>2</td><td><code>deck_plate</code> 中甲板 123.2×148.2×3.8（z39.2–43.0）</td><td>PETG FDM 平放</td><td>转盘过孔 Ø67.2 + 小齿轮过孔 Ø25 + KW12 过孔 21.2×7.8（圆角 0.8）+ OLED 定位框（2 侧导轨 + 前后唇，四周 0.5+ 间隙）+ OLED 排线槽 + EC11 过孔 Ø8 + 蜂鸣器 Ø10 出声孔 + 4 角螺钉 + 4 根一体内柱</td></tr><tr><td>3</td><td><code>turntable_tray</code> 6 格转盘 Ø110×31.7（z44.8–76.5）</td><td>PETG FDM 盘底朝下平放</td><td>6×60° 放射隔板、底裙（前窗侧带归零缺口）、中心轮毂 608ZZ 座（r10.9×7 压入 608ZZ，壁 2.6）、盘底 Ø12.4 让位孔过塔顶销轴肩台、2×防转销孔接 z60 分度齿环</td></tr><tr><td>4</td><td><code>cover_plate</code> 顶盖 130×118×4</td><td>PETG FDM 翻面</td><td>60° 取药前窗（r36–53.5）、4 角沉头 M3，前缘止于 y=−40（不遮屏）</td></tr><tr><td>5</td><td><code>pinion_z20</code> 小齿轮 + <code>motor_clamp</code> 电机压板</td><td>PETG</td><td>小齿轮 Ø5.25 D 孔 + M3 顶丝；压板 2×M3×16 与塔柱 p1/p2 锁紧（避让塔 r15 与齿环 r25.5–31）</td></tr><tr><td>6</td><td><code>switch_bracket</code> / <code>encoder_bracket</code></td><td>PETG 独立件</td><td>各自 2×M2.5 拧在底板凸台上（独立可微调，LSN-0009）</td></tr><tr><td>7</td><td><code>knob</code> 旋钮 Ø24×13（z43.5–56.5，打印时翻转 180°）</td><td>PETG</td><td>盲孔 Ø6.7 深 8.4，EC11 轴插入 8.1mm，侧向 M3 顶丝孔，壁厚 ≥1.8</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>#</th><th>零件</th><th>材料/工艺</th><th>说明</th></tr></thead><tbody><tr><td>1</td><td><code>base_shell</code> 底座壳 130×155×43（塔至 z55）</td><td>PETG FDM 一体</td><td>底板 3 + 围壁 3 + 内腔止口（z35.2–39.2 经 3.7 mm 台阶收至 116.6×141.6 托甲板，局部开「PCB 轮廓+0.45」落装走廊与 XIAO 插入缺口）+ 中央 Ø30 轴承塔（顶 z41.5）+ 塔顶一体 Ø7.8 销轴（z41–55，r5.7 肩台 z48.2 托 608 内圈）+ 电机杯座（Ø34 外 / Ø29 内，出线槽 15.6×7 覆盖 5 针与连接器塑座）+ 4 角甲板螺柱 + 4 根 PCB 支撑柱</td></tr><tr><td>2</td><td><code>deck_plate</code> 中甲板 123.2×148.2×3.8（z39.2–43.0）</td><td>PETG FDM 平放</td><td>转盘过孔 Ø67.2 + 小齿轮过孔 Ø25 + KW12 过孔 21.2×7.8（圆角 0.8）+ OLED 定位框（2 侧导轨 + 前后唇，四周 0.5+ 间隙）+ OLED 排线槽 + EC11 过孔 Ø8 + 蜂鸣器 Ø10 出声孔 + 4 角螺钉 + 4 根一体内柱</td></tr><tr><td>3</td><td><code>turntable_tray</code> 6 格转盘 Ø110×31.7（z44.8–76.5）</td><td>PETG FDM 盘底朝下平放</td><td>6×60° 放射隔板、底裙（270° 处 4.8 mm 归零缺口，缺口顶 z47.0）、中心轮毂 608ZZ 座（r11.08×7 装 Ø22.16 紧滑配，壁 2.52）、盘底 Ø12.4 让位孔过塔顶销轴肩台、2×防转销孔接 z60 分度齿环、3×M3×6 沉头自攻锁齿环</td></tr><tr><td>4</td><td><code>cover_plate</code> 顶盖 130×118×4</td><td>PETG FDM 翻面</td><td>60° 取药前窗（r36–53.5）、4 角沉头 M3，前缘止于 y=−40（不遮屏）</td></tr><tr><td>5</td><td><code>pinion_z20</code> 小齿轮 + <code>motor_clamp</code> 电机压板</td><td>PETG</td><td>小齿轮双面扁 D 孔（r2.625，两面切平 y=±1.625 → 对边 3.25）+ M3×4 顶丝；压板 2×M2.5×10 自攻（过孔 Ø2.8）与底座 p1/p2 盲孔 Ø2.1 锁紧（避让塔 r15.4 与齿环 r25–31.5）</td></tr><tr><td>6</td><td><code>switch_bracket</code> / <code>encoder_bracket</code></td><td>PETG 独立件</td><td>各自 2×M2.5 拧在底板凸台上（独立可微调，LSN-0009）</td></tr><tr><td>7</td><td><code>knob</code> 旋钮 Ø24×13（z43.5–56.5，打印时翻转 180°）</td><td>PETG</td><td>盲孔 Ø6.7 深 8.4，EC11 轴插入 8.1mm，侧向 M3 顶丝孔，壁厚 ≥1.8</td></tr></tbody></table></div>
 <h3 id="sec-10">6.3 电源树与信号框图</h3>
 <div class="code-block"><pre><code>USB-C 5V ──┬─► XIAO ESP32-C3 (5V pin, 3V3 LDO) ─► 3V3: OLED / EC11上拉 / KW12上拉 / I2C上拉
            ├─► 500mA PTC ─► ULN2003A COM(pin9) ─► 28BYJ-48 5线插头（J_MOTOR, JST-PH 5P）
@@ -217,7 +265,7 @@ XIAO GPIO2(D0)/GPIO20(D7) ─► EC11 A/B（10k 上拉）；GPIO9(D9) ─► EC1
 XIAO GPIO8(D8) ◄─ 10k上拉 ◄─ KW12 NO（COM→GND）(J_LIMIT 3P)
 XIAO GPIO21(D6) ─ 1k ─ S8050 基极 ─► 蜂鸣器低边（5V，续流 1N4148）</code></pre></div>
 <h2 id="sec-11">7. Stage 1 接口结论（Gate 0 超参数 → 待 Gate 1 / Stage 2 锁定）</h2>
-<ul><li>6 格扇形格，步进 60°；齿轮 3:1 → 电机 3 圈 = 转盘 1 圈（1080° ↔ 360°）；归零后&quot;0 格&quot;在前窗 −Y 方向。</li><li>中心距 40.15 mm（a=40.0 +0.15 侧隙），齿宽 6.0 mm，轴向游隙 0.3 mm。</li><li>轴承链：608ZZ（8×22×7）压入转盘轮毂 r10.9×7（z48.2–55.2）→ 内圈底面落在塔顶一体销轴的 r5.7 肩台（z48.2）上 → Ø7.8×14 销轴（z41–55）定心；转盘裙边下沿 z44.8、顶沿 z76.5，齿环 z60（m1.0 z60，z34.8–40.8 啮合，3:1 → 电机 3 圈 = 转盘 1 圈）。</li><li>载板落装：2 层载板（119.6×144.6×1.6，z8.0–9.6）与 XIAO 从 z43.5 顶部垂直落入 — 底壳止口已按 PCB 轮廓外扩 0.45 开走廊、XIAO 端面（y74.43）上方开 ±9.5 缺口。</li></ul>
+<ul><li>6 格扇形格，步进 60°；齿轮 3:1 → 电机 3 圈 = 转盘 1 圈（1080° ↔ 360°）；归零后&quot;0 格&quot;在前窗 −Y 方向。</li><li>中心距 40.15 mm（a=40.0 +0.15 侧隙），齿宽 6.0 mm，轴向游隙 0.3 mm。</li><li>轴承链：608ZZ（8×22×7）装入转盘轮毂 r11.08×7 座（Ø22.16，单边 +0.08 紧滑配，壁 2.52，z48.2–55.2）→ 内圈底面落在塔顶一体销轴的 r5.7 肩台（z48.2）上 → Ø7.8×14 销轴（z41–55）定心；转盘裙边下沿 z44.8、顶沿 z76.5，齿环 z60（m1.0 z60 全周 60 齿，z34.8–40.8 啮合，3:1 → 电机 3 圈 = 转盘 1 圈）。</li><li>载板落装：2 层载板（119.6×144.6×1.6，z8.0–9.6）与 XIAO 从 z43.5 顶部垂直落入 — 底壳止口已按 PCB 轮廓外扩 0.45 开走廊、XIAO 端面（y74.43）上方开 ±9.5 缺口。</li></ul>
 <h2 id="sec-12">8. 人类签核（Gate 0 &amp; Gate 1）</h2>
 <ul><li class="task-li task-done"><span class="task-box">☑</span><strong>PRD 签核（Gate 0）</strong>：目标、5 状态机、6 格分度与 5V/USB-C 供电、免支撑 PETG 工艺边界已在本文档锁定（代理自动推进模式：按用户 2026-12-21 指令一次性完成全流程，门禁报告留档）。</li><li class="task-li task-done"><span class="task-box">☑</span><strong>概念草图签核（Gate 1）</strong>：方案 A（前操作台 + 后转盘 · 下沉屏）选定，参数化体块 + 灰模三视图见 <code>design/assets/concept-*.png</code> 与 <code>design/concept-ortho-3view.png</code>。</li><li><strong>签核日期</strong>：<code>2026-12-21</code></li></ul></article>
 </main>
@@ -245,31 +293,43 @@ XIAO GPIO21(D6) ─ 1k ─ S8050 基极 ─► 蜂鸣器低边（5V，续流 1N4
 <style>
   #fabLangBar {
     position: fixed;
-    top: 14px;
+    top: 10px;
     right: 16px;
     z-index: 9999;
+    height: 30px;
     display: inline-flex;
     align-items: center;
-    background: rgba(251, 248, 241, 0.96);
-    border: 1.5px solid #1F2937;
+    background: var(--card, rgba(255, 255, 255, 0.94));
+    border: 1px solid var(--border-strong, #D4D4D8);
     border-radius: 999px;
-    box-shadow: 0 4px 12px rgba(31, 41, 55, 0.14);
+    box-shadow: var(--shadow-sm, 0 2px 8px rgba(24, 24, 27, 0.08));
     overflow: hidden;
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
   }
   #fabLangBar button {
     border: 0;
     background: transparent;
-    color: #1F2937;
-    padding: 5px 11px;
+    color: var(--ink, #18181B);
+    height: 100%;
+    padding: 0 11px;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
-    line-height: 1.2;
+    line-height: 1;
+    transition: background .15s, color .15s;
   }
   #fabLangBar button.active {
-    background: #1F2937;
-    color: #FFFFFF;
+    background: var(--ink, #18181B);
+    color: var(--card, #FFFFFF);
+    font-weight: 700;
+  }
+  html[data-theme="dark"] #fabLangBar {
+    background: var(--card, #131922);
+    border-color: var(--border-strong, #364152);
+  }
+  html[data-theme="dark"] #fabLangBar button.active {
+    background: var(--teal, #2DD4BF);
+    color: #0B1117;
   }
   html[data-theme="dark"] #fabLangBar {
     background: rgba(22, 27, 34, 0.96);

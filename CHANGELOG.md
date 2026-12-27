@@ -4,6 +4,21 @@ All notable changes to the **AI Digital Fabrication** foundation are documented 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project uses Semantic Versioning (`0.x.y` during E2 digital verification; `1.0.0` upon the first full E3 physical fabrication & caliper-calibrated loop).
 
+## [0.22.0] - 2026-12-27
+
+### Added (Native Multicolor `.3mf` Pipeline, 22-Printer Presets, Multi-Part COTS Contract & Cockpit v2.4 UI/UX Overhaul)
+- **Cockpit v2.4 Precision Engineering Design System & Interaction Overhaul (`tools/fab_cockpit/build_cockpit.py`, `subpages.py`, `cockpit_i18n.py`)**:
+  - Upgraded Light/Dark design tokens (complete `--brand`, `--surface`, `--border-strong`, `--danger`, `--shadow-sm/md`, `--font-mono`, `tabular-nums`, WCAG 2.1 AA contrast) across both homepage and all companion subpages (`manufacturing.html`, `doc-*.html`).
+  - Added glassmorphic sticky topbar navigation (`.cockpit-topbar`) with dynamic section jump links, `IntersectionObserver` Scroll-Spy, and aligned theme/language controls.
+  - Redesigned Section `00` into a 12-column Bento layout with full-width Goal card, auto-parsed visual State Machine flow cards (`BOOT`/`IDLE`/`SWING`/`COOLDOWN`/`SLEEP`), and a 7:5 Scope In (`✓` + bold lead-ins) vs. Scope Out (`✕`) split.
+  - Added auto-collapsing 3D part-list categories (`> 12` parts), pinned `.3mf` + folded single-part STL delivery matrix (`<details class="dl-fold">`), and live `localStorage`-synced G1–G5 acceptance progress bars.
+  - Refreshed 5 flagship multi-page showcases (`minecraft-smart-sword`, `aerodial-weather-dial`, `dosedial-6`, `focus-flip-90`, `knob-light-pomodoro`) with the v2.4 compiler.
+- **Native Multicolor `.3mf` Exporter, 22-Printer Presets & Stage 5 `.3mf` Workbench (`tools/fab_cad/export_multicolor_3mf.py`, `research/RES-0028`, `research/RES-0029`)**:
+  - Added pure-Python dual-dialect (`bambu_bbs` / `prusa_slic3r`) multicolor `.3mf` exporter with 22 mainstream 2025–2026 printer presets (including Bambu Lab P3C Swaptek 7-slot), separate bed-placed assembly objects with 2D footprint auto-layout, plate `model_instance` placement, and collision-free wipe tower corner coordinates (`default_wipe_tower_pos`).
+  - Wired `printer_profile` & `print_plates` into Stage 0–5 and `manufacturing.html` `.3mf` plate workbench, plus `08-minecraft-smart-sword` 4-color flush `.3mf` flagship showcase.
+- **Multi-Part COTS Schema, Solid & Fastener Gates (`MULTI-PART-01`, `COTS-COMPANION-01`, `COTS-HARNESS-01`, `DFM-SOLID-01`, `COTS-FASTENER-01`, `LSN-0040`, `LSN-0041`)**:
+  - Enforced `tethered_multi_part` SKU schema, companion/harness consistency, solid geometry & fastener retention gates, and corrected `grove-rgb-led-stick` mounting hole geometry.
+
 ## [0.21.0] - 2026-12-26
 
 ### Added (PRD v0.5 Stage 0 Discovery & Preflight, Wave 5 COTS 3D Twin Library & Physical Mount Gates)

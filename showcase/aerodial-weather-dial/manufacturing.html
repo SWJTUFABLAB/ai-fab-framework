@@ -7,132 +7,166 @@
 <title>制造计划与工艺卡（Manufacturing Plan） · AeroDial 指针式空气质量 / 温湿度气象仪</title>
 <style>
 :root {
-  --bg: #FBF8F1; --card: #FFFFFF; --ink: #18181B; --muted: #52525B;
-  --line: #E4E4E7; --accent: #D97706; --accent-soft: #FEF3C7;
-  --green: #059669; --green-soft: #D1FAE5; --teal: #0F766E;
-  --red: #DC2626; --red-soft: #FEE2E2;
-  --surface-soft: #F5F2EB; --code-bg: #F4F4F5;
+  --bg: #F8F6F1; --card: #FFFFFF; --surface: #FFFFFF; --ink: #18181B; --muted: #52525B;
+  --line: #E4E4E7; --border-strong: #D4D4D8; --brand: #0F766E;
+  --accent: #D97706; --accent-soft: #FEF3C7;
+  --green: #059669; --green-soft: #ECFDF5; --teal: #0F766E;
+  --red: #DC2626; --red-soft: #FEF2F2;
+  --surface-soft: #F4F2EC; --code-bg: #F4F4F5;
+  --shadow-sm: 0 1px 2px rgba(24,24,27,0.04), 0 4px 12px rgba(24,24,27,0.03);
+  --shadow-md: 0 2px 6px rgba(24,24,27,0.05), 0 12px 28px rgba(24,24,27,0.06);
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 }
 html[data-theme="dark"] {
-  --bg: #0D1117; --card: #161B22; --ink: #E6EDF3; --muted: #8B949E;
-  --line: #30363D; --accent: #F59E0B; --accent-soft: #3B2A11;
-  --green: #34D399; --green-soft: #0D3326; --teal: #2DD4BF;
-  --red: #F87171; --red-soft: #3B1219;
-  --surface-soft: #1C232D; --code-bg: #21262D;
+  --bg: #0B0F14; --card: #131922; --surface: #131922; --ink: #E6EDF3; --muted: #8B949E;
+  --line: #262E3A; --border-strong: #364152; --brand: #2DD4BF;
+  --accent: #F59E0B; --accent-soft: rgba(245, 158, 11, 0.14);
+  --green: #34D399; --green-soft: rgba(52, 211, 153, 0.12); --teal: #2DD4BF;
+  --red: #F87171; --red-soft: rgba(248, 113, 113, 0.13);
+  --surface-soft: #1A222D; --code-bg: #1F2733;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.28), 0 4px 14px rgba(0,0,0,0.22);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.36), 0 14px 32px rgba(0,0,0,0.28);
 }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.7; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Inter", sans-serif;
+  background: var(--bg); color: var(--ink); line-height: 1.68;
+  -webkit-font-smoothing: antialiased;
+}
 #fabThemeBtn {
-  position: fixed; top: 14px; right: 112px; z-index: 9998;
-  border: 1.5px solid var(--ink); border-radius: 999px;
+  position: fixed; top: 10px; right: 112px; z-index: 9998;
+  height: 30px; display: inline-flex; align-items: center; gap: 4px;
+  border: 1px solid var(--border-strong); border-radius: 999px;
   background: var(--card); color: var(--ink);
-  padding: 5px 11px; font-size: 12px; font-weight: 700;
-  cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.14); line-height: 1.2;
+  padding: 0 11px; font-size: 12px; font-weight: 600;
+  cursor: pointer; box-shadow: var(--shadow-sm); line-height: 1;
+  transition: border-color .15s, background .15s, color .15s;
 }
-#fabThemeBtn:hover { border-color: var(--accent); }
+#fabThemeBtn:hover { border-color: var(--accent); color: var(--accent); }
 .topbar {
-  position: sticky; top: 0; z-index: 900;
-  background: var(--card); border-bottom: 1.5px solid var(--line);
-  padding: 10px 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding-right: 210px;
+  position: sticky; top: 0; z-index: 900; min-height: 50px;
+  background: rgba(255,255,255,0.84); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 214px 8px 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
 }
+html[data-theme="dark"] .topbar { background: rgba(11,15,20,0.82); }
 .nav-back {
-  text-decoration: none; color: var(--ink); background: var(--accent-soft);
-  border: 1.5px solid var(--ink); border-radius: 999px;
-  padding: 4px 12px; font-size: 12.5px; font-weight: 800;
+  text-decoration: none; color: var(--ink); background: var(--surface-soft);
+  border: 1px solid var(--border-strong); border-radius: 999px;
+  padding: 4px 12px; font-size: 12px; font-weight: 700;
+  transition: border-color .15s, background .15s, color .15s;
 }
-.nav-back:hover { background: var(--accent); color: #FFF; }
+.nav-back:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
 .nav-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .nav-pill {
-  text-decoration: none; color: var(--muted); background: var(--surface-soft);
-  border: 1px solid var(--line); border-radius: 999px;
-  padding: 3px 10px; font-size: 12px; font-weight: 700;
+  text-decoration: none; color: var(--muted); background: transparent;
+  border: 1px solid transparent; border-radius: 999px;
+  padding: 4px 11px; font-size: 12px; font-weight: 600;
+  transition: background .15s, color .15s, border-color .15s;
 }
-.nav-pill:hover { border-color: var(--accent); color: var(--ink); }
-.nav-pill.active { background: var(--teal); color: #FFF; border-color: var(--teal); }
-.wrap { max-width: 1040px; margin: 0 auto; padding: 24px 20px 64px; }
+.nav-pill:hover { background: var(--surface-soft); color: var(--ink); }
+.nav-pill.active { background: var(--teal); color: #FFFFFF; border-color: var(--teal); }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 24px 20px 72px; }
 .page-hero {
-  background: var(--card); border: 1.5px solid var(--ink); border-radius: 16px;
-  padding: 22px 26px; box-shadow: 4px 4px 0 var(--ink); margin-bottom: 22px;
+  position: relative; overflow: hidden;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 24px 28px; box-shadow: var(--shadow-md); margin-bottom: 22px;
 }
-.kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent); text-transform: uppercase; }
-.page-hero h1 { margin: 4px 0 6px; font-size: 26px; line-height: 1.25; }
+.page-hero::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--teal));
+}
+.kicker { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--accent); text-transform: uppercase; }
+.page-hero h1 { margin: 6px 0 6px; font-size: 25px; line-height: 1.28; letter-spacing: -0.015em; }
 .page-hero .sub { margin: 0; font-size: 14px; color: var(--muted); }
 .toc-bar {
   display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 12px;
-  border-top: 1px dashed var(--line);
+  border-top: 1px solid var(--line);
 }
 .toc-bar a {
   text-decoration: none; font-size: 12px; font-weight: 600; color: var(--teal);
-  background: var(--surface-soft); border: 1px solid var(--line); border-radius: 6px;
-  padding: 2px 8px;
+  background: var(--surface-soft); border: 1px solid var(--line); border-radius: 7px;
+  padding: 3px 9px; transition: border-color .15s, background .15s;
 }
-.toc-bar a:hover { border-color: var(--teal); }
+.toc-bar a:hover { border-color: var(--teal); background: var(--card); }
 .doc-card, .sec {
-  background: var(--card); border: 1.5px solid var(--ink); border-radius: 16px;
-  padding: 22px 26px; margin-bottom: 20px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  padding: 22px 26px; margin-bottom: 20px; box-shadow: var(--shadow-sm);
 }
-.doc-card h1 { font-size: 22px; margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-.doc-card h2 { font-size: 18px; margin: 22px 0 10px; padding-bottom: 5px; border-bottom: 1px dashed var(--line); color: var(--ink); }
-.doc-card h3 { font-size: 15.5px; margin: 16px 0 8px; color: var(--teal); }
+.doc-card h1 { font-size: 21px; margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.doc-card h2 { font-size: 17.5px; margin: 22px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.doc-card h3 { font-size: 15px; margin: 16px 0 8px; color: var(--teal); }
 .doc-card h4 { font-size: 14px; margin: 12px 0 6px; }
 .doc-card p { margin: 8px 0; font-size: 14px; }
 .doc-card ul, .doc-card ol { margin: 8px 0 12px; padding-left: 22px; font-size: 14px; }
-.doc-card li { margin: 4px 0; }
+.doc-card li { margin: 5px 0; }
 .doc-card li.task-li { list-style: none; margin-left: -18px; }
 .doc-card .task-box { display: inline-block; width: 18px; font-weight: 700; color: var(--teal); }
 .doc-card li.task-done { color: var(--muted); }
 .doc-card blockquote {
-  margin: 12px 0; padding: 10px 14px; border-left: 4px solid var(--accent);
-  background: var(--surface-soft); border-radius: 0 8px 8px 0; font-size: 13.5px;
+  margin: 12px 0; padding: 10px 14px; border-left: 3px solid var(--accent);
+  background: var(--surface-soft); border-radius: 0 10px 10px 0; font-size: 13.5px;
 }
-.doc-card hr { border: 0; border-top: 1px dashed var(--line); margin: 18px 0; }
+.doc-card hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 .code-block { margin: 12px 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface-soft); }
-.code-lang { font-size: 11px; font-weight: 700; color: var(--muted); padding: 4px 12px; border-bottom: 1px solid var(--line); text-transform: uppercase; }
+.code-lang { font-size: 11px; font-weight: 700; color: var(--muted); padding: 4px 12px; border-bottom: 1px solid var(--line); text-transform: uppercase; font-family: var(--font-mono); }
 .code-block pre { margin: 0; padding: 12px 14px; overflow-x: auto; font-size: 12.5px; line-height: 1.55; }
-code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-size: 12.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; font-family: var(--font-mono); }
 .code-block pre code { background: transparent; padding: 0; }
-.table-wrap { overflow-x: auto; margin: 10px 0; }
-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
-th { background: var(--surface-soft); font-weight: 700; white-space: nowrap; }
-.sec-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-.sec-title { margin: 0; font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
-.sec-num { background: var(--accent-soft); color: #92400E; border: 1px solid var(--ink); border-radius: 7px; padding: 1px 7px; font-size: 12px; }
-.verdict-box { border-radius: 14px; padding: 16px 20px; border: 2px solid var(--ink); margin-bottom: 20px; }
-.verdict-ready { background: var(--green-soft); border-color: var(--green); }
-.verdict-conditional { background: var(--accent-soft); border-color: var(--accent); }
-.verdict-blocked { background: var(--red-soft); border-color: var(--red); }
-.verdict-badge { display: inline-block; font-size: 13px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--card); border: 1.5px solid currentColor; margin-bottom: 6px; }
+.table-wrap { overflow-x: auto; margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { border-bottom: 1px solid var(--line); padding: 9px 12px; text-align: left; vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: var(--surface-soft); }
+th { background: var(--surface-soft); font-weight: 700; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.sec-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.sec-title { margin: 0; font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 9px; letter-spacing: -0.01em; }
+.sec-num {
+  background: var(--accent-soft); color: #92400E; border: 1px solid rgba(217,119,6,0.32);
+  border-radius: 7px; padding: 2px 8px; font-size: 11.5px; font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+}
+.verdict-box { border-radius: 14px; padding: 18px 22px; border: 1px solid var(--line); border-left: 5px solid var(--teal); margin-bottom: 20px; box-shadow: var(--shadow-sm); }
+.verdict-ready { background: var(--green-soft); border-color: rgba(5,150,105,0.28); border-left-color: var(--green); }
+.verdict-conditional { background: var(--accent-soft); border-color: rgba(217,119,6,0.3); border-left-color: var(--accent); }
+.verdict-blocked { background: var(--red-soft); border-color: rgba(220,38,38,0.3); border-left-color: var(--red); }
+.verdict-badge { display: inline-block; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--card); border: 1px solid currentColor; margin-bottom: 6px; }
 .verdict-ready .verdict-badge { color: var(--green); }
 .verdict-conditional .verdict-badge { color: #92400E; }
 .verdict-blocked .verdict-badge { color: var(--red); }
 .batch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
 .batch-card { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
-.batch-card.batch-go { border-left: 5px solid var(--green); }
-.batch-card.batch-wait { border-left: 5px solid var(--accent); }
+.batch-card.batch-go { border-left: 4px solid var(--green); }
+.batch-card.batch-wait { border-left: 4px solid var(--accent); }
 .batch-card h4 { margin: 0 0 8px; font-size: 14px; }
 .batch-card ul { margin: 0; padding-left: 18px; font-size: 13px; }
 .batch-card li { margin: 4px 0; }
 .dl-btn {
   display: inline-block; text-decoration: none; font-size: 12px; font-weight: 700;
-  color: var(--ink); background: var(--surface-soft); border: 1.5px solid var(--ink);
-  border-radius: 7px; padding: 3px 10px; white-space: nowrap;
+  color: var(--ink); background: var(--surface-soft); border: 1px solid var(--border-strong);
+  border-radius: 7px; padding: 4px 10px; white-space: nowrap; transition: border-color .15s, background .15s;
 }
-.dl-btn:hover { background: var(--accent-soft); }
+.dl-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.chk-progress { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 9px 14px; border-radius: 10px; background: var(--surface-soft); border: 1px solid var(--line); font-size: 12.5px; }
+.chk-prog-bar { flex: 1; height: 7px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.chk-prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--teal), var(--green)); border-radius: 999px; transition: width .22s ease; }
+.chk-prog-txt { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
 .chk-list { display: flex; flex-direction: column; gap: 8px; }
-.chk-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--surface-soft); font-size: 13px; }
-.chk-gate { font-weight: 800; background: var(--ink); color: #FFF; padding: 2px 7px; border-radius: 6px; font-size: 11px; }
-html[data-theme="dark"] .page-hero, html[data-theme="dark"] .doc-card, html[data-theme="dark"] .sec { border-color: #30363D; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
-html[data-theme="dark"] .verdict-conditional .verdict-badge { color: var(--accent); }
-html[data-theme="dark"] .nav-back { border-color: var(--accent); color: var(--accent); }
-html[data-theme="dark"] .nav-back:hover { background: var(--accent); color: #111827; }
+.chk-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--surface-soft); font-size: 13px; transition: border-color .15s, background .15s; }
+.chk-row:hover { border-color: var(--border-strong); }
+.chk-row.is-done { border-color: rgba(5,150,105,0.35); background: var(--green-soft); }
+.chk-row.is-done span:last-child { color: var(--muted); text-decoration: line-through; }
+.chk-gate { font-weight: 800; background: var(--ink); color: #FFF; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-family: var(--font-mono); }
+html[data-theme="dark"] .page-hero, html[data-theme="dark"] .doc-card, html[data-theme="dark"] .sec { border-color: var(--line); box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), var(--shadow-sm); }
+html[data-theme="dark"] .verdict-conditional .verdict-badge { color: #FCD34D; }
+html[data-theme="dark"] .nav-back { border-color: var(--border-strong); color: var(--ink); }
+html[data-theme="dark"] .nav-back:hover { border-color: var(--accent); color: #FCD34D; }
 html[data-theme="dark"] .nav-pill.active { background: var(--teal); color: #0B1117; }
-html[data-theme="dark"] .sec-num { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+html[data-theme="dark"] .sec-num { background: var(--accent-soft); color: #FCD34D; border-color: rgba(245,158,11,0.35); }
 .laser-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }
 .laser-kpi { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
 .laser-kpi-k { font-size: 11px; color: var(--muted); font-weight: 700; }
-.laser-kpi-v { font-size: 14.5px; font-weight: 800; margin-top: 2px; color: var(--ink); }
+.laser-kpi-v { font-size: 14.5px; font-weight: 800; margin-top: 2px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .laser-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 12px; margin-bottom: 14px; }
 .laser-legend-lbl { font-weight: 800; color: var(--ink); }
 .laser-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; }
@@ -143,7 +177,7 @@ html[data-theme="dark"] .sec-num { background: var(--accent-soft); color: var(--
 .laser-svg-stage { background: #FFFFFF; padding: 12px; text-align: center; overflow: auto; }
 .laser-svg-stage svg { max-width: 100%; height: auto; display: inline-block; }
 .laser-part-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 14px; border-top: 1px dashed var(--line); background: var(--surface-soft); }
-.laser-chip { font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; color: var(--ink); cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
+.laser-chip { font-size: 11.5px; font-family: var(--font-mono); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; color: var(--ink); cursor: pointer; transition: border-color .15s, background .15s, color .15s; }
 .laser-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
 .laser-chip.active { background: var(--teal); color: #FFFFFF; border-color: var(--teal); font-weight: 700; }
 .laser-hint { margin-left: auto; font-size: 11.5px; color: var(--teal); font-weight: 700; }
@@ -156,14 +190,14 @@ html[data-theme="dark"] .sec-num { background: var(--accent-soft); color: var(--
 .laser-svg-stage [data-panel].laser-hl { opacity: 1 !important; filter: drop-shadow(0 0 1.4px rgba(15, 118, 110, 0.95)); }
 .laser-svg-stage [data-panel].laser-hl path, .laser-svg-stage [data-panel].laser-hl circle, .laser-svg-stage [data-panel].laser-hl line, .laser-svg-stage [data-panel].laser-hl rect { stroke-width: 0.75 !important; }
 html[data-theme="dark"] .chk-gate { background: var(--accent); color: #111827; }
-html[data-theme="dark"] .dl-btn { border-color: var(--line); }
+html[data-theme="dark"] .dl-btn { border-color: var(--border-strong); }
 html[data-theme="dark"] code { color: #FDE68A; }
 html[data-theme="dark"] .laser-svg-stage { background: #FFFFFF; }
 html[data-theme="dark"] .laser-chip.active { background: var(--teal); color: #0B1117; border-color: var(--teal); }
 html[data-theme="dark"] .laser-subasm-pill.ok { color: var(--green); }
-html[data-theme="dark"] .laser-subasm-pill.split { color: var(--accent); }
-.slice-summary-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 14px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 13px; }
-.slice-summary-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--ink); }
+html[data-theme="dark"] .laser-subasm-pill.split { color: #FCD34D; }
+.slice-summary-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 14px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); font-size: 13px; }
+.slice-summary-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .slice-summary-meta span { color: var(--muted); }
 .slice-pill { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
 .slice-pill-cli { background: rgba(16,185,129,.14); color: #047857; border: 1px solid rgba(16,185,129,.35); }
@@ -174,6 +208,20 @@ html[data-theme="dark"] .slice-pill-cli { background: rgba(16,185,129,.2); color
 html[data-theme="dark"] .slice-pill-e2 { background: rgba(245,158,11,.2); color: #FCD34D; border-color: rgba(245,158,11,.4); }
 html[data-theme="dark"] .slice-sup-warn { background: rgba(245,158,11,.22); color: #FCD34D; }
 html[data-theme="dark"] .slice-total-row td { background: rgba(255,255,255,.04); }
+.printer-wb { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; background: var(--surface-soft); }
+.printer-wb-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-bottom: 10px; }
+.printer-wb-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; color: var(--muted); }
+.printer-wb-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: var(--card); border: 1px solid var(--line); color: var(--ink); }
+.spool-rack { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+.spool-chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 12px; }
+.spool-dot { display: inline-block; width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid rgba(24,24,27,0.35); flex-shrink: 0; }
+.spool-slot-num { font-weight: 800; font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+.spool-tag { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); color: #92400E; font-weight: 700; }
+.plate-slot-dots { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
+.dfm-tip-box { margin-top: 10px; padding: 10px 14px; border-left: 3px solid var(--teal); border-radius: 0 8px 8px 0; background: var(--card); font-size: 12.5px; }
+.dfm-tip-box ul { margin: 4px 0 0; padding-left: 18px; }
+html[data-theme="dark"] .spool-tag { color: #FCD34D; }
+html[data-theme="dark"] .spool-dot { border-color: rgba(255,255,255,0.4); }
 @media print { #fabThemeBtn, #fabLangBar, .topbar { display: none !important; } .wrap { max-width: 100%; padding: 0; } }
 </style>
 </head>
@@ -319,6 +367,7 @@ html[data-theme="dark"] .slice-total-row td { background: rgba(255,255,255,.04);
             <h2 class="sec-title"><span class="sec-num">02B</span> 3D 打印工艺卡（仅含可打印件 · 已隔离参考模型）</h2>
             <span style="font-size:12px;color:var(--muted);">共 10 件可打印 STL</span>
           </div>
+          
           <div class="slice-summary-bar"><div class="slice-summary-meta"><div><span>总估算耗材：</span><strong>123.8 g</strong></div><div><span>总预计耗时：</span><strong>12h 11m</strong></div><div><span>基准参数：</span>PETG · 15% 填充 · 0.20 mm 层高</div></div><span class="slice-pill slice-pill-e2">E2 几何回退估算（geometry_fallback_e2）</span></div>
           <div class="table-wrap"><table><thead><tr><th>零件</th><th>STL 路径</th><th>材料/颜色</th><th>摆放朝向</th><th>切片参数</th><th>数量</th><th>切片估算（耗材/耗时）</th></tr></thead><tbody><tr><td><strong>底座 base_plinth</strong></td><td><code>../design/exports/base_plinth.stl</code></td><td>PETG 深灰</td><td>翻转 180° X（底面朝上平放、开口朝床）</td><td>0.2 mm / 3 墙 / 15% 填充 / 无需支撑</td><td>1</td><td><strong>36.6 g</strong> · 3h 36m<div style='font-size:11.5px;color:var(--muted);'>90 层</div></td></tr><tr><td><strong>前轴承架板 gearbox_front_plate</strong></td><td><code>../design/exports/gearbox_front_plate.stl</code></td><td>PETG 石板灰</td><td>-90° X（背面贴床，前轴承座朝上）</td><td>0.2 mm / 3 墙 / 20% 填充 / 免支撑</td><td>1</td><td><strong>38.4 g</strong> · 3h 46m<div style='font-size:11.5px;color:var(--muted);'>639 层</div></td></tr><tr><td><strong>后轴承与电机架 gearbox_rear_motor_frame</strong></td><td><code>../design/exports/gearbox_rear_motor_frame.stl</code></td><td>PETG 石板灰</td><td>0° 正放（底板贴床）</td><td>0.2 mm / 3 墙 / 20% 填充 / 免支撑</td><td>1</td><td><strong>33.6 g</strong> · 3h 18m<div style='font-size:11.5px;color:var(--muted);'>435 层</div></td></tr><tr><td><strong>输出大齿轮 z2=54 + 归零裙边</strong></td><td><code>../design/exports/output_gear_z54.stl</code></td><td>PETG 橙</td><td>-90° X（齿轮面平铺贴床，裙边朝上）</td><td>0.2 mm / 4 墙 / 25% 填充 / 免支撑</td><td>1</td><td><strong>8.0 g</strong> · 47m<div style='font-size:11.5px;color:var(--muted);'>280 层</div></td></tr><tr><td><strong>指针 D 扁输出轴 pointer_shaft</strong></td><td><code>../design/exports/pointer_shaft.stl</code></td><td>PETG 橙</td><td>+90° X（立打 + Brim）</td><td>0.2 mm / 4 墙 / 25% 填充 / 免支撑</td><td>1</td><td><strong>1.0 g</strong> · 5m<div style='font-size:11.5px;color:var(--muted);'>57 层</div></td></tr><tr><td><strong>电机小齿轮 z1=18</strong></td><td><code>../design/exports/motor_pinion.stl</code></td><td>PETG 浅橙</td><td>+90° X（轮毂朝上）</td><td>0.2 mm / 4 墙 / 25% 填充 / 需支撑</td><td>1</td><td><strong>0.8 g</strong> · 5m<div style='font-size:11.5px;color:var(--muted);'>99 层</div></td></tr><tr><td><strong>指针 pointer</strong></td><td><code>../design/exports/pointer.stl</code></td><td>PETG 红</td><td>-90° X（平贴）</td><td>0.2 mm / 3 墙 / 100% 填充（5.5 mm 轮毂，约 1.3 g）</td><td>1</td><td><strong>0.6 g</strong> · 3m<div style='font-size:11.5px;color:var(--muted);'>250 层</div></td></tr><tr><td><strong>OLED 支架 oled_bracket</strong></td><td><code>../design/exports/oled_bracket.stl</code></td><td>PETG 蓝灰</td><td>-90° X（背板贴床）</td><td>0.2 mm / 3 墙 / 15% 填充 / 无需支撑</td><td>1</td><td><strong>2.3 g</strong> · 13m<div style='font-size:11.5px;color:var(--muted);'>169 层</div></td></tr><tr><td><strong>侧键压圈 button_bezel</strong></td><td><code>../design/exports/button_bezel.stl</code></td><td>PETG 浅蓝</td><td>+90° Y（侧立）</td><td>0.2 mm / 3 墙 / 100% 填充（0.3 g 微小件）</td><td>1</td><td><strong>0.2 g</strong> · 1m<div style='font-size:11.5px;color:var(--muted);'>46 层</div></td></tr><tr><td><strong>SHT40 传感器槽 sht40_cradle</strong></td><td><code>../design/exports/sht40_cradle.stl</code></td><td>PETG 青色</td><td>-90° X（底轨朝下）</td><td>0.2 mm / 3 墙 / 15% 填充 / 无需支撑</td><td>1</td><td><strong>2.2 g</strong> · 13m<div style='font-size:11.5px;color:var(--muted);'>135 层</div></td></tr><tr class="slice-total-row"><td colspan="6">合计估算（共 10 项）</td><td>123.8 g · 12h 11m</td></tr></tbody></table></div>
         </section>
@@ -353,6 +402,10 @@ html[data-theme="dark"] .slice-total-row td { background: rgba(255,255,255,.04);
         <span style="font-size:12px;color:var(--muted);">勾选进度与驾驶舱主页自动同步</span>
       </div>
       <div class="doc-card" style="border:0;padding:0;margin:0 0 14px;box-shadow:none;"><ol><li><strong>第 1 步｜压热熔螺母 + 底座就位</strong>：压入 12 颗 M3 热熔螺母（gearbox_front_plate 前壁 4 孔 + 支腿底 2 孔、gearbox_rear_motor_frame 上下拼装柱 4 孔、base_plinth OLED 脚 2 孔，烙铁 220°C 平压）；3 mm 椴木 4 块叠板切好去膜。</li><li><strong>第 2 步｜叠板立柱 + 齿轮箱落座</strong>：mid_plate 与 rear_plate 之间装 4 根 M3×20 铜柱（±36 / z=64 与 z=132）；齿轮箱两条支腿插入底座槽，自底座腔体向上锁 2 颗 M3×10；mid_plate Ø38 电机孔对准 (36.25,100)。</li><li><strong>第 3 步｜608ZZ 装入 + 齿轮/电机/拼装</strong>：两粒 608ZZ 装入前后 Ø22.16 正间隙座孔（snug_press，轴向止口定位）；gearbox_front_plate 与 gearbox_rear_motor_frame 用 4 颗 M3×12 + 热熔螺母锁成闭环机架（前端 B1 y=-23.4，后端 B2 y=-4.9）；输出轴齿轮 z2=54 穿入，裙边缺口朝 +Z（指针 0 位）；28BYJ-48 从电机壁前侧装入（2×M3×8 沉头 + 背面 M3 螺母），小齿轮 z1=18 推入双扁轴，M3×4 顶丝锁到扁面。手转应无卡涩、中心距 36.25 有 0.25 mm 侧隙。</li><li><strong>第 4 步｜指针 + 表盘 + 前框 + 载板</strong>：指针 D 孔套上输出轴 D 扁段，M3×4 顶丝锁紧，指针对准 0 位；dial_plate 与前框 front_frame 依次叠上，4 颗 M3×12 锁进齿轮箱热熔螺母；载板 PCB 用 4 颗 M3×6 固定在中板铜柱，XIAO / ULN2003A / 阻容焊好。</li><li><strong>第 5 步｜OLED / KW12 / 侧键</strong>：OLED 模块用 2 颗 M2×6 锁在 oled_bracket 立柱（z=29, 孔距 20），支架脚 2 颗 M3×10 进底座热熔螺母；KW12 装到齿轮箱搁板 (±9, y=-12.5) 2 颗 M2×8，摆杆压入裙边缺口；侧键装进 button_bezel 卡槽后卡入右侧壁。</li><li><strong>第 6 步｜SHT40 / SCD41 与线束</strong>：SHT40 模块滑入 sht40_cradle 槽（42×24.5），支架贴 rear_plate 内侧，2 颗 M3×12 + M3 螺母 (-49,112)/(-19,112) 锁紧；SCD41 接 J2 并固定在载板上方 I²C 排座侧；接 J1–J6 线束，C1 470 µF 极性对齐丝印。</li><li><strong>第 7 步｜上电归零与自检</strong>：USB-C 5V 上电：电机反转寻裙边缺口（≤12 s），指针回 0 位后进入 8 s 轮播（温度→湿度→CO₂）；按侧键锁定/切量。测 5V 轨 ≥4.7 V、3V3 纹波、SCD41 读数与 OLED 对照；连续轮播 30 min 烤机。</li></ol></div>
+      <div class="chk-progress">
+        <span class="chk-prog-txt" id="chkProgTxt">验收进度 0 / 5 (0%)</span>
+        <div class="chk-prog-bar"><div class="chk-prog-fill" id="chkProgFill"></div></div>
+      </div>
       <div class="chk-list"><label class="chk-row"><input type="checkbox" data-chk="0"><span class="chk-gate">G1</span><span>首件卡尺回写 E3：3 mm 椴木板厚与 kerf（当前 0.15 标称）、28BYJ-48 双扁轴扁距 3.0 / 轴长 9、608ZZ 座孔 Ø22.16 压配、齿轮中心距 36.25 侧隙 0.25</span></label><label class="chk-row"><input type="checkbox" data-chk="1"><span class="chk-gate">G2</span><span>KiCad 9：schematic ERC 0 error（31 warnings 需确认）、PCB DRC 0 error / 0 unconnected / 0 drill_hazard / zigzag 6；Gerber + BOM + CPL 齐备</span></label><label class="chk-row"><input type="checkbox" data-chk="2"><span class="chk-gate">G3</span><span>5V 限流上电：ULN2003A COM 5V、28BYJ-48 换相不拖垮 3V3；SHT40/SCD41/OLED I2C 扫描到 0x44 / 0x62 / 0x3C</span></label><label class="chk-row"><input type="checkbox" data-chk="3"><span class="chk-gate">G4</span><span>上电归零 ≤12 s 重复 5 次；8 s 轮播温度→湿度→CO₂；侧键锁定/切换；超阈值 ALERT 与传感器拔出 FAULT 恢复（SIL 60/60 已过）</span></label><label class="chk-row"><input type="checkbox" data-chk="4"><span class="chk-gate">G5</span><span>全机免胶水装配（M3 热熔螺母+顶丝+D 扁+插槽）；连续轮播 30 min 烤机；指针 0 位与刻度对齐、指针扫过 Ø92 表盘窗无剐蹭</span></label></div>
     </section>
     
@@ -381,11 +434,30 @@ html[data-theme="dark"] .slice-total-row td { background: rgba(255,255,255,.04);
 (function syncChecklist() {
   const key = "fab_cockpit_chk_fa-2026-aerodial-weather-dial";
   const saved = JSON.parse(localStorage.getItem(key) || '{}');
-  document.querySelectorAll('[data-chk]').forEach(cb => {
+  const boxes = Array.from(document.querySelectorAll('[data-chk]'));
+  const txt = document.getElementById('chkProgTxt');
+  const fill = document.getElementById('chkProgFill');
+  function refreshProg() {
+    const done = boxes.filter(b => b.checked).length;
+    const total = boxes.length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    if (txt) txt.textContent = `验收进度 ${done} / ${total} (${pct}%)`;
+    if (fill) fill.style.width = pct + '%';
+    boxes.forEach(b => {
+      const row = b.closest('.chk-row');
+      if (row) row.classList.toggle('is-done', b.checked);
+    });
+  }
+  boxes.forEach(cb => {
     const k = cb.dataset.chk;
     if (saved[k]) cb.checked = true;
-    cb.onchange = () => { saved[k] = cb.checked; localStorage.setItem(key, JSON.stringify(saved)); };
+    cb.onchange = () => {
+      saved[k] = cb.checked;
+      localStorage.setItem(key, JSON.stringify(saved));
+      refreshProg();
+    };
   });
+  refreshProg();
 })();
 </script>
 
@@ -393,31 +465,43 @@ html[data-theme="dark"] .slice-total-row td { background: rgba(255,255,255,.04);
 <style>
   #fabLangBar {
     position: fixed;
-    top: 14px;
+    top: 10px;
     right: 16px;
     z-index: 9999;
+    height: 30px;
     display: inline-flex;
     align-items: center;
-    background: rgba(251, 248, 241, 0.96);
-    border: 1.5px solid #1F2937;
+    background: var(--card, rgba(255, 255, 255, 0.94));
+    border: 1px solid var(--border-strong, #D4D4D8);
     border-radius: 999px;
-    box-shadow: 0 4px 12px rgba(31, 41, 55, 0.14);
+    box-shadow: var(--shadow-sm, 0 2px 8px rgba(24, 24, 27, 0.08));
     overflow: hidden;
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
   }
   #fabLangBar button {
     border: 0;
     background: transparent;
-    color: #1F2937;
-    padding: 5px 11px;
+    color: var(--ink, #18181B);
+    height: 100%;
+    padding: 0 11px;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
     cursor: pointer;
-    line-height: 1.2;
+    line-height: 1;
+    transition: background .15s, color .15s;
   }
   #fabLangBar button.active {
-    background: #1F2937;
-    color: #FFFFFF;
+    background: var(--ink, #18181B);
+    color: var(--card, #FFFFFF);
+    font-weight: 700;
+  }
+  html[data-theme="dark"] #fabLangBar {
+    background: var(--card, #131922);
+    border-color: var(--border-strong, #364152);
+  }
+  html[data-theme="dark"] #fabLangBar button.active {
+    background: var(--teal, #2DD4BF);
+    color: #0B1117;
   }
   html[data-theme="dark"] #fabLangBar {
     background: rgba(22, 27, 34, 0.96);

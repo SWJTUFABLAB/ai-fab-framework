@@ -22,6 +22,7 @@ import html
 import json
 import math
 import os
+import re
 import struct
 import sys
 from pathlib import Path
@@ -1783,7 +1784,41 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
         f'</section>'
     )
 
-    # Optional Stage 0 PRD Summary HTML
+    # Optional Stage 0 PRD Summary HTML (Bento Grid + Visual State Machine Flow)
+    def _format_scope_li(raw_item: str) -> str:
+        s = str(raw_item).strip()
+        for sep in ("：", ": "):
+            if sep in s:
+                head, tail = s.split(sep, 1)
+                if 1 <= len(head) <= 28 and tail.strip():
+                    return f'<li><strong class="prd-lead">{html.escape(head)}{html.escape(sep.strip())}</strong> {html.escape(tail.strip())}</li>'
+        return f"<li>{html.escape(s)}</li>"
+
+    def _render_state_nodes(items: list) -> str:
+        nodes = []
+        for idx, raw in enumerate(items):
+            s = str(raw).strip()
+            code, title_part, desc_part = "", "", s
+            m_st = re.match(r"^([A-Z][A-Z0-9_-]{1,14})\s+([^：:]+?)(?:[：:]\s*(.*))?$", s)
+            if m_st:
+                code = m_st.group(1)
+                title_part = (m_st.group(2) or "").strip()
+                desc_part = (m_st.group(3) or "").strip()
+            elif "：" in s:
+                head, tail = s.split("：", 1)
+                if len(head) <= 24:
+                    title_part, desc_part = head.strip(), tail.strip()
+            tone_idx = idx % 5
+            code_html = f'<span class="state-code st-tone-{tone_idx}">{html.escape(code)}</span>' if code else f'<span class="state-code st-tone-{tone_idx}">S{idx + 1}</span>'
+            title_html = f'<span class="state-name">{html.escape(title_part)}</span>' if title_part else ""
+            desc_html = f'<div class="state-desc">{html.escape(desc_part)}</div>' if desc_part else ""
+            nodes.append(
+                f'<div class="state-node">'
+                f'<div class="state-head">{code_html}{title_html}</div>'
+                f'{desc_html}</div>'
+            )
+        return '<div class="state-flow">' + "".join(nodes) + "</div>"
+
     prd_cards = []
     if isinstance(prd_summary, dict) and prd_summary:
         for k_lbl, k_key in (
@@ -1795,21 +1830,32 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
             val = prd_summary.get(k_key)
             if not val:
                 continue
-            if isinstance(val, list):
-                body = "<ul>" + "".join(f"<li>{html.escape(str(x))}</li>" for x in val) + "</ul>"
+            if k_key == "goal":
+                body = f'<p class="prd-goal-p">{html.escape(str(val))}</p>' if not isinstance(val, list) else '<ul class="prd-list">' + "".join(_format_scope_li(x) for x in val) + "</ul>"
+                prd_cards.append(f'<div class="prd-box prd-goal"><div class="prd-h"><h4>{k_lbl}</h4><span class="prd-tag">GOAL</span></div>{body}</div>')
+            elif k_key == "states" and isinstance(val, list):
+                prd_cards.append(f'<div class="prd-box prd-states"><div class="prd-h"><h4>{k_lbl}</h4><span class="prd-tag">{len(val)} 状态</span></div>{_render_state_nodes(val)}</div>')
+            elif k_key == "in_scope":
+                items_list = val if isinstance(val, list) else [val]
+                body = '<ul class="prd-list">' + "".join(_format_scope_li(x) for x in items_list) + "</ul>"
+                prd_cards.append(f'<div class="prd-box prd-scope prd-scope-in"><div class="prd-h"><h4>{k_lbl}</h4><span class="prd-tag prd-tag-ok">{len(items_list)} 项</span></div>{body}</div>')
+            elif k_key == "out_of_scope":
+                items_list = val if isinstance(val, list) else [val]
+                body = '<ul class="prd-list">' + "".join(_format_scope_li(x) for x in items_list) + "</ul>"
+                prd_cards.append(f'<div class="prd-box prd-scope prd-scope-out"><div class="prd-h"><h4>{k_lbl}</h4><span class="prd-tag prd-tag-no">{len(items_list)} 项</span></div>{body}</div>')
             else:
-                body = f"<p>{html.escape(str(val))}</p>"
-            prd_cards.append(f'<div class="prd-box"><h4>{k_lbl}</h4>{body}</div>')
+                body = '<ul class="prd-list">' + "".join(_format_scope_li(x) for x in val) + "</ul>" if isinstance(val, list) else f"<p>{html.escape(str(val))}</p>"
+                prd_cards.append(f'<div class="prd-box"><div class="prd-h"><h4>{k_lbl}</h4></div>{body}</div>')
     elif isinstance(prd_summary, list) and prd_summary:
         for item in prd_summary:
             if isinstance(item, dict) and (item.get("label") or item.get("value")):
                 lbl = html.escape(str(item.get("label", "")))
                 val = item.get("value", "")
                 if isinstance(val, list):
-                    body = "<ul>" + "".join(f"<li>{html.escape(str(x))}</li>" for x in val) + "</ul>"
+                    body = '<ul class="prd-list">' + "".join(_format_scope_li(x) for x in val) + "</ul>"
                 else:
                     body = f"<p>{html.escape(str(val))}</p>"
-                prd_cards.append(f'<div class="prd-box"><h4>{lbl}</h4>{body}</div>')
+                prd_cards.append(f'<div class="prd-box prd-scope"><div class="prd-h"><h4>{lbl}</h4></div>{body}</div>')
     # PRD v0.5 Section 00 extensions: hardware_mode, hardware_path_comparison, bom_preflight, bom_slots
     _hw_mode_labels = {
         "cots-modular": ("免焊积木版", "0 焊接 · 免打板 · 即插即用"),
@@ -2064,7 +2110,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
             f'</div>'
         )
     id_section_html = (
-        f'<section class="sec"><div class="sec-h">'
+        f'<section class="sec" id="sec-id"><div class="sec-h">'
         f'<h2 class="sec-title"><span class="sec-num">01</span> 外观与工业设计定型（概念方案 + 正交三视图）</h2>'
         f'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">{render_badge_html}<span style="font-size:12px;color:var(--muted);">Stage 1 单主干灰模优先方案对比与 1:1 正交标定</span></div></div>'
         f'{"".join(id_subblocks)}</section>'
@@ -2319,7 +2365,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
             else "COTS 3D 实物接线图与端口卡片（无自制 PCB · 免打板）"
         )
         pcb_or_cots_sec03_html = f"""
-  <section class="sec">
+  <section class="sec" id="sec-pcb">
     <div class="sec-h">
       <h2 class="sec-title"><span class="sec-num">03</span> {cots_sec03_title}</h2>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -2336,7 +2382,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
         wiring_section_html = ""
     else:
         pcb_or_cots_sec03_html = f"""
-  <section class="sec">
+  <section class="sec" id="sec-pcb">
     <div class="sec-h">
       <h2 class="sec-title"><span class="sec-num">03</span> {pcb_sec_title}</h2>
       <div class="tabs">
@@ -2355,7 +2401,7 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
   </section>
         """
         wiring_section_html = f"""
-  <section class="sec">
+  <section class="sec" id="sec-wiring">
     <div class="sec-h">
       <h2 class="sec-title"><span class="sec-num">04</span> 电子工程标准接线图（板外线束与接插件）</h2>
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
@@ -2379,30 +2425,81 @@ def compile_cockpit(manifest_path: Path, out_path: Path | None = None) -> Path:
 <title data-zh-title="{html.escape(title)}" data-en-title="{html.escape(page_title)}">{html.escape(page_title)} · 柴火×Seeed 制造驾驶舱</title>
 <style>
 :root {{
-  --bg: #FBF8F1; --card: #FFFFFF; --ink: #18181B; --muted: #52525B;
-  --line: #E4E4E7; --accent: #D97706; --accent-soft: #FEF3C7;
-  --green: #059669; --green-soft: #D1FAE5; --teal: #0F766E;
-  --surface-soft: #F5F2EB; --code-bg: #F4F4F5;
+  --bg: #F8F6F1; --card: #FFFFFF; --surface: #FFFFFF; --ink: #18181B; --muted: #52525B;
+  --line: #E4E4E7; --border-strong: #D4D4D8; --brand: #0F766E;
+  --accent: #D97706; --accent-soft: #FEF3C7;
+  --green: #059669; --green-soft: #ECFDF5; --teal: #0F766E;
+  --danger: #DC2626; --danger-soft: rgba(220, 38, 38, 0.08);
+  --surface-soft: #F4F2EC; --code-bg: #F4F4F5;
   --canvas-bg: radial-gradient(circle at 50% 38%, #FFFFFF 0%, #F1EFEA 72%, #E5E1D8 100%);
   --shadow-ink: #18181B;
+  --shadow-sm: 0 1px 2px rgba(24,24,27,0.04), 0 4px 12px rgba(24,24,27,0.03);
+  --shadow-md: 0 2px 6px rgba(24,24,27,0.05), 0 12px 28px rgba(24,24,27,0.06);
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 }}
+html {{ scroll-behavior: smooth; }}
 html[data-theme="dark"] {{
-  --bg: #0D1117; --card: #161B22; --ink: #E6EDF3; --muted: #8B949E;
-  --line: #30363D; --accent: #F59E0B; --accent-soft: #3B2A11;
-  --green: #34D399; --green-soft: #0D3326; --teal: #2DD4BF;
-  --surface-soft: #1C232D; --code-bg: #21262D;
+  --bg: #0B0F14; --card: #131922; --surface: #131922; --ink: #E6EDF3; --muted: #8B949E;
+  --line: #262E3A; --border-strong: #364152; --brand: #2DD4BF;
+  --accent: #F59E0B; --accent-soft: rgba(245, 158, 11, 0.14);
+  --green: #34D399; --green-soft: rgba(52, 211, 153, 0.12); --teal: #2DD4BF;
+  --danger: #F87171; --danger-soft: rgba(248, 113, 113, 0.13);
+  --surface-soft: #1A222D; --code-bg: #1F2733;
   --canvas-bg: radial-gradient(circle at 50% 38%, #1E2633 0%, #131922 72%, #0B0F15 100%);
   --shadow-ink: #010409;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.28), 0 4px 14px rgba(0,0,0,0.22);
+  --shadow-md: 0 4px 16px rgba(0,0,0,0.36), 0 14px 32px rgba(0,0,0,0.28);
 }}
 #fabThemeBtn {{
-  position: fixed; top: 14px; right: 112px; z-index: 9998;
-  border: 1.5px solid var(--ink); border-radius: 999px;
+  position: fixed; top: 10px; right: 112px; z-index: 9998;
+  height: 30px; display: inline-flex; align-items: center; gap: 4px;
+  border: 1px solid var(--border-strong); border-radius: 999px;
   background: var(--card); color: var(--ink);
-  padding: 5px 11px; font-size: 12px; font-weight: 700;
-  cursor: pointer; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
-  line-height: 1.2;
+  padding: 0 11px; font-size: 12px; font-weight: 600;
+  cursor: pointer; box-shadow: var(--shadow-sm);
+  line-height: 1; transition: border-color .15s, color .15s;
 }}
-#fabThemeBtn:hover {{ border-color: var(--accent); }}
+#fabThemeBtn:hover {{ border-color: var(--accent); color: var(--accent); }}
+.cockpit-topbar {{
+  position: sticky; top: 0; z-index: 9000; min-height: 50px;
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 214px 8px 20px;
+  background: rgba(248, 246, 241, 0.86);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}}
+html[data-theme="dark"] .cockpit-topbar {{ background: rgba(11, 15, 20, 0.84); }}
+.topbar-brand {{
+  font-size: 13px; font-weight: 800; color: var(--ink); text-decoration: none;
+  white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis;
+  letter-spacing: -0.01em; flex-shrink: 0;
+}}
+.topbar-nav {{
+  display: flex; align-items: center; gap: 4px; overflow-x: auto; flex: 1; min-width: 0;
+  scrollbar-width: none;
+}}
+.topbar-nav::-webkit-scrollbar {{ display: none; }}
+.topbar-link {{
+  display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+  text-decoration: none; font-size: 12px; font-weight: 600; color: var(--muted);
+  padding: 4px 10px; border-radius: 999px; border: 1px solid transparent;
+  transition: background .15s, color .15s, border-color .15s;
+}}
+.topbar-link:hover {{ background: var(--surface-soft); color: var(--ink); }}
+.topbar-link.active {{ background: var(--card); color: var(--ink); border-color: var(--border-strong); box-shadow: var(--shadow-sm); font-weight: 700; }}
+.topbar-link .tb-num {{ font-family: var(--font-mono); font-size: 10.5px; opacity: 0.72; }}
+.topbar-cta {{
+  flex-shrink: 0; white-space: nowrap; text-decoration: none;
+  font-size: 12px; font-weight: 700; padding: 4px 11px; border-radius: 999px;
+  background: var(--teal); color: #FFFFFF; border: 1px solid var(--teal);
+  transition: opacity .15s;
+}}
+.topbar-cta:hover {{ opacity: 0.9; }}
+html[data-theme="dark"] .topbar-cta {{ color: #0B1117; }}
+@media (max-width: 720px) {{
+  .cockpit-topbar {{ padding: 8px 14px; padding-right: 196px; }}
+  .topbar-brand, .topbar-cta {{ display: none; }}
+}}
 .stage-bar {{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }}
 .action-banner {{ background: var(--card); border: 1.5px solid var(--accent); border-left: 6px solid var(--accent); border-radius: 16px; padding: 18px 22px; margin-bottom: 22px; box-shadow: 0 4px 14px rgba(217, 119, 6, 0.10); }}
 .action-banner-h {{ display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }}
@@ -2426,11 +2523,71 @@ html[data-theme="dark"] .act-item {{ background: var(--surface-soft); border-col
 .stage-pill {{ display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--line); background: var(--surface-soft); color: var(--muted); }}
 .stage-pill.st-done {{ background: var(--green-soft); color: var(--green); border-color: var(--green); }}
 .stage-pill.st-cur {{ background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }}
-.prd-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }}
-.prd-box {{ background: var(--surface-soft); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 13px; }}
-.prd-box h4 {{ margin: 0 0 6px; font-size: 12.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }}
-.prd-box p, .prd-box ul {{ margin: 0; padding-left: 16px; }}
-.prd-box p {{ padding-left: 0; }}
+.prd-grid {{ display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }}
+.prd-box {{
+  grid-column: span 6;
+  background: var(--surface-soft); border: 1px solid var(--line); border-radius: 14px;
+  padding: 16px 18px; font-size: 13.5px; line-height: 1.68;
+}}
+.prd-box.prd-goal {{
+  grid-column: span 12;
+  background: var(--card); border-left: 4px solid var(--teal);
+  box-shadow: var(--shadow-sm);
+}}
+.prd-box.prd-states {{ grid-column: span 12; }}
+.prd-box.prd-scope-in {{ grid-column: span 7; border-top: 3px solid var(--green); }}
+.prd-box.prd-scope-out {{ grid-column: span 5; border-top: 3px solid var(--danger); }}
+@media (max-width: 860px) {{
+  .prd-box, .prd-box.prd-scope-in, .prd-box.prd-scope-out {{ grid-column: span 12; }}
+}}
+.prd-h {{
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line);
+}}
+.prd-box h4 {{ margin: 0; font-size: 13px; font-weight: 700; color: var(--ink); letter-spacing: 0.02em; }}
+.prd-tag {{
+  font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+  padding: 2px 8px; border-radius: 999px; background: var(--card);
+  border: 1px solid var(--line); color: var(--muted);
+}}
+.prd-tag-ok {{ background: var(--green-soft); color: var(--green); border-color: rgba(5,150,105,0.28); }}
+.prd-tag-no {{ background: var(--danger-soft); color: var(--danger); border-color: rgba(220,38,38,0.28); }}
+.prd-goal-p {{ margin: 0; font-size: 14px; line-height: 1.75; color: var(--ink); max-width: 96ch; }}
+.state-flow {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px; }}
+.state-node {{
+  background: var(--card); border: 1px solid var(--line); border-radius: 11px;
+  padding: 11px 13px; display: flex; flex-direction: column; gap: 6px;
+  transition: border-color .15s, transform .15s;
+}}
+.state-node:hover {{ border-color: var(--border-strong); transform: translateY(-1px); }}
+.state-head {{ display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }}
+.state-code {{
+  font-family: var(--font-mono); font-size: 11px; font-weight: 800;
+  padding: 2px 7px; border-radius: 6px; letter-spacing: 0.03em;
+}}
+.st-tone-0 {{ background: rgba(15,118,110,0.14); color: #0F766E; }}
+.st-tone-1 {{ background: rgba(37,99,235,0.13); color: #1D4ED8; }}
+.st-tone-2 {{ background: rgba(217,119,6,0.15); color: #B45309; }}
+.st-tone-3 {{ background: rgba(124,58,237,0.13); color: #6D28D9; }}
+.st-tone-4 {{ background: rgba(100,116,139,0.16); color: #475569; }}
+html[data-theme="dark"] .st-tone-0 {{ background: rgba(45,212,191,0.16); color: #5EEAD4; }}
+html[data-theme="dark"] .st-tone-1 {{ background: rgba(96,165,250,0.16); color: #93C5FD; }}
+html[data-theme="dark"] .st-tone-2 {{ background: rgba(251,191,36,0.18); color: #FCD34D; }}
+html[data-theme="dark"] .st-tone-3 {{ background: rgba(167,139,250,0.18); color: #C4B5FD; }}
+html[data-theme="dark"] .st-tone-4 {{ background: rgba(148,163,184,0.16); color: #CBD5E1; }}
+.state-name {{ font-size: 12.5px; font-weight: 700; color: var(--ink); }}
+.state-desc {{ font-size: 12.5px; color: var(--muted); line-height: 1.55; }}
+.prd-list {{ list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }}
+.prd-list li {{ position: relative; padding-left: 20px; font-size: 13px; line-height: 1.65; color: var(--ink); }}
+.prd-scope-in .prd-list li::before {{
+  content: "✓"; position: absolute; left: 0; top: 0; font-weight: 800; color: var(--green);
+}}
+.prd-scope-out .prd-list li {{ color: var(--muted); }}
+.prd-scope-out .prd-list li::before {{
+  content: "✕"; position: absolute; left: 0; top: 0; font-weight: 800; color: var(--danger); opacity: 0.85;
+}}
+.prd-lead {{ color: var(--ink); font-weight: 700; }}
+.prd-box p {{ margin: 0; padding-left: 0; }}
 .hw-mode-banner {{ display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; padding: 9px 14px; border-radius: 10px; background: var(--surface-soft); border: 1px solid var(--line); }}
 .hw-mode-chip {{ font-size: 12.5px; font-weight: 700; color: var(--brand); }}
 .hw-mode-sub {{ font-size: 12.5px; color: var(--muted); }}
@@ -2490,24 +2647,54 @@ html[data-theme="dark"] .act-item {{ background: var(--surface-soft); border-col
 .pending-stage {{ border: 1.5px dashed var(--line); border-radius: 12px; background: var(--surface-soft); padding: 26px 20px; text-align: center; color: var(--muted); font-size: 13.5px; }}
 .pending-stage strong {{ display: block; color: var(--ink); font-size: 15px; margin-bottom: 6px; }}
 * {{ box-sizing: border-box; }}
-body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.6; }}
-.wrap {{ max-width: 1280px; margin: 0 auto; padding: 24px 20px 64px; }}
-.hero {{ background: var(--card); border: 1.5px solid var(--ink); border-radius: 16px; padding: 24px 28px; box-shadow: 4px 4px 0 var(--ink); margin-bottom: 24px; }}
-.kicker {{ font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: var(--accent); text-transform: uppercase; }}
-h1 {{ margin: 4px 0 8px; font-size: 28px; line-height: 1.2; }}
-.sub {{ margin: 0 0 14px; color: var(--muted); font-size: 15px; }}
-.badges {{ display: flex; flex-wrap: wrap; gap: 8px; }}
-.badge {{ display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--ink); }}
-.badge-ok {{ background: var(--green-soft); color: #065F46; }}
-.badge-warn {{ background: var(--accent-soft); color: #92400E; }}
-.meta-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--line); }}
-.meta-box {{ background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }}
-.meta-k {{ font-size: 11px; color: var(--muted); font-weight: 600; }}
-.meta-v {{ font-size: 13px; font-weight: 600; margin-top: 2px; }}
-.sec {{ background: var(--card); border: 1.5px solid var(--ink); border-radius: 16px; padding: 20px 24px; margin-bottom: 22px; }}
-.sec-h {{ display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }}
-.sec-title {{ font-size: 18px; font-weight: 800; display: flex; align-items: center; gap: 10px; margin: 0; }}
-.sec-num {{ background: var(--accent-soft); color: #92400E; border: 1px solid var(--ink); border-radius: 8px; padding: 2px 8px; font-size: 12px; }}
+body {{
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Inter", sans-serif;
+  background: var(--bg); color: var(--ink); line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}}
+.wrap {{ max-width: 1320px; margin: 0 auto; padding: 22px 22px 72px; }}
+.hero {{
+  position: relative; overflow: hidden;
+  background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+  padding: 26px 30px; box-shadow: var(--shadow-md); margin-bottom: 22px;
+}}
+.hero::before {{
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--teal));
+}}
+.kicker {{ font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; color: var(--accent); text-transform: uppercase; }}
+h1 {{ margin: 6px 0 8px; font-size: 27px; line-height: 1.24; letter-spacing: -0.02em; }}
+.sub {{ margin: 0 0 16px; color: var(--muted); font-size: 14.5px; line-height: 1.6; max-width: 82ch; }}
+.badges {{ display: flex; flex-wrap: wrap; gap: 7px; }}
+.badge {{
+  display: inline-flex; align-items: center; font-size: 12px; font-weight: 600;
+  padding: 4px 11px; border-radius: 999px; border: 1px solid var(--border-strong);
+  background: var(--surface-soft); color: var(--ink);
+}}
+.badge-ok {{ background: var(--green-soft); color: #065F46; border-color: rgba(5,150,105,0.32); }}
+.badge-warn {{ background: var(--accent-soft); color: #92400E; border-color: rgba(217,119,6,0.34); }}
+html[data-theme="dark"] .badge-ok {{ color: #6EE7B7; }}
+html[data-theme="dark"] .badge-warn {{ color: #FCD34D; }}
+.meta-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }}
+.meta-box {{ background: var(--surface-soft); border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; }}
+.meta-k {{ font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: 0.03em; }}
+.meta-v {{ font-size: 13px; font-weight: 600; margin-top: 3px; font-variant-numeric: tabular-nums; }}
+.sec {{
+  scroll-margin-top: 66px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+  padding: 24px 28px; margin-bottom: 22px; box-shadow: var(--shadow-sm);
+}}
+html[data-theme="dark"] .hero, html[data-theme="dark"] .sec {{
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), var(--shadow-sm);
+}}
+.sec-h {{ display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }}
+.sec-title {{ font-size: 18px; font-weight: 800; display: flex; align-items: center; gap: 10px; margin: 0; letter-spacing: -0.01em; }}
+.sec-num {{
+  background: var(--accent-soft); color: #92400E; border: 1px solid rgba(217,119,6,0.32);
+  border-radius: 8px; padding: 2px 8px; font-size: 12px; font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+}}
+html[data-theme="dark"] .sec-num {{ color: #FCD34D; border-color: rgba(245,158,11,0.38); }}
 .viewport-grid {{ display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: 16px; transition: grid-template-columns 0.18s ease; }}
 .viewport-grid.sidebar-collapsed {{ grid-template-columns: minmax(0, 1fr) 0px; gap: 0; }}
 .viewport-grid.sidebar-collapsed .part-list-wrap {{ display: none; }}
@@ -2849,10 +3036,49 @@ html[data-theme="dark"] .fc-st-warn, html[data-theme="dark"] .fc-ev-e2 {{ backgr
 html[data-theme="dark"] .fc-st-fail {{ background: #2E1117; color: #F87171; border-color: #F87171; }}
 html[data-theme="dark"] .fc-iss-err {{ color: #FCA5A5; }}
 html[data-theme="dark"] .fc-iss-warn {{ color: #FCD34D; }}
+.cat-hdr {{ cursor: pointer; user-select: none; border-radius: 8px; padding: 6px 8px; transition: background .15s; }}
+.cat-hdr:hover {{ background: var(--surface-soft); }}
+.cat-chev {{ display: inline-block; width: 14px; font-size: 10px; color: var(--muted); transition: transform .15s; }}
+.cat-hdr.collapsed .cat-chev {{ transform: rotate(-90deg); }}
+.part-list {{ scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }}
+.part-list::-webkit-scrollbar {{ width: 6px; }}
+.part-list::-webkit-scrollbar-thumb {{ background: var(--border-strong); border-radius: 999px; }}
+.table-wrap {{ overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; margin: 10px 0; }}
+.table-wrap table {{ margin: 0; border: 0; font-variant-numeric: tabular-nums; }}
+.table-wrap th {{ background: var(--surface-soft); font-size: 12px; color: var(--muted); padding: 9px 12px; }}
+.table-wrap td {{ padding: 9px 12px; }}
+.table-wrap tbody tr:hover {{ background: var(--surface-soft); }}
+.table-wrap tbody tr:last-child td {{ border-bottom: 0; }}
+.dl-fold {{ border-top: 1px solid var(--line); background: var(--surface-soft); }}
+.dl-fold summary {{
+  cursor: pointer; padding: 10px 14px; font-size: 12.5px; font-weight: 700;
+  color: var(--teal); list-style: none; display: flex; align-items: center; gap: 6px;
+}}
+.dl-fold summary::before {{ content: "▸"; font-size: 11px; transition: transform .15s; }}
+.dl-fold[open] summary::before {{ transform: rotate(90deg); }}
+.dl-collapsible > summary.dl-group-h {{ cursor: pointer; list-style: none; }}
+.dl-collapsible > summary.dl-group-h::after {{ content: " ▾"; font-size: 11px; color: var(--muted); }}
+.dl-collapsible[open] > summary.dl-group-h::after {{ content: " ▴"; }}
+.chk-progress {{
+  display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
+  padding: 10px 14px; border-radius: 12px; background: var(--surface-soft);
+  border: 1px solid var(--line); font-size: 12.5px;
+}}
+.chk-prog-bar {{ flex: 1; height: 7px; border-radius: 999px; background: var(--line); overflow: hidden; }}
+.chk-prog-fill {{ height: 100%; width: 0%; background: linear-gradient(90deg, var(--teal), var(--green)); border-radius: 999px; transition: width .22s ease; }}
+.chk-prog-txt {{ font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }}
+.chk-item {{ transition: border-color .15s, background .15s; }}
+.chk-item.is-done {{ border-color: rgba(5,150,105,0.35); background: var(--green-soft); }}
+.chk-item.is-done span:last-child {{ color: var(--muted); text-decoration: line-through; }}
 </style>
 </head>
 <body>
 <button id="fabThemeBtn" type="button" title="切换浅色图纸 / 深色暗房模式">🌙 暗房</button>
+<nav class="cockpit-topbar" id="cockpitTopbar" aria-label="章节导航">
+  <a class="topbar-brand" href="#" title="{html.escape(title)}">{html.escape(title)}</a>
+  <div class="topbar-nav" id="topbarNav"></div>
+  <a class="topbar-cta" href="manufacturing.html">制造计划 ↗</a>
+</nav>
 <div class="wrap">
   <section class="hero">
     <div class="kicker">柴火创客空间 × Seeed Studio · 数字制造交互驾驶舱 ({html.escape(version)})</div>
@@ -2972,20 +3198,24 @@ html[data-theme="dark"] .fc-iss-warn {{ color: #FCD34D; }}
 
   {wiring_section_html}
 
-  <section class="sec">
+  <section class="sec" id="sec-bom">
     <div class="sec-h">
       <h2 class="sec-title"><span class="sec-num">05</span> 引脚映射表与 1:1 物料清单（BOM）</h2>
     </div>
-    {f"<table><thead><tr><th>引脚</th><th>网络信号</th><th>连接器件</th><th>备注</th></tr></thead><tbody>{pins_html}</tbody></table>" if pins_html else ""}
-    {f"<h4 style='margin:18px 0 8px;font-size:14px;'>物料清单（BOM）</h4><table><thead><tr>{bom_thead}</tr></thead><tbody>{bom_tbody}</tbody></table>" if bom_thead else ""}
+    {f'<div class="table-wrap"><table><thead><tr><th>引脚</th><th>网络信号</th><th>连接器件</th><th>备注</th></tr></thead><tbody>{pins_html}</tbody></table></div>' if pins_html else ""}
+    {f"<h4 style='margin:18px 0 8px;font-size:14px;'>物料清单（BOM）</h4><div class='table-wrap'><table><thead><tr>{bom_thead}</tr></thead><tbody>{bom_tbody}</tbody></table></div>" if bom_thead else ""}
   </section>
 
-  <section class="sec">
+  <section class="sec" id="sec-delivery">
     <div class="sec-h">
       <h2 class="sec-title"><span class="sec-num">06</span> G1–G5 现场制造验收单与分类交付清单</h2>
       <a class="dl-btn dl-btn-page" href="manufacturing.html">打开完整制造计划 →</a>
     </div>
     {fab_check_html}
+    <div class="chk-progress">
+      <span class="chk-prog-txt" id="chkProgTxt">验收进度 0 / {len(checklist)} (0%)</span>
+      <div class="chk-prog-bar"><div class="chk-prog-fill" id="chkProgFill"></div></div>
+    </div>
     <div class="chk-list" id="chkList">{chk_html}</div>
     <h4 style="margin:20px 0 6px;font-size:14.5px;">全部制造与工程文件（按用途分组 · 相对路径本地交付）</h4>
     <p style="margin:0 0 10px;font-size:12.5px;color:var(--muted);">{delivery_sec_note}</p>
@@ -4186,6 +4416,8 @@ function exitSoloAndReset(resetAngles = false) {{
 const CAT_LABELS = {{ laser: '激光切割板件（3D 装配预览）', printed: '3D 打印与结构件', pcb: '自制 PCB 板卡', electronics: '外购电子与内部参考体', fasteners: '标准五金紧固件' }};
 const partList = document.getElementById('partList');
 const partSearch = document.getElementById('partSearch');
+const collapsedCats = new Set();
+let catCollapseInited = false;
 
 function renderPartList() {{
   partList.innerHTML = '';
@@ -4197,23 +4429,39 @@ function renderPartList() {{
   PARTS.forEach(p => {{ (groups[p.category] || groups.printed).push({{ ...p, _is3d: true }}); }});
   CTX_VOLS.forEach(v => {{ if (v._submesh) return; (groups[v.category || 'electronics'] || groups.electronics).push({{ ...v, _is3d: true }}); }});
   HW_ITEMS.forEach(h => {{ (groups[h.category || 'fasteners'] || groups.fasteners).push({{ ...h, _is3d: false }}); }});
+  if (!catCollapseInited) {{
+    catCollapseInited = true;
+    for (const [cat, rawItems] of Object.entries(groups)) {{
+      if (rawItems.length > 12) collapsedCats.add(cat);
+    }}
+  }}
 
   for (const [cat, rawItems] of Object.entries(groups)) {{
     const items = q ? rawItems.filter(it => (it.name || '').toLowerCase().includes(q) || (it.spec || it.note || it.process || '').toLowerCase().includes(q)) : rawItems;
     if (!items.length) continue;
     const cat3d = items.filter(x => x._is3d);
     const allCatHidden = cat3d.length > 0 && cat3d.every(x => hiddenIds.has(x.id));
+    const isCollapsed = !q && collapsedCats.has(cat);
     const hdr = document.createElement('div');
-    hdr.className = 'cat-hdr';
-    hdr.innerHTML = `<span>${{CAT_LABELS[cat] || cat}} (${{items.length}})</span>` + (cat3d.length ? `<button type="button" class="cat-eye" title="切换整组显隐">${{allCatHidden ? '🚫 显示组' : '👁 隐藏组'}}</button>` : '');
+    hdr.className = 'cat-hdr' + (isCollapsed ? ' collapsed' : '');
+    hdr.title = isCollapsed ? '点击展开该分类零件' : '点击折叠该分类零件';
+    hdr.innerHTML = `<span><span class="cat-chev">▾</span>${{CAT_LABELS[cat] || cat}} (${{items.length}})</span>` + (cat3d.length ? `<button type="button" class="cat-eye" title="切换整组显隐">${{allCatHidden ? '🚫 显示组' : '👁 隐藏组'}}</button>` : '');
+    hdr.onclick = (ev) => {{
+      if (ev.target.closest('.cat-eye')) return;
+      if (collapsedCats.has(cat)) collapsedCats.delete(cat);
+      else collapsedCats.add(cat);
+      renderPartList();
+    }};
     if (cat3d.length) {{
-      hdr.querySelector('.cat-eye').onclick = () => {{
+      hdr.querySelector('.cat-eye').onclick = (ev) => {{
+        ev.stopPropagation();
         if (allCatHidden) cat3d.forEach(x => hiddenIds.delete(x.id));
         else cat3d.forEach(x => {{ hiddenIds.add(x.id); if (soloId === x.id) soloId = null; if (selectedId === x.id) selectedId = null; }});
         pickDirty = true; updateInspector(); renderPartList(); render3D();
       }};
     }}
     partList.appendChild(hdr);
+    if (isCollapsed) continue;
 
     items.forEach(item => {{
       const isHidden = item._is3d && hiddenIds.has(item.id);
@@ -5007,13 +5255,67 @@ document.querySelectorAll('.board-btn').forEach(btn => {{
   }};
 }});
 
-// Persistent G1-G5 checklist
+// Persistent G1-G5 checklist with live progress bar
 const saved = JSON.parse(localStorage.getItem({json.dumps(storage_key)}) || '{{}}');
-document.querySelectorAll('[data-chk]').forEach(cb => {{
+const chkBoxes = Array.from(document.querySelectorAll('[data-chk]'));
+function refreshChkProgress() {{
+  const done = chkBoxes.filter(b => b.checked).length;
+  const total = chkBoxes.length;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  const txt = document.getElementById('chkProgTxt');
+  const fill = document.getElementById('chkProgFill');
+  if (txt) txt.textContent = `验收进度 ${{done}} / ${{total}} (${{pct}}%)`;
+  if (fill) fill.style.width = pct + '%';
+  chkBoxes.forEach(b => {{
+    const row = b.closest('.chk-item');
+    if (row) row.classList.toggle('is-done', b.checked);
+  }});
+}}
+chkBoxes.forEach(cb => {{
   const k = cb.dataset.chk;
   if (saved[k]) cb.checked = true;
-  cb.onchange = () => {{ saved[k] = cb.checked; localStorage.setItem({json.dumps(storage_key)}, JSON.stringify(saved)); }};
+  cb.onchange = () => {{
+    saved[k] = cb.checked;
+    localStorage.setItem({json.dumps(storage_key)}, JSON.stringify(saved));
+    refreshChkProgress();
+  }};
 }});
+refreshChkProgress();
+
+// Dynamic Sticky Topbar Section Navigation + Scroll-Spy
+(function initTopbarNav() {{
+  const nav = document.getElementById('topbarNav');
+  if (!nav) return;
+  const secs = Array.from(document.querySelectorAll('section.sec[id]'));
+  const linkMap = new Map();
+  secs.forEach(sec => {{
+    const numEl = sec.querySelector('.sec-num');
+    const titleEl = sec.querySelector('.sec-title');
+    if (!titleEl) return;
+    const num = numEl ? numEl.textContent.trim() : '';
+    let raw = titleEl.textContent.replace(num, '').trim();
+    raw = raw.split(/[（(]/)[0].trim();
+    if (raw.length > 10) raw = raw.slice(0, 10);
+    const a = document.createElement('a');
+    a.className = 'topbar-link';
+    a.href = '#' + sec.id;
+    a.innerHTML = (num ? `<span class="tb-num">${{num}}</span>` : '') + raw;
+    nav.appendChild(a);
+    linkMap.set(sec.id, a);
+  }});
+  if (!secs.length) return;
+  function setActive(id) {{
+    linkMap.forEach((el, k) => el.classList.toggle('active', k === id));
+  }}
+  setActive(secs[0].id);
+  if ('IntersectionObserver' in window) {{
+    const obs = new IntersectionObserver(entries => {{
+      const vis = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (vis.length) setActive(vis[0].target.id);
+    }}, {{ rootMargin: '-70px 0px -65% 0px', threshold: 0.01 }});
+    secs.forEach(s => obs.observe(s));
+  }}
+}})();
 
 // Studio Dark / Drafting Light Theme Toggle
 (function initTheme() {{

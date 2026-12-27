@@ -2,9 +2,9 @@
 
 **简体中文** ｜ [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-v0.21.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-16_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v2.3_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
+[![Version](https://img.shields.io/badge/version-v0.22.0-0F766E?style=flat-square)](CHANGELOG.md) [![3D Showcase](https://img.shields.io/badge/3D_Showcase-16_Projects-D97706?style=flat-square)](https://mouseart2025.github.io/ai-digital-fabrication/showcase/) [![License](https://img.shields.io/badge/license-MIT_%2B_CC_BY--SA_4.0-18181B?style=flat-square)](LICENSE) [![CAD%20%2B%20EDA](https://img.shields.io/badge/Engine-WebGL_v2.4_%7C_KiCad_9_%7C_C%2B%2B_SIL-059669?style=flat-square)](tools/)
 
-> **柴火创客空间 × Seeed Studio 开源共创计划（v0.21.0）**  
+> **柴火创客空间 × Seeed Studio 开源共创计划（v0.22.0）**  
 > 让人类创客、一线教师与 AI Agent 协同打造**真实可制造的开源硬件**——从 Stage 0 硬件路径分流、两级低开销能力检索（`query_catalog.py`）与静默 BOM 预检（`bom_preflight.py`），到单主干灰模优先概念渲染（支持无生图 API 自动降级），到可打印的 3D 结构与激光真轮廓自动排料、COTS 实模碰撞/插拔与引脚/3D 线束防穿模门禁、可直出 JLCPCB SMT BOM/CPL 的 2 层 PCB 编译器与可扩展专业工具箱适配器（`tools/adapters/`，含 EasyEDA Pro / Slicer / Sculta / Ngspice / vpype）、可烧录的固件，统一 `fab_check` 硬门禁编排与切片耗材估算（`slicer_cli`），以及集成 211 款真实 COTS 3D 实模（181 款端口标定、865 个已核验接口）、Stage 0 1:1 3D 实模工作台（`fab_cockpit v2.2`）、自动机械运动模拟（滑块 + 自动演示 + 耦合读数）、分步装配聚焦与 2D/3D 物理接线图的离线交互驾驶舱（含 `COCKPIT-KINEMATICS-01` / `COCKPIT-STEPS-01` 离线回归门禁，支持[自定义 3D 模型引入规范](docs/3d-model-ingestion-guide.md)）。
 
 ---
