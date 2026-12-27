@@ -591,7 +591,11 @@ def run_fab_check(
             ck_json_for_mount = None
     if cots_mount_spec_path is not None:
         cm_data = json.loads(cots_mount_spec_path.read_text(encoding="utf-8"))
-        raw_cm = check_cots_mount_spec(cm_data, cockpit_manifest=ck_json_for_mount)
+        raw_cm = check_cots_mount_spec(
+            cm_data,
+            cockpit_manifest=ck_json_for_mount,
+            bom_csv_path=artifacts.get("bom_csv"),
+        )
         st_cm, errs_cm, warns_cm = _normalize_gate_result(raw_cm)
         gates["cots_mount_gate"] = {
             "status": st_cm,

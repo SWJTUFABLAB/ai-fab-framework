@@ -173,6 +173,20 @@ class TestDfmFlatOverhangGate(unittest.TestCase):
             self.assertEqual(res["status"], "FAIL")
             self.assertTrue(any("EXTREME_FLAT_OVERHANG" in h for h in res["mechanical_checklist_hints"]))
 
+    def test_solid_block_waste_warns_and_allow_solid_overrides(self) -> None:
+        """Bulky near-solid brick (32x22x64 mm, 45 cm3, ~100% fill) triggers SOLID_BLOCK_WASTE WARN (DFM-SOLID-01)."""
+        with tempfile.TemporaryDirectory() as td:
+            p = _write_stl(Path(td) / "grip.stl", _box_tris(0, 0, 0, 32, 22, 64))
+            res = dfm_gate.run_dfm_gate([p])
+            self.assertEqual(res["status"], "PASS")
+            self.assertEqual(len(res["solid_block_waste_parts"]), 1)
+            self.assertEqual(res["solid_block_waste_parts"][0]["file"], "grip.stl")
+            self.assertGreater(res["solid_block_waste_parts"][0]["solid_fill_ratio"], 0.95)
+            self.assertTrue(any("SOLID_BLOCK_WASTE [WARN]" in h for h in res["mechanical_checklist_hints"]))
+
+            res_ok = dfm_gate.run_dfm_gate([p], allow_solid_parts={"grip.stl"})
+            self.assertEqual(res_ok["solid_block_waste_parts"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

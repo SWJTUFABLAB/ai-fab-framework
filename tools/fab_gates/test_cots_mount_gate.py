@@ -248,6 +248,45 @@ class TestCotsMountGate(unittest.TestCase):
         self.assertEqual(too_long["status"], "FAIL")
         self.assertTrue(any("COTS-M2-SCREW-LEN-01" in e for e in too_long["errors"]))
 
+    def test_fastener_countersunk_ban_and_bom_cockpit_parity(self) -> None:
+        # 1. Countersunk screw declared directly on a COTS PCB mount -> FAIL
+        csunk_pcb = check_cots_mount_spec({
+            "modules": [{
+                "instance_id": "mma_sensor",
+                "cots_id": "grove-mma7660-accel",
+                "mode": "m2_self_tap",
+                "bore_diameter_mm": 1.85,
+                "fastener": "M2x8 countersunk metal x2",
+            }]
+        })
+        self.assertEqual(csunk_pcb["status"], "FAIL")
+        self.assertTrue(any("COTS-FASTENER-01" in e for e in csunk_pcb["errors"]))
+
+        # 2. Missing size in bom.csv + pan-head vs countersunk mismatch in cockpit hardware_items -> WARN
+        with tempfile.TemporaryDirectory() as td:
+            bom = Path(td) / "bom.csv"
+            bom.write_text("item,spec,qty\nScrew,M2x6 pan-head,4\n", encoding="utf-8")
+            manifest = {
+                "hardware_items": [
+                    {"name": "M2×8 金属沉头自攻螺钉", "spec": "护手后盖 4 + MMA7660 2", "qty": 6},
+                ],
+                "context_volumes": [],
+            }
+            res = check_cots_mount_spec({
+                "modules": [{
+                    "instance_id": "grove_mma7660_accel",
+                    "cots_id": "grove-mma7660-accel",
+                    "mode": "m2_self_tap",
+                    "bore_diameter_mm": 1.85,
+                    "screw_length_mm": 8.0,
+                    "fastener": "M2x8 pan-head metal x2",
+                }]
+            }, cockpit_manifest=manifest, bom_csv_path=bom)
+            self.assertEqual(res["status"], "WARN", res)
+            joined_w = "\n".join(res["warnings"])
+            self.assertIn("M2X8", joined_w)
+            self.assertIn("countersunk", joined_w)
+
 
 if __name__ == "__main__":
     unittest.main()

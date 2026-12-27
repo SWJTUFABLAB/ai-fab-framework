@@ -17,12 +17,16 @@ Seeed Grove / XIAO project is automatically audited for:
                                 unsupported XIAO cantilevered end.
   - COTS-MOUNT-SPEC-01        : Advisory WARN if `cockpit-manifest.json` uses Grove / XIAO Shield
                                 modules without a `design/cots-mount-spec.json` verification record.
+  - COTS-FASTENER-01          : Forbids 90-deg countersunk screws on bare COTS PCB holes (use pan/flat
+                                washer heads) and audits fastener size/head-type parity against
+                                `bom.csv` and `cockpit-manifest.json`.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -59,10 +63,23 @@ def _resolve_cots_yaml(cots_id: str) -> Path | None:
     return None
 
 
+_COUNTERSUNK_RE = re.compile(r"(countersunk|countersink|csunk|沉头)", re.IGNORECASE)
+_FASTENER_SIZE_RE = re.compile(r"m(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)", re.IGNORECASE)
+
+
+def _norm_fastener_token(dia: str, length: str) -> str:
+    d_f = float(dia)
+    l_f = float(length)
+    d_s = str(int(d_f)) if d_f.is_integer() else f"{d_f:g}"
+    l_s = str(int(l_f)) if l_f.is_integer() else f"{l_f:g}"
+    return f"m{d_s}x{l_s}"
+
+
 def check_cots_mount_spec(
     spec: dict[str, Any],
     *,
     cockpit_manifest: dict[str, Any] | None = None,
+    bom_csv_path: Path | None = None,
 ) -> dict[str, Any]:
     """Evaluate a declarative `design/cots-mount-spec.json` against all COTS M2 & connector hard gates."""
     errors: list[str] = []
@@ -220,6 +237,25 @@ def check_cots_mount_spec(
                         "status": "PASS",
                         "detail": f"screw_length_mm={screw_len:.2f} mm <= available {avail_depth:.2f} mm",
                     })
+
+        # 1c. COTS-FASTENER-01: Forbid countersunk screws on bare COTS PCB holes
+        fastener_str = str(mod.get("fastener") or "").strip()
+        if not is_slide_slot and fastener_str:
+            if _COUNTERSUNK_RE.search(fastener_str):
+                msg = (
+                    f"[COTS-FASTENER-01] {inst_id}: fastener='{fastener_str}' specifies a countersunk "
+                    "screw on a COTS PCB mounting hole (90-deg cone cracks FR-4 pads/holes); use pan-head "
+                    "(盘头) screws for PCBs and reserve countersunk screws for printed covers."
+                )
+                errors.append(msg)
+                checks.append({"rule_id": "COTS-FASTENER-01", "instance_id": inst_id, "status": "FAIL", "detail": msg})
+            else:
+                checks.append({
+                    "rule_id": "COTS-FASTENER-01",
+                    "instance_id": inst_id,
+                    "status": "PASS",
+                    "detail": f"PCB fastener head type OK ({fastener_str})",
+                })
 
         # Build MountBossAssembly from YAML card or explicit coords (skip standoff bosses for smd_blind_nut clearance & slide_slot modes)
         raw_coords = mod.get("coords_mm")
@@ -395,6 +431,68 @@ def check_cots_mount_spec(
             )
             warnings.append(warn_msg)
             checks.append({"rule_id": "COTS-RETENTION-01", "instance_id": umod, "status": "WARN", "detail": warn_msg})
+
+    # 7. COTS-FASTENER-01 (cross-file parity): check BOM coverage & cockpit hardware_items head-type parity
+    if bom_csv_path is not None and bom_csv_path.is_file():
+        try:
+            bom_raw = bom_csv_path.read_text(encoding="utf-8", errors="replace")
+            bom_tokens = {
+                _norm_fastener_token(m.group(1), m.group(2))
+                for m in _FASTENER_SIZE_RE.finditer(bom_raw)
+            }
+        except Exception:
+            bom_tokens = set()
+        if bom_tokens:
+            for idx, mod in enumerate(modules):
+                if not isinstance(mod, dict):
+                    continue
+                inst_id = str(mod.get("instance_id") or mod.get("id") or f"module_{idx+1}")
+                req_tokens: set[str] = set()
+                f_str = str(mod.get("fastener") or "")
+                for m in _FASTENER_SIZE_RE.finditer(f_str):
+                    req_tokens.add(_norm_fastener_token(m.group(1), m.group(2)))
+                if not req_tokens and mod.get("screw_length_mm") is not None:
+                    req_tokens.add(_norm_fastener_token("2", str(mod["screw_length_mm"])))
+                for tok in sorted(req_tokens):
+                    if tok not in bom_tokens:
+                        warn_msg = (
+                            f"[COTS-FASTENER-01] {inst_id}: fastener size '{tok.upper()}' declared in "
+                            f"cots-mount-spec.json is not listed in {bom_csv_path.name}."
+                        )
+                        warnings.append(warn_msg)
+                        checks.append({"rule_id": "COTS-FASTENER-01", "instance_id": inst_id, "status": "WARN", "detail": warn_msg})
+
+    if isinstance(cockpit_manifest, dict):
+        hw_items = cockpit_manifest.get("hardware_items") or []
+        for idx, mod in enumerate(modules):
+            if not isinstance(mod, dict):
+                continue
+            f_str = str(mod.get("fastener") or "").lower()
+            if not f_str or _COUNTERSUNK_RE.search(f_str):
+                continue
+            if not any(k in f_str for k in ("pan", "盘头", "round", "圆头")):
+                continue
+            inst_id = str(mod.get("instance_id") or mod.get("id") or f"module_{idx+1}")
+            cots_id = str(mod.get("cots_id") or "").lower()
+            id_tokens = {
+                t for t in re.split(r"[^a-z0-9]+", f"{inst_id.lower()} {cots_id}")
+                if len(t) >= 5 and t not in ("grove", "module", "accel", "sensor", "board", "xiao")
+            }
+            if not id_tokens:
+                continue
+            for hw in hw_items:
+                if not isinstance(hw, dict):
+                    continue
+                hw_blob = f"{hw.get('name', '')} {hw.get('spec', '')} {hw.get('note', '')}"
+                if _COUNTERSUNK_RE.search(hw_blob) and any(tok in hw_blob.lower() for tok in id_tokens):
+                    warn_msg = (
+                        f"[COTS-FASTENER-01] {inst_id}: cots-mount-spec.json specifies pan-head fastener "
+                        f"('{mod.get('fastener')}') but cockpit-manifest.json hardware_items lists countersunk "
+                        f"for '{hw.get('name', '')}' ({hw.get('spec', '')}); unify to pan-head for PCB mounts."
+                    )
+                    warnings.append(warn_msg)
+                    checks.append({"rule_id": "COTS-FASTENER-01", "instance_id": inst_id, "status": "WARN", "detail": warn_msg})
+                    break
 
     status = "FAIL" if errors else ("WARN" if warnings else "PASS")
     return {

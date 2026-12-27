@@ -779,6 +779,13 @@ def analyze_stl_dfm(
                 })
         fragile_vertical_pins.sort(key=lambda item: item["max_span_mm"])
 
+    size_x = max(0.0, max_x - min_x)
+    size_y = max(0.0, max_y - min_y)
+    size_z = max(0.0, max_z - min_z)
+    vol_cm3 = signed_vol / 1000.0
+    bbox_vol_cm3 = (size_x * size_y * size_z) / 1000.0
+    solid_fill_ratio = round(vol_cm3 / bbox_vol_cm3, 3) if bbox_vol_cm3 > 1e-6 else 0.0
+
     return {
         "file": stl_path.name,
         "triangles": n_tris,
@@ -787,7 +794,8 @@ def analyze_stl_dfm(
         "non_manifold_edges": non_manifold_edges,
         "winding_mismatches": winding_mismatches,
         "signed_volume_mm3": round(signed_vol, 2),
-        "volume_cm3": round(signed_vol / 1000.0, 2),
+        "volume_cm3": round(vol_cm3, 2),
+        "solid_fill_ratio": solid_fill_ratio,
         "max_radius_xy_mm": round(max_r_xy, 2),
         "outward_normals": signed_vol > 0 and winding_mismatches == 0,
         "degenerate_tris": degen,
@@ -1003,6 +1011,7 @@ def run_dfm_gate(
     check_wall_thickness: bool = True,
     min_wall_fail_mm: float = 0.8,
     min_wall_warn_mm: float = 1.2,
+    allow_solid_parts: set[str] | None = None,
 ) -> dict[str, Any]:
     """Run full v0.9.1 DFM topology/connected-shell/normal/overhang/flat-island/envelope audit."""
     if not stl_paths:
@@ -1083,6 +1092,20 @@ def run_dfm_gate(
         {"file": f["file"], "volume_cm3": f["volume_cm3"]}
         for f in files
         if 0.0 < f["volume_cm3"] < 1.0
+    ]
+    allow_solid_set = {Path(str(s)).name.lower() for s in (allow_solid_parts or set())}
+    solid_block_waste_parts = [
+        {
+            "file": f["file"],
+            "volume_cm3": f["volume_cm3"],
+            "size_mm": f["size_mm"],
+            "solid_fill_ratio": f["solid_fill_ratio"],
+        }
+        for f in files
+        if f["file"].lower() not in allow_solid_set
+        and min(f["size_mm"]) >= 18.0
+        and f["volume_cm3"] >= 25.0
+        and f["solid_fill_ratio"] > 0.70
     ]
     envelope_violations: list[dict[str, Any]] = []
     if max_radius_mm is not None and max_radius_mm > 0:
@@ -1270,6 +1293,16 @@ def run_dfm_gate(
             "to bed detachment or layer delamination; consider integrating brackets/clamps into the main "
             "base or bulkhead to cut part count and raise physical robustness."
         )
+    if solid_block_waste_parts:
+        sb_desc = ", ".join(
+            f"{s['file']} ({s['volume_cm3']} cm3, fill={int(round(s['solid_fill_ratio'] * 100))}%, size={s['size_mm']})"
+            for s in solid_block_waste_parts
+        )
+        hints.append(
+            f"SOLID_BLOCK_WASTE [WARN]: {sb_desc}. Bulky near-solid block (min_dim>=18 mm, vol>=25 cm3, "
+            "solid_fill_ratio>70%) wastes filament and print time (DFM-SOLID-01 / LSN-0041). Hollow the interior "
+            "to a 2.0-2.4 mm shell with 45-deg self-supporting roof or use the cavity for wiring/tool access."
+        )
     if len(files) >= 2:
         hints.append(
             "MATING_RETENTION: Verify every mating shell/lid pair has explicit mechanical retention "
@@ -1306,6 +1339,7 @@ def run_dfm_gate(
         "max_radius_limit_mm": max_radius_mm,
         "outer_envelope_violations": envelope_violations,
         "fdm_micro_parts_lt_1cm3": micro_parts,
+        "solid_block_waste_parts": solid_block_waste_parts,
         "high_overhang_parts": high_overhang,
         "unsupported_flat_overhang_parts": unsupported_flat_overhang_parts,
         "low_z_interior_overhang_parts": low_z_interior_overhang_parts,
