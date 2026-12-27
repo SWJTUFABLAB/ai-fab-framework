@@ -458,5 +458,86 @@ class TestCotsClearanceGate(unittest.TestCase):
         self.assertAlmostEqual(res["world_axis"][1], -0.440, delta=0.005)
 
 
+    def test_tethered_multi_part_companion_completeness_and_harness_reach(self) -> None:
+        """COTS-COMPANION-01 & COTS-HARNESS-01 enforce multi-body SKU placement & cable reach."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+            # Far-away floor plate that doesn't collide with servo or JST board
+            _write_binary_stl(tdir / "floor.stl", _box_tris(-300.0, 300.0, -300.0, 300.0, -10.0, -5.0))
+            mpath = tdir / "cockpit-manifest.json"
+
+            # 1) Missing companion scs0009-servo__jst-board -> COTS-COMPANION-01 FAIL
+            m_missing = {
+                "title": "SCS0009 Missing Companion",
+                "parts": [{"id": "floor", "name": "Floor", "stl": "floor.stl", "step": 1}],
+                "context_volumes": [
+                    {
+                        "name": "SCS0009 Servo",
+                        "shape": "cots_model",
+                        "model": "scs0009-servo",
+                        "position": [0.0, 0.0, 0.0],
+                        "port_checks": False,
+                    }
+                ],
+            }
+            mpath.write_text(json.dumps(m_missing), encoding="utf-8")
+            rep_miss = run_gate(mpath)
+            self.assertEqual(rep_miss["overall"], "FAIL")
+            comp_chk = [c for c in rep_miss["checks"] if c["id"] == "COTS-COMPANION-01"]
+            self.assertEqual(len(comp_chk), 1)
+            self.assertEqual(comp_chk[0]["status"], "FAIL")
+
+            # 2) Both placed within 60mm (<= 150mm factory cable) -> PASS
+            m_ok = {
+                "title": "SCS0009 Pair Within Reach",
+                "parts": [{"id": "floor", "name": "Floor", "stl": "floor.stl", "step": 1}],
+                "context_volumes": [
+                    {
+                        "name": "SCS0009 Servo",
+                        "shape": "cots_model",
+                        "model": "scs0009-servo",
+                        "position": [0.0, 0.0, 0.0],
+                        "port_checks": False,
+                    },
+                    {
+                        "name": "SCS0009 JST Board",
+                        "shape": "cots_model",
+                        "model": "scs0009-servo__jst-board",
+                        "position": [50.0, 0.0, 0.0],
+                        "port_checks": False,
+                    },
+                ],
+            }
+            mpath.write_text(json.dumps(m_ok), encoding="utf-8")
+            rep_ok = run_gate(mpath)
+            self.assertEqual(rep_ok["overall"], "PASS", json.dumps(rep_ok, indent=2))
+            by_id = {c["id"]: c for c in rep_ok["checks"]}
+            self.assertEqual(by_id["COTS-COMPANION-01"]["status"], "PASS")
+            self.assertEqual(by_id["COTS-HARNESS-01"]["status"], "PASS")
+            self.assertLessEqual(by_id["COTS-HARNESS-01"]["measured_mm"], 150.0)
+
+            # 3) Companion placed 220mm away (> 150mm) -> COTS-HARNESS-01 FAIL
+            m_far = json.loads(json.dumps(m_ok))
+            m_far["context_volumes"][1]["position"] = [220.0, 0.0, 0.0]
+            mpath.write_text(json.dumps(m_far), encoding="utf-8")
+            rep_far = run_gate(mpath)
+            self.assertEqual(rep_far["overall"], "FAIL")
+            h_chk = [c for c in rep_far["checks"] if c["id"] == "COTS-HARNESS-01"][0]
+            self.assertEqual(h_chk["status"], "FAIL")
+            self.assertGreater(h_chk["measured_mm"], 150.0)
+
+            # 4) Explicit opt-out with omit_companions + omit_reason -> PASS; without omit_reason -> FAIL
+            m_opt = json.loads(json.dumps(m_missing))
+            m_opt["context_volumes"][0]["omit_companions"] = ["scs0009-servo__jst-board"]
+            m_opt["context_volumes"][0]["omit_reason"] = "Driven directly by 6ch Bus Servo Driver Board"
+            mpath.write_text(json.dumps(m_opt), encoding="utf-8")
+            rep_opt = run_gate(mpath)
+            self.assertEqual(rep_opt["overall"], "PASS", json.dumps(rep_opt, indent=2))
+
+            m_opt["context_volumes"][0]["omit_reason"] = ""
+            mpath.write_text(json.dumps(m_opt), encoding="utf-8")
+            rep_opt_bad = run_gate(mpath)
+            self.assertEqual(rep_opt_bad["overall"], "FAIL")
+
 if __name__ == "__main__":
     unittest.main()

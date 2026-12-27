@@ -4,9 +4,11 @@
 Verifies that every COTS 3D hardware module (`.glb` referenced in `context_volumes`
 of `cockpit-manifest.json` or a standalone spec) physically fits inside the printed
 STL enclosure without:
-  - COTS-COLL-01: Real-mesh penetration or insufficient assembly clearance (< 0.3 mm)
-  - COTS-PORT-01: Blocked calibrated external port / plug corridor (e.g. USB-C, Grove)
-  - COTS-INS-01:  Assembly insertion-path undercut (fits statically but cannot drop in)
+  - COTS-COLL-01:      Real-mesh penetration or insufficient assembly clearance (< 0.3 mm)
+  - COTS-PORT-01:      Blocked calibrated external port / plug corridor (e.g. USB-C, Grove)
+  - COTS-INS-01:       Assembly insertion-path undercut (fits statically but cannot drop in)
+  - COTS-COMPANION-01: Multi-body SKU (tethered_multi_part) companion rigid-body completeness
+  - COTS-HARNESS-01:   Factory internal_harnesses straight-line reachability (<= max_length_mm)
 
 Zero heavy CAD dependencies: uses pure Python + NumPy (if available) with
 `tools/fab_models/glb_io.py` so it runs offline on any macOS/Linux/Windows host.
@@ -1096,6 +1098,7 @@ def run_gate(
             }
         )
     else:
+        placed_cots: list[dict[str, Any]] = []
         for vol in cots_vols:
             vname = str(vol.get("name") or vol.get("model") or vol.get("glb") or "cots_module")
             model_ref = str(vol.get("glb") or vol.get("model") or "")
@@ -1224,15 +1227,30 @@ def run_gate(
 
             # --- Check 2: COTS-PORT-01 (Calibrated Port Access Corridor) ---
             meta_path = glb_path.with_suffix(".meta.json")
+            meta_dict: dict[str, Any] = {}
             meta_ports: list[dict[str, Any]] = []
             if meta_path.is_file():
                 try:
-                    meta_ports = json.loads(meta_path.read_text(encoding="utf-8")).get("ports") or []
+                    meta_dict = json.loads(meta_path.read_text(encoding="utf-8"))
+                    meta_ports = meta_dict.get("ports") or []
                 except Exception:
+                    meta_dict = {}
                     meta_ports = []
 
             selected_ports = _select_ports_for_check(meta_ports, vol.get("port_checks", True))
             rot_m = _rot_matrix_deg(rot)
+            placed_cots.append(
+                {
+                    "vname": vname,
+                    "model_id": str(meta_dict.get("id") or vol.get("model") or glb_path.stem).strip(),
+                    "meta": meta_dict,
+                    "ports": meta_ports,
+                    "pos": pos,
+                    "rot_m": rot_m,
+                    "scale": scale,
+                    "vol": vol,
+                }
+            )
             active_parts = [
                 p for p in printed_parts if p["id"] not in ignore_ids and p["name"] not in ignore_ids
             ]
@@ -1268,6 +1286,148 @@ def run_gate(
                         **ins_res,
                     }
                 )
+
+        # --- Check 3b: COTS-COMPANION-01 & COTS-HARNESS-01 (Multi-Body Single-SKU Enforcement) ---
+        placed_by_model: dict[str, list[dict[str, Any]]] = {}
+        for pc in placed_cots:
+            placed_by_model.setdefault(pc["model_id"], []).append(pc)
+
+        def _world_port_xyz(pc_rec: dict[str, Any], port_name: str) -> tuple[float, float, float]:
+            want = port_name.strip().lower()
+            for pt in pc_rec["ports"]:
+                if not isinstance(pt, dict):
+                    continue
+                pid = str(pt.get("id") or "").strip().lower()
+                aliases = [str(a).strip().lower() for a in (pt.get("aliases") or [])]
+                if pid == want or want in aliases:
+                    lp = pt.get("pos_mm")
+                    if isinstance(lp, list) and len(lp) == 3:
+                        s = pc_rec["scale"]
+                        return _add(_mat_vec(pc_rec["rot_m"], (float(lp[0]) * s, float(lp[1]) * s, float(lp[2]) * s)), pc_rec["pos"])
+            return pc_rec["pos"]
+
+        for pc in placed_cots:
+            m_meta = pc["meta"]
+            if m_meta.get("assembly_type") != "tethered_multi_part":
+                continue
+            comp_ids = [str(x).strip() for x in (m_meta.get("companion_parts") or []) if str(x).strip()]
+            if not comp_ids:
+                continue
+            omit_set = {str(x).strip() for x in (pc["vol"].get("omit_companions") or []) if str(x).strip()}
+            omit_reason = str(pc["vol"].get("omit_reason") or "").strip()
+
+            for comp_id in comp_ids:
+                target_lbl = f"{pc['vname']} -> {comp_id}"
+                if comp_id in placed_by_model:
+                    checks.append(
+                        {
+                            "id": "COTS-COMPANION-01",
+                            "target": target_lbl,
+                            "status": "PASS",
+                            "measured_mm": None,
+                            "required_mm": None,
+                            "detail": f"Companion rigid body '{comp_id}' is placed in context_volumes.",
+                        }
+                    )
+                elif comp_id in omit_set:
+                    if omit_reason:
+                        checks.append(
+                            {
+                                "id": "COTS-COMPANION-01",
+                                "target": target_lbl,
+                                "status": "PASS",
+                                "measured_mm": None,
+                                "required_mm": None,
+                                "detail": f"Companion '{comp_id}' explicitly omitted ({omit_reason}).",
+                            }
+                        )
+                    else:
+                        checks.append(
+                            {
+                                "id": "COTS-COMPANION-01",
+                                "target": target_lbl,
+                                "status": "FAIL",
+                                "measured_mm": None,
+                                "required_mm": None,
+                                "detail": (
+                                    f"Companion '{comp_id}' is listed in omit_companions for '{pc['vname']}' "
+                                    "but omit_reason is empty; document why the factory companion board/module is omitted."
+                                ),
+                            }
+                        )
+                else:
+                    checks.append(
+                        {
+                            "id": "COTS-COMPANION-01",
+                            "target": target_lbl,
+                            "status": "FAIL",
+                            "measured_mm": None,
+                            "required_mm": None,
+                            "detail": (
+                                f"tethered_multi_part SKU '{pc['model_id']}' requires companion rigid body '{comp_id}' "
+                                "to be placed in context_volumes (or explicitly exempted via omit_companions + omit_reason)."
+                            ),
+                        }
+                    )
+
+            for h in (m_meta.get("internal_harnesses") or []):
+                if not isinstance(h, dict):
+                    continue
+                max_len = h.get("max_length_mm", h.get("length_mm"))
+                if not isinstance(max_len, (int, float)) or float(max_len) <= 0:
+                    continue
+                h_from = str(h.get("from") or "").strip()
+                h_to = str(h.get("to") or "").strip()
+                if not h_from and h.get("from_port"):
+                    h_from = f"{pc['model_id']}.{str(h['from_port']).strip()}"
+                if not h_to and h.get("to_part"):
+                    h_to = f"{str(h['to_part']).strip()}.{str(h.get('to_port') or 'CENTER').strip()}"
+                if "." not in h_from or "." not in h_to:
+                    continue
+                f_mod, f_port = h_from.split(".", 1)
+                t_mod, t_port = h_to.split(".", 1)
+                if f_mod != pc["model_id"] or t_mod in omit_set or t_mod not in placed_by_model:
+                    continue
+                p_from = _world_port_xyz(pc, f_port)
+                candidates = placed_by_model[t_mod]
+                best_dist = float("inf")
+                best_comp_name = t_mod
+                for cand in candidates:
+                    p_to = _world_port_xyz(cand, t_port)
+                    d_mm = math.dist(p_from, p_to)
+                    if d_mm < best_dist:
+                        best_dist = d_mm
+                        best_comp_name = cand["vname"]
+                req_max = float(max_len)
+                h_target = f"{pc['vname']}.{f_port} -> {best_comp_name}.{t_port}"
+                if best_dist > req_max + 1e-6:
+                    checks.append(
+                        {
+                            "id": "COTS-HARNESS-01",
+                            "target": h_target,
+                            "status": "FAIL",
+                            "measured_mm": round(best_dist, 2),
+                            "required_mm": round(req_max, 2),
+                            "detail": (
+                                f"Factory internal harness straight-line span {best_dist:.2f} mm exceeds "
+                                f"max_length_mm ({req_max:.1f} mm); move '{best_comp_name}' closer to '{pc['vname']}'."
+                            ),
+                        }
+                    )
+                else:
+                    checks.append(
+                        {
+                            "id": "COTS-HARNESS-01",
+                            "target": h_target,
+                            "status": "PASS",
+                            "measured_mm": round(best_dist, 2),
+                            "required_mm": round(req_max, 2),
+                            "detail": (
+                                f"Factory internal harness straight-line span {best_dist:.2f} mm <= "
+                                f"max_length_mm ({req_max:.1f} mm)."
+                            ),
+                        }
+                    )
 
         # --- Check 4: COTS-PRIM-01 (Primitive box/cylinder placeholder solid penetration) ---
         for vol in prim_vols:

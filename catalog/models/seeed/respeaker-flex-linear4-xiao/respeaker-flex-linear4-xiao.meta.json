@@ -57,7 +57,10 @@
         "core.FPC_MIC_24P",
         "mic_array.ARRAY_FPC"
       ],
-      "note": "随附 20cm FPC；展示摆位为 core 顶缘外 12mm 间隙，实际摆位自由"
+      "note": "随附 20cm FPC；展示摆位为 core 顶缘外 12mm 间隙，实际摆位自由",
+      "cable_type": "fpc_24pin",
+      "max_length_mm": 200.0,
+      "included_in_sku": true
     }
   ],
   "ports": [
@@ -183,5 +186,6 @@
     "mic_array": "2x M3 (33mm spacing, 180°)",
     "note": "孔位官方 wiki 口径；assembly 坐标未逐孔 CAD 提取，紧配前复核"
   },
-  "notes": "E2_cad_verified：core 与麦板均为 Seeed 官方 STEP（convert_model.py 归一化），合并为展示装配；XIAO ESP32S3 预焊含于 core STEP。XVF3800+TLV320AIC3104+TPA3139D2(10W 4Ω)。"
+  "notes": "E2_cad_verified：core 与麦板均为 Seeed 官方 STEP（convert_model.py 归一化），合并为展示装配；XIAO ESP32S3 预焊含于 core STEP。XVF3800+TLV320AIC3104+TPA3139D2(10W 4Ω)。",
+  "assembly_role": "primary_part"
 }

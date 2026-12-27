@@ -39,8 +39,21 @@
       0.0
     ]
   },
-  "ports": [],
+  "ports": [
+    {
+      "id": "COIL_LEADS",
+      "pos_mm": [
+        0.0,
+        -15.5,
+        0.75
+      ],
+      "axis": "-Y",
+      "kind": "wire_lead",
+      "note": "2-wire lead exit from coil edge to main board COIL_2P"
+    }
+  ],
   "mounting_holes": null,
   "compliance_status": "PASS",
-  "parent_id": "grove-125khz-rfid"
+  "parent_id": "grove-125khz-rfid",
+  "assembly_type": "tethered_multi_part"
 }

@@ -336,5 +336,23 @@ class TestPRDv05GateB(unittest.TestCase):
                     self.assertIn("焊接、烧录与首次限流通电顺序", mfg_txt)
 
 
+    def test_multi_body_sku_preflight_details_and_companion_envelope(self) -> None:
+        """MULTI-PART-01: bom_preflight surfaces companion IDs, cable limits & includes companion bbox."""
+        pf = bp.run_bom_preflight(
+            model_ids=["xiao-esp32c6", "scs0009-servo", "respeaker-flex-circular4-xiao"],
+            mode="cots-modular",
+            index_path=self.index_path,
+        )
+        phys = next(c for c in pf["checks"] if c["code"] == "PREFLIGHT-PHYS-01")
+        self.assertEqual(phys["level"], "warn")
+        self.assertIn("scs0009-servo__jst-board", phys["msg"])
+        self.assertIn("150mm", phys["msg"])
+        self.assertIn("respeaker-flex-circular4-xiao", phys["msg"])
+        self.assertIn("200mm", phys["msg"])
+        details_by_id = {d["id"]: d for d in phys["multi_body_details"]}
+        self.assertEqual(details_by_id["scs0009-servo"]["companion_parts"], ["scs0009-servo__jst-board"])
+        self.assertEqual(details_by_id["scs0009-servo"]["max_harness_mm"], 150)
+        self.assertEqual(details_by_id["respeaker-flex-circular4-xiao"]["max_harness_mm"], 200)
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,7 @@
   "sku": "109020022",
   "evidence_level": "E1_photo_proxy",
   "accuracy_class": "functional_proxy_±1.5mm",
-  "assembly_role": "standalone",
+  "assembly_role": "primary_part",
   "weight_net_g": null,
   "bbox_zup_mm": [
     42.0,
@@ -95,10 +95,11 @@
   "internal_harnesses": [
     {
       "id": "GPS_ANT_COAX",
-      "from_port": "ANT_IPEX",
-      "to_part": "grove-gps-air530__antenna",
+      "from": "grove-gps-air530.ANT_IPEX",
+      "to": "grove-gps-air530__antenna.ANT_FEED",
+      "cable_type": "coax_ipex",
       "max_length_mm": 120.0,
-      "kind": "coax_ipex"
+      "included_in_sku": true
     }
   ]
 }

@@ -91,6 +91,11 @@ def estimate_approx_envelope(
             bboxes.append((float(bb[0]), float(bb[1]), float(bb[2])))
         else:
             bboxes.append((25.0, 20.0, 10.0))
+        # Include independent companion rigid bodies (e.g. scs0009-servo__jst-board) in envelope area
+        for comp in (m.get("companion_parts") or []):
+            cbb = comp.get("bbox_zup_mm") if isinstance(comp, dict) else None
+            if isinstance(cbb, list) and len(cbb) == 3:
+                bboxes.append((float(cbb[0]), float(cbb[1]), float(cbb[2])))
 
     total_area = sum(b[0] * b[1] for b in bboxes)
     max_x = max(b[0] for b in bboxes)
@@ -330,6 +335,7 @@ def run_bom_preflight(
     active_faces: list[str] = []
     mech_outs: list[str] = []
     multi_bodies: list[str] = []
+    multi_body_details: list[dict[str, Any]] = []
     for m in resolved:
         af = m.get("active_face")
         if isinstance(af, dict) and af.get("axis"):
@@ -338,7 +344,26 @@ def run_bom_preflight(
         if isinstance(mo, list) and mo:
             mech_outs.append(f"{m['id']}({len(mo)}轴/口)")
         if m.get("multi_body"):
-            multi_bodies.append(m["id"])
+            comps = [c["id"] for c in (m.get("companion_parts") or []) if isinstance(c, dict) and c.get("id")]
+            subs = [s["id"] for s in (m.get("sub_parts") or []) if isinstance(s, dict) and s.get("id")]
+            max_lens = [
+                int(round(float(h["max_length_mm"])))
+                for h in (m.get("internal_harnesses") or [])
+                if isinstance(h, dict) and isinstance(h.get("max_length_mm"), (int, float))
+            ]
+            len_note = f", 原装线长≤{min(max_lens)}mm" if max_lens else ""
+            if comps:
+                multi_bodies.append(f"{m['id']}(+ {', '.join(comps)}{len_note})")
+            elif subs:
+                multi_bodies.append(f"{m['id']}({len(subs)}子体: {'+'.join(subs)}{len_note})")
+            else:
+                multi_bodies.append(m["id"])
+            multi_body_details.append({
+                "id": m["id"],
+                "companion_parts": comps,
+                "sub_parts": subs,
+                "max_harness_mm": min(max_lens) if max_lens else None,
+            })
 
     phys_parts: list[str] = []
     if active_faces:
@@ -346,7 +371,7 @@ def run_bom_preflight(
     if mech_outs:
         phys_parts.append(f"机械输出：{', '.join(mech_outs[:3])}")
     if multi_bodies:
-        phys_parts.append(f"多刚体 SKU（需成套装配）：{', '.join(multi_bodies)}")
+        phys_parts.append(f"多刚体 SKU（1 SKU 对应多独立刚体，需成套装配或显式声明 omit_companions）：{'；'.join(multi_bodies)}")
     checks.append({
         "code": "PREFLIGHT-PHYS-01",
         "level": "warn" if multi_bodies else "pass",
@@ -354,6 +379,7 @@ def run_bom_preflight(
         "active_faces": active_faces,
         "mechanical_outputs": mech_outs,
         "multi_body_skus": multi_bodies,
+        "multi_body_details": multi_body_details,
     })
 
     # 6. PREFLIGHT-TRUST-01: Evidence level transparency

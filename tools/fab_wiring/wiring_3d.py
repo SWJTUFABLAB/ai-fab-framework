@@ -648,11 +648,12 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
         if meta_full.get("assembly_type") != "tethered_multi_part":
             continue
         primary_slug = str(meta_full.get("id") or ldef.get("model") or "").strip()
+        omit_comps = {str(x).strip() for x in (ldef.get("omit_companions") or []) if str(x).strip()}
         slug_to_mid: dict[str, str] = {primary_slug: mid}
         p_pos = ldef.get("position_mm") or [0.0, 0.0, 0.0]
         for c_idx, comp_slug in enumerate(meta_full.get("companion_parts") or []):
             comp_slug = str(comp_slug).strip()
-            if not comp_slug:
+            if not comp_slug or comp_slug in omit_comps:
                 continue
             suffix = comp_slug.split("__", 1)[1] if "__" in comp_slug else comp_slug
             comp_mid = f"{mid}__{suffix.replace('-', '_')}"
@@ -694,20 +695,31 @@ def compile_wiring_3d(manifest: dict[str, Any]) -> dict[str, Any]:
                 continue
             h_from = str(h.get("from") or "").strip()
             h_to = str(h.get("to") or "").strip()
+            if not h_from and h.get("from_port"):
+                h_from = f"{primary_slug}.{str(h['from_port']).strip()}"
+            if not h_to and h.get("to_part"):
+                t_p = str(h["to_part"]).strip()
+                t_pt = str(h.get("to_port") or "CENTER").strip()
+                h_to = f"{t_p}.{t_pt}"
             if "." not in h_from or "." not in h_to:
                 continue
             f_part, f_port = h_from.split(".", 1)
             t_part, t_port = h_to.split(".", 1)
+            if f_part in omit_comps or t_part in omit_comps:
+                continue
             f_mid = slug_to_mid.get(f_part, f_part)
             t_mid = slug_to_mid.get(t_part, t_part)
+            if f_mid not in mod_layout_map or t_mid not in mod_layout_map:
+                continue
+            max_len_raw = h.get("max_length_mm", h.get("length_mm"))
             injected_internal_nets.append({
                 "from": f"{f_mid}.{f_port}",
                 "to": f"{t_mid}.{t_port}",
                 "kind": "uart",
-                "cable_type": str(h.get("cable_type") or "single"),
+                "cable_type": str(h.get("cable_type") or h.get("kind") or "single"),
                 "label": f"{mid} 原装线束 ({f_port} -> {t_port})",
                 "included_in_sku": bool(h.get("included_in_sku", True)),
-                "max_length_mm": float(h["max_length_mm"]) if h.get("max_length_mm") is not None else None,
+                "max_length_mm": float(max_len_raw) if isinstance(max_len_raw, (int, float)) else None,
             })
 
     wires_out: list[dict[str, Any]] = []

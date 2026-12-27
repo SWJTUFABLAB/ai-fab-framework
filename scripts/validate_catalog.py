@@ -391,6 +391,9 @@ def validate_models_catalog() -> tuple[int, int, list[str], list[str]]:
 
     calibrated_models = 0
     seen_ids: set[str] = set()
+    metas_by_id: dict[str, dict] = {}
+    meta_dirs_by_id: dict[str, Path] = {}
+    ports_by_id: dict[str, set[str]] = {}
     for idx, entry in enumerate(entries):
         if not isinstance(entry, dict):
             errors.append(f"[MODELS] Entry #{idx} is not an object")
@@ -422,6 +425,16 @@ def validate_models_catalog() -> tuple[int, int, list[str], list[str]]:
         except Exception as exc:
             errors.append(f"[MODELS] {mid} invalid meta JSON: {exc}")
             continue
+
+        metas_by_id[mid] = meta
+        meta_dirs_by_id[mid] = meta_path.parent
+        port_ids_lower: set[str] = set()
+        for p in meta.get("ports") or []:
+            if isinstance(p, dict) and p.get("id"):
+                port_ids_lower.add(str(p["id"]).strip().lower())
+                for al in p.get("aliases") or []:
+                    port_ids_lower.add(str(al).strip().lower())
+        ports_by_id[mid] = port_ids_lower
 
         # GLB-UNIT-01: Verify GLB vertex span matches mm scale (catches silent meter-vs-mm 0.001x bugs)
         if glb_path and glb_path.is_file() and isinstance(meta.get("bbox_zup_mm"), list) and len(meta["bbox_zup_mm"]) == 3:
@@ -488,6 +501,109 @@ def validate_models_catalog() -> tuple[int, int, list[str], list[str]]:
                         errors.append(f"[ACTUATOR-OUT-01] {mid} mechanical_outputs '{mo.get('id')}' invalid origin_mm (must be 3 numbers)")
                     if not _is_valid_port_axis(mo.get("axis")):
                         errors.append(f"[ACTUATOR-OUT-01] {mid} mechanical_outputs '{mo.get('id')}' invalid axis '{mo.get('axis')}'")
+
+    # MULTI-PART-01 (meta.json pass): enforce canonical tethered_multi_part graph & harnesses
+    for mid, meta in metas_by_id.items():
+        role = str(meta.get("assembly_role") or "").strip()
+        atype = str(meta.get("assembly_type") or "").strip()
+        if "__" in mid:
+            if role != "companion_part":
+                errors.append(
+                    f"[MULTI-PART-01] Companion model '{mid}' must declare assembly_role='companion_part' (got '{role or 'missing'}')."
+                )
+            parent_id = str(meta.get("parent_id") or "").strip()
+            if not parent_id or parent_id not in metas_by_id:
+                errors.append(
+                    f"[MULTI-PART-01] Companion model '{mid}' must declare valid parent_id in manifest.json (got '{parent_id or 'missing'}')."
+                )
+            else:
+                parent_comps = metas_by_id[parent_id].get("companion_parts") or []
+                if mid not in parent_comps:
+                    errors.append(
+                        f"[MULTI-PART-01] Companion model '{mid}' declares parent_id='{parent_id}', "
+                        f"but '{parent_id}' does not list '{mid}' in companion_parts."
+                    )
+            continue
+
+        if atype == "tethered_multi_part" or meta.get("companion_parts"):
+            if role != "primary_part":
+                errors.append(
+                    f"[MULTI-PART-01] Primary multi-body model '{mid}' must declare assembly_role='primary_part' (got '{role or 'missing'}')."
+                )
+            comp_parts = meta.get("companion_parts") or []
+            sub_parts = meta.get("sub_parts") or []
+            if not comp_parts and not sub_parts:
+                errors.append(
+                    f"[MULTI-PART-01] Primary multi-body model '{mid}' must declare non-empty companion_parts or sub_parts."
+                )
+            for comp_id in comp_parts:
+                cid = str(comp_id).strip()
+                if cid not in metas_by_id:
+                    errors.append(
+                        f"[MULTI-PART-01] Primary model '{mid}' references companion '{cid}' not found in manifest.json."
+                    )
+                else:
+                    c_meta = metas_by_id[cid]
+                    if str(c_meta.get("assembly_role") or "").strip() != "companion_part":
+                        errors.append(
+                            f"[MULTI-PART-01] Companion '{cid}' of '{mid}' must declare assembly_role='companion_part'."
+                        )
+                    if str(c_meta.get("parent_id") or "").strip() != mid:
+                        errors.append(
+                            f"[MULTI-PART-01] Companion '{cid}' must declare parent_id='{mid}'."
+                        )
+            for sp in sub_parts:
+                if isinstance(sp, dict) and sp.get("glb"):
+                    sp_glb = meta_dirs_by_id[mid] / str(sp["glb"])
+                    if not sp_glb.is_file():
+                        errors.append(
+                            f"[MULTI-PART-01] Primary model '{mid}' sub_part '{sp.get('id')}' missing GLB: {sp['glb']}."
+                        )
+            for h_idx, h in enumerate(meta.get("internal_harnesses") or []):
+                if not isinstance(h, dict):
+                    errors.append(f"[MULTI-PART-01] '{mid}' internal_harnesses[{h_idx}] must be an object.")
+                    continue
+                max_len = h.get("max_length_mm", h.get("length_mm"))
+                if not isinstance(max_len, (int, float)) or float(max_len) <= 0:
+                    errors.append(
+                        f"[MULTI-PART-01] '{mid}' internal_harnesses[{h_idx}] must declare positive max_length_mm."
+                    )
+                h_from = str(h.get("from") or "").strip()
+                h_to = str(h.get("to") or "").strip()
+                h_ends = h.get("ends")
+                if h_from and h_to:
+                    for ep_label, ep_val in (("from", h_from), ("to", h_to)):
+                        if "." not in ep_val:
+                            errors.append(
+                                f"[MULTI-PART-01] '{mid}' internal_harnesses[{h_idx}].{ep_label} must use '<model_id>.<port_id>' format (got '{ep_val}')."
+                            )
+                            continue
+                        ep_mod, ep_port = ep_val.split(".", 1)
+                        if ep_mod not in ports_by_id:
+                            errors.append(
+                                f"[MULTI-PART-01] '{mid}' internal_harnesses[{h_idx}].{ep_label} references unknown model '{ep_mod}'."
+                            )
+                        elif ep_port.lower() not in ports_by_id[ep_mod]:
+                            errors.append(
+                                f"[MULTI-PART-01] '{mid}' internal_harnesses[{h_idx}].{ep_label} references missing port '{ep_port}' on '{ep_mod}'."
+                            )
+                elif isinstance(h_ends, list) and len(h_ends) == 2:
+                    for ep_val in h_ends:
+                        ep_s = str(ep_val).strip()
+                        if "." not in ep_s:
+                            errors.append(
+                                f"[MULTI-PART-01] '{mid}' internal_harnesses[{h_idx}].ends entry must use '<sub_part>.<port_id>' format."
+                            )
+                            continue
+                        _, ep_port = ep_s.split(".", 1)
+                        if ep_port.lower() not in ports_by_id.get(mid, set()):
+                            errors.append(
+                                f"[MULTI-PART-01] '{mid}' internal_harnesses[{h_idx}].ends references missing port '{ep_port}' on '{mid}'."
+                            )
+                else:
+                    errors.append(
+                        f"[MULTI-PART-01] '{mid}' internal_harnesses[{h_idx}] must declare canonical 'from'/'to' (or 'ends' for embedded sub_parts)."
+                    )
 
     return len(entries), calibrated_models, errors, warnings
 

@@ -330,6 +330,44 @@ def build_index(
             "high_poly_fallback": bool(glb_tris is not None and int(glb_tris) > 8000),
         }
 
+        is_multi_body = bool(
+            ovr.get("multi_body")
+            or meta.get("assembly_type") in ("multi_body", "tethered_multi_part")
+            or cots.get("assembly_type") == "tethered_multi_part"
+            or meta.get("companion_parts")
+            or meta.get("sub_parts")
+        )
+        companion_entries: list[dict[str, Any]] = []
+        for comp_id in (meta.get("companion_parts") or []):
+            comp_id_s = str(comp_id).strip()
+            if not comp_id_s:
+                continue
+            c_mdl = model_by_id.get(comp_id_s, {})
+            c_meta = meta_by_id.get(comp_id_s, {})
+            c_bbox = c_meta.get("bbox_zup_mm") or c_mdl.get("bbox_zup_mm")
+            companion_entries.append({
+                "id": comp_id_s,
+                "name": str(c_meta.get("name") or c_mdl.get("name") or comp_id_s).strip(),
+                "bbox_zup_mm": c_bbox,
+                "active_face": c_meta.get("active_face"),
+            })
+        harnesses_out: list[dict[str, Any]] = []
+        for h in (meta.get("internal_harnesses") or []):
+            if not isinstance(h, dict):
+                continue
+            max_len = h.get("max_length_mm", h.get("length_mm"))
+            h_item: dict[str, Any] = {
+                "cable_type": str(h.get("cable_type") or h.get("kind") or "single"),
+                "max_length_mm": float(max_len) if isinstance(max_len, (int, float)) else None,
+                "included_in_sku": bool(h.get("included_in_sku", True)),
+            }
+            if h.get("from") and h.get("to"):
+                h_item["from"] = str(h["from"])
+                h_item["to"] = str(h["to"])
+            elif isinstance(h.get("ends"), list) and len(h["ends"]) == 2:
+                h_item["ends"] = [str(x) for x in h["ends"]]
+            harnesses_out.append(h_item)
+
         entry: dict[str, Any] = {
             "id": cid,
             "aliases": aliases_list,
@@ -354,7 +392,7 @@ def build_index(
             "peak_current_ma": peak_ma,
             "inductive_load": bool(ovr.get("inductive_load", False)),
             "requires_external_power": bool(ovr.get("requires_external_power", False)),
-            "multi_body": bool(ovr.get("multi_body") or meta.get("assembly_type") == "multi_body" or meta.get("companion_parts")),
+            "multi_body": is_multi_body,
             "active_face": meta.get("active_face") or cots.get("active_face"),
             "mechanical_outputs": meta.get("mechanical_outputs"),
             "pin_budget": ovr.get("pin_budget"),
@@ -363,6 +401,16 @@ def build_index(
             "reason": str(ovr.get("reason") or "").strip(),
             "curated": cid in overrides,
         }
+        if companion_entries:
+            entry["companion_parts"] = companion_entries
+        if meta.get("sub_parts"):
+            entry["sub_parts"] = [
+                {"id": str(sp.get("id") or ""), "bbox_zup_mm": sp.get("bbox_zup_mm")}
+                for sp in meta["sub_parts"]
+                if isinstance(sp, dict)
+            ]
+        if harnesses_out:
+            entry["internal_harnesses"] = harnesses_out
         modules.append(entry)
 
     # Sort deterministically: curated & highest evidence first, then id

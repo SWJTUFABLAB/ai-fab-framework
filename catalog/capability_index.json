@@ -2938,7 +2938,36 @@
       "grove_ports": null,
       "pin_cost": null,
       "reason": "飞特 6V 串口总线舵机（SKU 100067882 含舵机本体+转接板 2 刚体），支持多轴串联与角度回读",
-      "curated": true
+      "curated": true,
+      "companion_parts": [
+        {
+          "id": "scs0009-servo__jst-board",
+          "name": "FEETECH SCS0009 Companion JST Bus Interface Board",
+          "bbox_zup_mm": [
+            18.0,
+            12.0,
+            5.8
+          ],
+          "active_face": {
+            "axis": "+Z",
+            "kind": "interface_pcb_top",
+            "keep_unobstructed": false,
+            "aperture_hint_mm": [
+              18.0,
+              12.0
+            ]
+          }
+        }
+      ],
+      "internal_harnesses": [
+        {
+          "cable_type": "jst_3pin",
+          "max_length_mm": 150.0,
+          "included_in_sku": true,
+          "from": "scs0009-servo.SERVO_BUS",
+          "to": "scs0009-servo__jst-board.JST_IN"
+        }
+      ]
     },
     {
       "id": "seeeduino-lotus",
@@ -5534,7 +5563,7 @@
       "peak_current_ma": null,
       "inductive_load": false,
       "requires_external_power": false,
-      "multi_body": false,
+      "multi_body": true,
       "active_face": {
         "axis": "+Z",
         "kind": "microphone_array_pickup_face",
@@ -5546,7 +5575,36 @@
       "grove_ports": null,
       "pin_cost": null,
       "reason": "",
-      "curated": false
+      "curated": false,
+      "sub_parts": [
+        {
+          "id": "core",
+          "bbox_zup_mm": [
+            70.5,
+            54.19,
+            12.16
+          ]
+        },
+        {
+          "id": "mic_array",
+          "bbox_zup_mm": [
+            72.5,
+            72.5,
+            2.97
+          ]
+        }
+      ],
+      "internal_harnesses": [
+        {
+          "cable_type": "fpc_24pin",
+          "max_length_mm": 200.0,
+          "included_in_sku": true,
+          "ends": [
+            "core.FPC_MIC_24P",
+            "mic_array.ARRAY_FPC"
+          ]
+        }
+      ]
     },
     {
       "id": "respeaker-flex-linear4-xiao",
@@ -5617,7 +5675,7 @@
       "peak_current_ma": null,
       "inductive_load": false,
       "requires_external_power": false,
-      "multi_body": false,
+      "multi_body": true,
       "active_face": {
         "axis": "+Z",
         "kind": "microphone_array_pickup_face",
@@ -5629,7 +5687,36 @@
       "grove_ports": null,
       "pin_cost": null,
       "reason": "",
-      "curated": false
+      "curated": false,
+      "sub_parts": [
+        {
+          "id": "core",
+          "bbox_zup_mm": [
+            70.5,
+            54.19,
+            12.16
+          ]
+        },
+        {
+          "id": "mic_array",
+          "bbox_zup_mm": [
+            110,
+            11,
+            2.97
+          ]
+        }
+      ],
+      "internal_harnesses": [
+        {
+          "cable_type": "fpc_24pin",
+          "max_length_mm": 200.0,
+          "included_in_sku": true,
+          "ends": [
+            "core.FPC_MIC_24P",
+            "mic_array.ARRAY_FPC"
+          ]
+        }
+      ]
     },
     {
       "id": "reterminal-e1001-epaper",
@@ -9742,7 +9829,40 @@
       "grove_ports": null,
       "pin_cost": null,
       "reason": "",
-      "curated": false
+      "curated": false,
+      "companion_parts": [
+        {
+          "id": "grove-125khz-rfid__coil",
+          "name": "Grove 125KHz RFID - reader coil (companion)",
+          "bbox_zup_mm": [
+            46.0,
+            31.0,
+            1.5
+          ],
+          "active_face": {
+            "axis": "+Z",
+            "kind": "rfid_coil",
+            "keep_unobstructed": true,
+            "aperture_hint_mm": [
+              46.0,
+              30.0
+            ],
+            "center_xy_mm": [
+              0.0,
+              0.0
+            ]
+          }
+        }
+      ],
+      "internal_harnesses": [
+        {
+          "cable_type": "2wire",
+          "max_length_mm": 150.0,
+          "included_in_sku": true,
+          "from": "grove-125khz-rfid.COIL_2P",
+          "to": "grove-125khz-rfid__coil.COIL_LEADS"
+        }
+      ]
     },
     {
       "id": "grove-12key-touch-mpr121-v3",
@@ -11260,7 +11380,40 @@
       "grove_ports": null,
       "pin_cost": null,
       "reason": "",
-      "curated": false
+      "curated": false,
+      "companion_parts": [
+        {
+          "id": "grove-gps-air530__antenna",
+          "name": "Grove GPS Air530 - active ceramic patch antenna (companion)",
+          "bbox_zup_mm": [
+            32.0,
+            28.0,
+            5.96
+          ],
+          "active_face": {
+            "axis": "+Z",
+            "kind": "ceramic_patch_antenna",
+            "keep_unobstructed": true,
+            "aperture_hint_mm": [
+              25.0,
+              25.0
+            ],
+            "center_xy_mm": [
+              0.0,
+              0.0
+            ]
+          }
+        }
+      ],
+      "internal_harnesses": [
+        {
+          "cable_type": "coax_ipex",
+          "max_length_mm": 120.0,
+          "included_in_sku": true,
+          "from": "grove-gps-air530.ANT_IPEX",
+          "to": "grove-gps-air530__antenna.ANT_FEED"
+        }
+      ]
     },
     {
       "id": "grove-green-led",
@@ -13668,7 +13821,42 @@
       "grove_ports": null,
       "pin_cost": null,
       "reason": "",
-      "curated": false
+      "curated": false,
+      "companion_parts": [
+        {
+          "id": "grove-speaker-plus__speaker-box",
+          "name": "Grove Speaker Plus - speaker box",
+          "bbox_zup_mm": [
+            49.0,
+            37.25,
+            18.0
+          ],
+          "active_face": {
+            "kind": "speaker_cone",
+            "center_mm": [
+              0.0,
+              0.0,
+              18.0
+            ],
+            "size_mm": [
+              26.0,
+              26.0
+            ],
+            "axis": "+Z",
+            "keep_unobstructed": true,
+            "note": "喇叭出音面 +Z（银色振膜 Ø26），后腔为封闭盒体不可堵"
+          }
+        }
+      ],
+      "internal_harnesses": [
+        {
+          "cable_type": "2wire_jst2p",
+          "max_length_mm": 150.0,
+          "included_in_sku": true,
+          "from": "grove-speaker-plus.SPK_JST",
+          "to": "grove-speaker-plus__speaker-box.SPK_IN"
+        }
+      ]
     },
     {
       "id": "grove-switch-p",

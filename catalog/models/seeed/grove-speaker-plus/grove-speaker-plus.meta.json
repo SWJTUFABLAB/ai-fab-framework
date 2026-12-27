@@ -6,7 +6,7 @@
   "sku": "101020853",
   "evidence_level": "E1_photo_proxy",
   "accuracy_class": "functional_proxy_±1.5mm",
-  "assembly_role": "main_part",
+  "assembly_role": "primary_part",
   "weight_net_g": null,
   "bbox_zup_mm": [
     42.0,
@@ -94,10 +94,11 @@
   "internal_harnesses": [
     {
       "id": "SPK_LEAD",
-      "from_port": "SPK_JST",
-      "to_part": "grove-speaker-plus__speaker-box",
-      "to_port": "SPK_IN",
-      "length_mm": 150,
+      "from": "grove-speaker-plus.SPK_JST",
+      "to": "grove-speaker-plus__speaker-box.SPK_IN",
+      "cable_type": "2wire_jst2p",
+      "max_length_mm": 150.0,
+      "included_in_sku": true,
       "conductors": 2,
       "note": "红黑并线+JST2.0，长度照片估读；可换喇叭设计"
     }

@@ -6,7 +6,7 @@
   "sku": "101020853",
   "evidence_level": "E1_photo_proxy",
   "accuracy_class": "functional_proxy_±1.5mm",
-  "assembly_role": "sub_part",
+  "assembly_role": "companion_part",
   "weight_net_g": null,
   "bbox_zup_mm": [
     49.0,

@@ -39,8 +39,21 @@
       0.0
     ]
   },
-  "ports": [],
+  "ports": [
+    {
+      "id": "ANT_FEED",
+      "pos_mm": [
+        0.0,
+        -14.0,
+        2.0
+      ],
+      "axis": "-Y",
+      "kind": "coax_ipex",
+      "note": "IPEX coax feed exit from ceramic patch antenna base"
+    }
+  ],
   "mounting_holes": null,
   "compliance_status": "PASS",
-  "parent_id": "grove-gps-air530"
+  "parent_id": "grove-gps-air530",
+  "assembly_type": "tethered_multi_part"
 }

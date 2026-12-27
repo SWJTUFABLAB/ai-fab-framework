@@ -350,5 +350,52 @@ class TestWiring3D(unittest.TestCase):
         self.assertEqual(w3d_far["qa"]["harness_reach_warning_count"], 1)
 
 
+    def test_all_companion_multi_body_skus_expand_and_respect_omit_companions(self) -> None:
+        for slug, comp_slug, max_len in (
+            ("grove-speaker-plus", "grove-speaker-plus__speaker-box", 150.0),
+            ("grove-125khz-rfid", "grove-125khz-rfid__coil", 150.0),
+            ("grove-gps-air530", "grove-gps-air530__antenna", 120.0),
+        ):
+            manifest = {
+                "title": f"{slug} Multi-Part Test",
+                "mcu": {"id": "mcu", "name": "XIAO ESP32-C6", "model": "xiao-esp32c6"},
+                "right_modules": [{"id": "mod1", "name": slug, "model": slug}],
+                "nets": [],
+                "layout_3d": {
+                    "modules": {
+                        "mcu": {"model": "xiao-esp32c6", "position_mm": [0, 0, 0]},
+                        "mod1": {"model": slug, "position_mm": [50, 0, 0]},
+                    }
+                },
+            }
+            w3d = compile_wiring_3d(manifest)
+            comps = [m for m in w3d["modules"] if m["role"] == "companion_part"]
+            self.assertEqual(len(comps), 1, f"{slug} should auto-expand 1 companion")
+            self.assertEqual(comps[0]["model"], comp_slug)
+            internal_wires = [w for w in w3d["wires"] if w.get("included_in_sku")]
+            self.assertEqual(len(internal_wires), 1, f"{slug} should route 1 internal harness")
+            self.assertEqual(internal_wires[0]["max_length_mm"], max_len)
+
+        # omit_companions suppresses auto-expansion & internal harness
+        omit_manifest = {
+            "title": "SCS0009 Omit Companion Test",
+            "mcu": {"id": "mcu", "name": "XIAO ESP32-C6", "model": "xiao-esp32c6"},
+            "right_modules": [{"id": "servo1", "name": "SCS0009", "model": "scs0009-servo"}],
+            "nets": [],
+            "layout_3d": {
+                "modules": {
+                    "mcu": {"model": "xiao-esp32c6", "position_mm": [0, 0, 0]},
+                    "servo1": {
+                        "model": "scs0009-servo",
+                        "position_mm": [50, 0, 0],
+                        "omit_companions": ["scs0009-servo__jst-board"],
+                    },
+                }
+            },
+        }
+        w3d_omit = compile_wiring_3d(omit_manifest)
+        self.assertEqual([m for m in w3d_omit["modules"] if m["role"] == "companion_part"], [])
+        self.assertEqual([w for w in w3d_omit["wires"] if w.get("included_in_sku")], [])
+
 if __name__ == "__main__":
     unittest.main()
