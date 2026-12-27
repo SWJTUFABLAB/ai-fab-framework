@@ -65,7 +65,7 @@
 |---|---|---|
 | **10 套垂类工程域包** | `knowledge/domains/` + `catalog/<domain>/` + 专用门禁 | 覆盖 **电源锂电、激光护罩、桌面 IoT、微型无人机、传动机构、声学音频、光学透光、户外防雨、CNC 铣削夹具、高功率散热**，将领域物理红线（如推重比、干湿围堰、透波窗厚、散热通道）编码为可执行规则 |
 | **41 张实证避坑经验卡 & 5 篇阶段复盘** | `knowledge/lessons/LSN-0001~0041`、`knowledge/reviews/REVIEW-0001~0005` | 全部源于真实项目与人机盲测对标（如 KiCad 9 `ZONE_FILLER` 防段错误、非凸环形放样防封盘、有机外壳+参数化内胆混合管线 `LSN-0033`、激光 SVG 真几何门禁与 2D→3D 单源拼板驾驶舱 `LSN-0034~0035`、激光效果图→3D 切片三轨路由 `LSN-0036`），并配套项目级 `log/pitfalls.yaml` 活体账本持续回流 |
-| **28 篇前沿调研卡 & Fab Academy 三届案例收割** | `research/RES-0001~0028`、`knowledge/harvest/`（2024–2026） | 跟踪并本地实测 AI+CAD/EDA 前沿管线（轮廓保真、Sculta Rust B-Rep、双引擎 PCB、有机外壳混合管线 `RES-0020`、激光切割结构谱系与 Fab Academy 收割 `RES-0021`、xTool 多光源/HPI 计算制造与光学热安全工艺 `RES-0022`、3D→2D 激光切片开源仓库与三轨路由 `RES-0023`、创客传动原语与单源运动学 Schema `RES-0024`），同时拆解 Fab Academy 2024–2026 人类学员真实作品，把“人类作者赢在哪”转化为硬门禁 |
+| **29 篇前沿调研卡 & Fab Academy 三届案例收割** | `research/RES-0001~0029`、`knowledge/harvest/`（2024–2026） | 跟踪并本地实测 AI+CAD/EDA 前沿管线（轮廓保真、Sculta Rust B-Rep、双引擎 PCB、有机外壳混合管线 `RES-0020`、激光切割结构谱系与 Fab Academy 收割 `RES-0021`、xTool 多光源/HPI 计算制造与光学热安全工艺 `RES-0022`、3D→2D 激光切片开源仓库与三轨路由 `RES-0023`、创客传动原语与单源运动学 Schema `RES-0024`），同时拆解 Fab Academy 2024–2026 人类学员真实作品，把“人类作者赢在哪”转化为硬门禁 |
 | **278 张实测 COTS 卡 & 211 款 3D 实模** | `catalog/seeed-cots/`、`catalog/models/`、`catalog/capability_index.json` | 标注 `E0–E3` 证据等级、真实孔距与实验室 3D 打印/激光公差基线；211 款归一化多材质 `.glb` 实模（181 款内置标定接口坐标、865 个已核验接口；`calibrate_ports` 211/211 PASS）与能力索引 v1.1（238 款规范模块）支撑 Stage 0 主动发现、真实网格碰撞/插拔门禁与 2D/3D 物理接线同源生成 |
 
 ---
@@ -200,7 +200,7 @@ AI 时代最稀缺的不是“更会聊天的模型”，而是**一线教师用
 ├── evals/                # Fab Academy 影子盲测题库与自动评分裁判脚本
 ├── projects/             # 端到端数字制造标杆项目（Project 01 机械含羞草全套日志与制造包）
 ├── knowledge/            # 41 条实证经验卡（LSN-0001~0041）、5 篇阶段复盘（REVIEW-0001~0005）、10 套域包与 Fab Academy 2024–2026 收割
-├── research/             # 前沿 AI + EDA/CAD 调研证据卡（RES-0001~0028）
+├── research/             # 前沿 AI + EDA/CAD 调研证据卡（RES-0001~0029）
 ├── skills/               # Fab Academy 2026 能力骨架与技能点卡片
 ├── context/              # 柴火实验室设备、材料与板厂工艺基线（Lab Profile）
 ├── docs/                 # 上手指南、教师演示节奏卡与系统架构文档（ARCH v0.3）

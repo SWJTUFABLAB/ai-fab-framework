@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for tools/fab_cad/export_multicolor_3mf.py (RES-0028)."""
+"""Unit tests for tools/fab_cad/export_multicolor_3mf.py (RES-0028 & RES-0029)."""
 
 from __future__ import annotations
 
@@ -13,10 +13,12 @@ from pathlib import Path
 
 from tools.fab_cad.export_multicolor_3mf import (
     BAMBU_A1_AMS_LITE_DEFAULT,
+    PRINTER_PRESETS,
     PrinterProfile,
     SpoolSlot,
     estimate_ams_cost,
     export_multicolor_3mf,
+    get_printer_profile,
     read_stl_mesh,
     recommend_multicolor_strategy,
 )
@@ -29,12 +31,12 @@ def _write_box_binary_stl(path: Path, x0: float, y0: float, z0: float, x1: float
         (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1),
     ]
     tris = [
-        (0, 2, 1), (0, 3, 2),  # bottom
-        (4, 5, 6), (4, 6, 7),  # top
-        (0, 1, 5), (0, 5, 4),  # front
-        (2, 3, 7), (2, 7, 6),  # back
-        (0, 4, 7), (0, 7, 3),  # left
-        (1, 2, 6), (1, 6, 5),  # right
+        (0, 2, 1), (0, 3, 2),
+        (4, 5, 6), (4, 6, 7),
+        (0, 1, 5), (0, 5, 4),
+        (2, 3, 7), (2, 7, 6),
+        (0, 4, 7), (0, 7, 3),
+        (1, 2, 6), (1, 6, 5),
     ]
     buf = bytearray(b"Box STL".ljust(80, b" "))
     buf += struct.pack("<I", len(tris))
@@ -53,7 +55,6 @@ class TestMulticolor3MFExporter(unittest.TestCase):
             stl_base = root / "base.stl"
             stl_inlay = root / "inlay_blue.stl"
             _write_box_binary_stl(stl_base, 0, 0, 0, 100, 50, 10)
-            # Inlay sits cleanly on top/side without dropping independently to Z=0
             _write_box_binary_stl(stl_inlay, 10, 10, 10, 40, 30, 10.8)
 
             p_base = read_stl_mesh(stl_base, name="Sword_Base & Frame", extruder=1)
@@ -84,7 +85,6 @@ class TestMulticolor3MFExporter(unittest.TestCase):
                     },
                 )
 
-                # Verify 3D/3dmodel.model has unit=millimeter and ONE <build><item> assembly
                 model_root = ET.fromstring(zf.read("3D/3dmodel.model"))
                 self.assertEqual(model_root.attrib.get("unit"), "millimeter")
                 ns = {"m": "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"}
@@ -92,24 +92,71 @@ class TestMulticolor3MFExporter(unittest.TestCase):
                 self.assertEqual(len(build_items), 1)
                 self.assertEqual(build_items[0].attrib["objectid"], "4")
 
-                # Verify Metadata/model_settings.config 1-based extruders & XML escaping
                 ms_root = ET.fromstring(zf.read("Metadata/model_settings.config"))
                 parts = ms_root.findall("./object/part")
                 self.assertEqual(len(parts), 2)
-                ext_vals = [
-                    p.find("./metadata[@key='extruder']").attrib["value"]
-                    for p in parts
-                ]
+                ext_vals = [p.find("./metadata[@key='extruder']").attrib["value"] for p in parts]
                 self.assertEqual(ext_vals, ["1", "3"])
 
-                # Verify Metadata/project_settings.config 0-based arrays
                 proj = json.loads(zf.read("Metadata/project_settings.config").decode("utf-8"))
                 self.assertEqual(proj["printer_model"], "Bambu Lab A1")
                 self.assertEqual(len(proj["filament_colour"]), 4)
                 self.assertEqual(proj["filament_colour"][2], "#33A8FF")
 
+    def test_dual_dialect_export_includes_prusaslicer_metadata(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            stl_a = root / "a.stl"
+            stl_b = root / "b.stl"
+            _write_box_binary_stl(stl_a, 0, 0, 0, 20, 20, 5)
+            _write_box_binary_stl(stl_b, 0, 0, 5, 20, 20, 10)
+            out_3mf = root / "core_one.3mf"
+
+            prof = get_printer_profile("core-one")
+            res = export_multicolor_3mf(
+                [read_stl_mesh(stl_a, name="A", extruder=1), read_stl_mesh(stl_b, name="B", extruder=2)],
+                out_3mf,
+                profile=prof,
+            )
+            self.assertEqual(res["three_mf_dialect"], "dual")
+            with zipfile.ZipFile(out_3mf, "r") as zf:
+                self.assertIn("Metadata/model_settings.config", zf.namelist())
+                self.assertIn("Metadata/Slic3r_PE_model.config", zf.namelist())
+                slic3r_root = ET.fromstring(zf.read("Metadata/Slic3r_PE_model.config"))
+                vols = slic3r_root.findall("./object/volume")
+                self.assertEqual(len(vols), 2)
+                self.assertEqual(vols[1].find("./metadata[@key='extruder']").attrib["value"], "2")
+
+    def test_printer_presets_catalog_and_aliases(self) -> None:
+        self.assertGreaterEqual(len(PRINTER_PRESETS), 20)
+        self.assertEqual(get_printer_profile("a1").printer_model, "Bambu Lab A1")
+        self.assertEqual(get_printer_profile("h3c").pause_gcode, "M400 U1")
+        self.assertEqual(get_printer_profile("ad5x").pause_gcode, "M25")
+        self.assertEqual(get_printer_profile("k2-plus").pause_gcode, "PAUSE")
+        self.assertEqual(get_printer_profile("cc2").pause_gcode, "M600")
+        self.assertEqual(get_printer_profile("u1").multicolor_capability, "toolchanger")
+
+    def test_h2d_dual_nozzle_overlap_ceiling_and_two_color_routing(self) -> None:
+        h2d = get_printer_profile("h2d")
+        # 310 mm X exceeds 300 mm dual-nozzle overlap -> physical_split
+        too_wide = recommend_multicolor_strategy(
+            h2d, num_colors=2, part_xyz_mm=(310.0, 200.0, 20.0), model_mass_g=150.0
+        )
+        self.assertEqual(too_wide.strategy, "physical_split")
+        # 280 mm X fits dual-nozzle overlap -> multi_nozzle low-waste route
+        fits = recommend_multicolor_strategy(
+            h2d, num_colors=2, part_xyz_mm=(280.0, 200.0, 20.0), model_mass_g=150.0
+        )
+        self.assertEqual(fits.strategy, "multi_nozzle")
+
+    def test_open_frame_printer_warns_on_abs_material(self) -> None:
+        a1 = get_printer_profile("a1")
+        rec = recommend_multicolor_strategy(
+            a1, num_colors=2, part_xyz_mm=(100.0, 100.0, 20.0), model_mass_g=50.0, material="ABS"
+        )
+        self.assertTrue(any("ABS" in w for w in rec.warnings))
+
     def test_ams_cost_model_pixel_sword_worked_example(self) -> None:
-        # 240x240x26 mm 4-color pixel sword: 0.6 mm (3 layers) face-down vs 4.0 mm (20 layers) relief
         flush = estimate_ams_cost(colored_layers=3, colors_per_layer=4, purge_multiplier=0.6, model_mass_g=214.0)
         relief = estimate_ams_cost(colored_layers=20, colors_per_layer=4, purge_multiplier=0.6, model_mass_g=214.0)
         self.assertEqual(flush.total_swaps, 9)
@@ -155,16 +202,17 @@ class TestMulticolor3MFExporter(unittest.TestCase):
         self.assertEqual(rec.strategy, "physical_split")
         self.assertGreater(rec.cost_estimate.total_swaps, 150)
 
-    def test_strategy_router_z_only_routes_to_m400_layer_swap(self) -> None:
-        mono_a1 = PrinterProfile(multicolor_capability="none", max_slots=1, spools=(SpoolSlot(slot=1),))
+    def test_strategy_router_z_only_routes_to_firmware_pause_code(self) -> None:
+        ad5x = get_printer_profile("ad5x")
         rec = recommend_multicolor_strategy(
-            mono_a1,
+            ad5x,
             num_colors=3,
             part_xyz_mm=(80.0, 80.0, 12.0),
             model_mass_g=40.0,
             colors_strictly_by_z=True,
         )
         self.assertEqual(rec.strategy, "m400_layer_swap")
+        self.assertEqual(rec.pause_gcode, "M25")
         self.assertEqual(rec.cost_estimate.total_swaps, 2)
 
 

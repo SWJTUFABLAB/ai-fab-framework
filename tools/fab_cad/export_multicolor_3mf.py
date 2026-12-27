@@ -1,27 +1,26 @@
 #!/usr/bin/env python3
-"""Zero-Dependency Multi-Color `.3mf` Assembly Exporter & Print Strategy Router (RES-0028).
+"""Zero-Dependency Multi-Color `.3mf` Assembly Exporter, Printer Preset Catalog & Strategy Router (RES-0028 / RES-0029).
 
 Provides three deterministic Stage 0 / Stage 3 capabilities using Python stdlib only:
-  1. `PrinterProfile` & `SpoolSlot`: Stage 0 printer capability & loaded-spool schema
-     (1-based slot indexing matching Bambu Studio / OrcaSlicer `model_settings.config`).
-  2. `estimate_ams_cost()` & `recommend_multicolor_strategy()`: Quantitative AMS / AMS lite
-     swap-time & purge-waste model + deterministic multi-color FDM routing tree
-     (`face_down_flush`, `m400_layer_swap`, `relief_2_5d`, `physical_split`, `multi_nozzle`).
+  1. `PrinterProfile`, `SpoolSlot` & `PRINTER_PRESETS` (18 mainstream & 2025-2026 printers across
+     Bambu Lab, Prusa, Creality, Anycubic, QIDI, Flashforge, Elegoo, Snapmaker, Voron, Sovol)
+     with `get_printer_profile()` alias resolution.
+  2. `estimate_ams_cost()` & `recommend_multicolor_strategy()`: Quantitative single-nozzle /
+     dual-nozzle / toolchanger cost model + deterministic multi-color FDM routing tree
+     (`face_down_flush`, `m400_layer_swap`, `relief_2_5d`, `ams_3d_multicolor`,
+     `physical_split`, `multi_nozzle`), dual-nozzle overlap checking (e.g. H2D 300 mm X),
+     open-frame engineering material guards, and accurate per-firmware pause G-code
+     (`M400 U1`, `M25`, `PAUSE`, `M600`).
   3. `export_multicolor_3mf()`: Packs multiple co-registered watertight STL meshes into a
-     single Bambu Studio / OrcaSlicer multi-part assembly `.3mf` (inline `<mesh>` objects
-     inside one `<components>` assembly + single `<build><item>` so parts never drop to Z=0
-     or scatter on auto-arrange, 1-based `extruder` in `Metadata/model_settings.config`,
-     0-based `filament_colour` in `Metadata/project_settings.config`, plus Core 3MF
-     `<m:basematerials>` fallback).
+     single multi-part assembly `.3mf` with inline `<mesh>` objects, single `<build><item>`,
+     `Metadata/model_settings.config` (`bambu_bbs` family: Bambu/Orca/Creality/Anycubic/QIDI/
+     Flashforge/Elegoo/Snapmaker) and optional `Metadata/Slic3r_PE_model.config`
+     (`prusa_slic3rpe` / `dual` dialect for PrusaSlicer).
 
 Usage:
-    python3 tools/fab_cad/export_multicolor_3mf.py \
-        --out sword.3mf \
-        --part base=base.stl:1 \
-        --part blue=inlay_blue.stl:3 \
-        --part white=inlay_white.stl:4 \
-        --printer "Bambu Lab A1" \
-        --colors "#111111,#888888,#2288FF,#F4F6FA"
+    python3 tools/fab_cad/export_multicolor_3mf.py list-printers
+    python3 tools/fab_cad/export_multicolor_3mf.py recommend --preset h2d --colors 4 --size 240,240,26 --mass-g 214
+    python3 tools/fab_cad/export_multicolor_3mf.py export --preset a1 --out sword.3mf --part base=base.stl:1 --part blue=blue.stl:3
 """
 
 from __future__ import annotations
@@ -30,7 +29,6 @@ import argparse
 import json
 import math
 import struct
-import sys
 import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -44,7 +42,11 @@ MATERIAL_DENSITY_G_CM3: dict[str, float] = {
     "ABS": 1.04,
     "ASA": 1.07,
     "TPU": 1.21,
+    "PA": 1.14,
+    "PC": 1.20,
 }
+
+ENCLOSURE_REQUIRED_MATERIALS = frozenset({"ABS", "ASA", "PA", "PA-CF", "PAHT-CF", "PPA-CF", "PC", "PPS", "PPS-CF"})
 
 # Representative transition purge volumes (mm^3) at multiplier 1.00 (RES-0028 §3.1)
 DEFAULT_AVG_FLUSH_MM3_PER_SWAP = 392.0
@@ -53,7 +55,7 @@ DEFAULT_PRIME_VOLUME_MM3_PER_SWAP = 45.0
 
 @dataclass(frozen=True)
 class SpoolSlot:
-    """1-based physical spool slot on an AMS / AMS lite / MMU / toolchanger."""
+    """1-based physical spool slot on an AMS / AMS lite / CFS / ACE / QIDI Box / MMU / toolchanger."""
 
     slot: int  # 1-based: 1..N
     material: str = "PLA"
@@ -72,34 +74,401 @@ class SpoolSlot:
         return "#CCCCCC"
 
 
+DEFAULT_4COLOR_SPOOLS: tuple[SpoolSlot, ...] = (
+    SpoolSlot(slot=1, material="PLA", color_hex="#181818", opacity="opaque", name="Black"),
+    SpoolSlot(slot=2, material="PLA", color_hex="#8E949E", opacity="opaque", name="Grey"),
+    SpoolSlot(slot=3, material="PLA", color_hex="#33A8FF", opacity="translucent", name="Translucent Blue"),
+    SpoolSlot(slot=4, material="PLA", color_hex="#F2F6FA", opacity="translucent", name="Translucent White"),
+)
+
+
 @dataclass(frozen=True)
 class PrinterProfile:
-    """Minimal-but-complete Stage 0 3D printer capability profile (RES-0028 §5.2)."""
+    """Minimal-but-complete Stage 0 3D printer capability profile (RES-0028 & RES-0029)."""
 
     printer_model: str = "Bambu Lab A1"
     printer_variant: str = "0.4"
+    brand: str = "Bambu Lab"
+    kinematics: str = "bed_slinger"  # bed_slinger | corexy
+    enclosed: bool = False
+    active_chamber_temp_c: int = 0  # 0 = passive or open
     bed_xyz_mm: tuple[float, float, float] = (256.0, 256.0, 256.0)
+    dual_nozzle_bed_xyz_mm: tuple[float, float, float] | None = None
     nozzle_mm: float = 0.4
     build_plate: str = "textured_pei"  # textured_pei | smooth_pei | cool_plate
-    multicolor_capability: str = "ams_lite_4"  # none | manual_m600 | ams_lite_4 | ams_4 | ams_multi | mmu | toolchanger
+    multicolor_capability: str = "ams_lite_4"  # none | manual_m600 | ams_lite_4 | ams_4 | ams_multi | cfs | ace_pro | qidi_box | ifs_4 | canvas_4 | mmu3 | mmu_diy | dual_nozzle | toolchanger
     max_slots: int = 4
-    slicer_preference: str = "bambu"  # bambu | orca | prusa
+    slicer_preference: str = "bambu"  # bambu | orca | prusa | creality | anycubic | qidi | elegoo | flashforge | snapmaker
+    three_mf_dialect: str = "bambu_bbs"  # bambu_bbs | prusa_slic3rpe | dual
+    pause_gcode: str = "M400 U1"  # M400 U1 | M600 | M25 | PAUSE
     purge_multiplier: float = 0.7
     swap_time_sec: float = 60.0
-    spools: tuple[SpoolSlot, ...] = (
-        SpoolSlot(slot=1, material="PLA", color_hex="#181818", opacity="opaque", name="Black"),
-        SpoolSlot(slot=2, material="PLA", color_hex="#8E949E", opacity="opaque", name="Grey"),
-        SpoolSlot(slot=3, material="PLA", color_hex="#33A8FF", opacity="translucent", name="Translucent Blue"),
-        SpoolSlot(slot=4, material="PLA", color_hex="#F2F6FA", opacity="translucent", name="Translucent White"),
+    exclusion_note: str = ""
+    spools: tuple[SpoolSlot, ...] = DEFAULT_4COLOR_SPOOLS
+
+
+# ---------------------------------------------------------------------------
+# 2025-2026 Mainstream & Popular 3D Printer Preset Catalog (RES-0029)
+# ---------------------------------------------------------------------------
+
+PRINTER_PRESETS: dict[str, PrinterProfile] = {
+    "bambu-a1-mini": PrinterProfile(
+        printer_model="Bambu Lab A1 mini",
+        brand="Bambu Lab",
+        kinematics="bed_slinger",
+        enclosed=False,
+        bed_xyz_mm=(180.0, 180.0, 180.0),
+        multicolor_capability="ams_lite_4",
+        max_slots=4,
+        slicer_preference="bambu",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="M400 U1",
+        swap_time_sec=60.0,
+        exclusion_note="AMS lite open-air spools; 80 C bed cap (PLA/PETG/TPU only).",
+    ),
+    "bambu-a1": PrinterProfile(
+        printer_model="Bambu Lab A1",
+        brand="Bambu Lab",
+        kinematics="bed_slinger",
+        enclosed=False,
+        bed_xyz_mm=(256.0, 256.0, 256.0),
+        multicolor_capability="ams_lite_4",
+        max_slots=4,
+        slicer_preference="bambu",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="M400 U1",
+        swap_time_sec=60.0,
+        exclusion_note="AMS lite open-air spools; 1 AMS lite ceiling (4 slots max).",
+    ),
+    "bambu-p1s": PrinterProfile(
+        printer_model="Bambu Lab P1S",
+        brand="Bambu Lab",
+        kinematics="corexy",
+        enclosed=True,
+        bed_xyz_mm=(256.0, 256.0, 256.0),
+        multicolor_capability="ams_multi",
+        max_slots=16,
+        slicer_preference="bambu",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="M400 U1",
+        swap_time_sec=90.0,
+        exclusion_note="Front-left 18x28 mm cutter exclusion zone; passive enclosure.",
+    ),
+    "bambu-p2s": PrinterProfile(
+        printer_model="Bambu Lab P2S",
+        brand="Bambu Lab",
+        kinematics="corexy",
+        enclosed=True,
+        bed_xyz_mm=(256.0, 256.0, 256.0),
+        multicolor_capability="ams_multi",
+        max_slots=20,
+        slicer_preference="bambu",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="M400 U1",
+        swap_time_sec=75.0,
+        exclusion_note="Stock hardened steel nozzle; up to 4x AMS 2 Pro + 4x AMS HT (20 slots).",
+    ),
+    "bambu-h2d": PrinterProfile(
+        printer_model="Bambu Lab H2D",
+        brand="Bambu Lab",
+        kinematics="corexy",
+        enclosed=True,
+        active_chamber_temp_c=65,
+        bed_xyz_mm=(325.0, 320.0, 325.0),
+        dual_nozzle_bed_xyz_mm=(300.0, 320.0, 320.0),
+        multicolor_capability="dual_nozzle",
+        max_slots=16,
+        slicer_preference="bambu",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="M400 U1",
+        swap_time_sec=18.0,
+        exclusion_note="Dual-nozzle overlap zone is 300x320x320 mm (conservative Z); 65 C active chamber.",
+    ),
+    "bambu-h2c": PrinterProfile(
+        printer_model="Bambu Lab H2C",
+        brand="Bambu Lab",
+        kinematics="corexy",
+        enclosed=True,
+        active_chamber_temp_c=65,
+        bed_xyz_mm=(325.0, 320.0, 325.0),
+        dual_nozzle_bed_xyz_mm=(300.0, 320.0, 325.0),
+        multicolor_capability="toolchanger",
+        max_slots=7,
+        slicer_preference="bambu",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="M400 U1",
+        swap_time_sec=40.0,
+        exclusion_note="Vortek 7-nozzle hotend swap rack (right X=305 mm); minimal purge within rack.",
+    ),
+    "bambu-h3c": PrinterProfile(
+        printer_model="Bambu Lab H3C",
+        brand="Bambu Lab",
+        kinematics="corexy",
+        enclosed=True,
+        active_chamber_temp_c=65,
+        bed_xyz_mm=(330.0, 320.0, 325.0),
+        multicolor_capability="toolchanger",
+        max_slots=9,
+        slicer_preference="bambu",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="M400 U1",
+        swap_time_sec=6.0,
+        exclusion_note="Swaptek 9-toolhead changer (3.4 s swap / ~0.038 g purge); slot 8 ships 2.85 mm TPU tool.",
+    ),
+    "prusa-mk4s-mmu3": PrinterProfile(
+        printer_model="Original Prusa MK4S MMU3",
+        brand="Prusa Research",
+        kinematics="bed_slinger",
+        enclosed=False,
+        bed_xyz_mm=(250.0, 210.0, 220.0),
+        multicolor_capability="mmu3",
+        max_slots=5,
+        slicer_preference="prusa",
+        three_mf_dialect="dual",
+        pause_gcode="M600",
+        purge_multiplier=0.5,
+        swap_time_sec=45.0,
+        exclusion_note="Uses PrusaSlicer Slic3r_PE_model.config; standard nozzle preferred over HF for MMU3 tip-forming.",
+    ),
+    "prusa-core-one-indx": PrinterProfile(
+        printer_model="Prusa CORE One+ INDX",
+        brand="Prusa Research",
+        kinematics="corexy",
+        enclosed=True,
+        active_chamber_temp_c=55,
+        bed_xyz_mm=(250.0, 220.0, 270.0),
+        multicolor_capability="toolchanger",
+        max_slots=8,
+        slicer_preference="prusa",
+        three_mf_dialect="dual",
+        pause_gcode="M600",
+        swap_time_sec=14.0,
+        exclusion_note="Bondtech INDX 4/8 passive induction nozzles (~12-14 s swap, near-zero purge); 55 C active chamber.",
+    ),
+    "prusa-xl-5": PrinterProfile(
+        printer_model="Original Prusa XL 5-Head",
+        brand="Prusa Research",
+        kinematics="corexy",
+        enclosed=False,
+        bed_xyz_mm=(360.0, 360.0, 360.0),
+        multicolor_capability="toolchanger",
+        max_slots=5,
+        slicer_preference="prusa",
+        three_mf_dialect="dual",
+        pause_gcode="M600",
+        swap_time_sec=10.0,
+        exclusion_note="5 independent Nextruder toolheads (~10 s swap, zero cross-contamination); optional enclosure for ABS/PC.",
+    ),
+    "creality-k2-plus": PrinterProfile(
+        printer_model="Creality K2 Plus",
+        brand="Creality",
+        kinematics="corexy",
+        enclosed=True,
+        active_chamber_temp_c=60,
+        bed_xyz_mm=(350.0, 350.0, 350.0),
+        multicolor_capability="cfs",
+        max_slots=16,
+        slicer_preference="creality",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="PAUSE",
+        swap_time_sec=75.0,
+        exclusion_note="CFS/CFS 2 (no TPU in CFS; CFS 2 rigid plastic spools only); 60 C active chamber.",
+    ),
+    "creality-hi": PrinterProfile(
+        printer_model="Creality Hi Combo",
+        brand="Creality",
+        kinematics="bed_slinger",
+        enclosed=False,
+        bed_xyz_mm=(260.0, 260.0, 300.0),
+        multicolor_capability="cfs",
+        max_slots=16,
+        slicer_preference="creality",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="PAUSE",
+        swap_time_sec=75.0,
+        exclusion_note="Open-frame bed-slinger with CFS (no TPU in CFS; no CFS 2 support).",
+    ),
+    "anycubic-kobra-3-v2": PrinterProfile(
+        printer_model="Anycubic Kobra 3 V2",
+        brand="Anycubic",
+        kinematics="bed_slinger",
+        enclosed=False,
+        bed_xyz_mm=(255.0, 255.0, 260.0),
+        multicolor_capability="ace_pro",
+        max_slots=8,
+        slicer_preference="anycubic",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="M600",
+        swap_time_sec=56.0,
+        exclusion_note="ACE Pro / ACE 2 Pro active drying (55-65 C); external spool required for soft TPU.",
+    ),
+    "anycubic-kobra-s1": PrinterProfile(
+        printer_model="Anycubic Kobra S1 Combo",
+        brand="Anycubic",
+        kinematics="corexy",
+        enclosed=True,
+        bed_xyz_mm=(250.0, 250.0, 250.0),
+        multicolor_capability="ace_pro",
+        max_slots=8,
+        slicer_preference="anycubic",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="M600",
+        swap_time_sec=56.0,
+        exclusion_note="Passive enclosure (open door for PLA); ACE Pro / ACE 2 Pro active drying.",
+    ),
+    "qidi-q2": PrinterProfile(
+        printer_model="QIDI Q2",
+        brand="QIDI Tech",
+        kinematics="corexy",
+        enclosed=True,
+        active_chamber_temp_c=65,
+        bed_xyz_mm=(270.0, 270.0, 256.0),
+        multicolor_capability="qidi_box",
+        max_slots=16,
+        slicer_preference="qidi",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="PAUSE",
+        swap_time_sec=65.0,
+        exclusion_note="QIDI Box 65 C active drying (no cardboard spools, no TPU in Box); 370 C nozzle + 65 C chamber.",
+    ),
+    "qidi-max4": PrinterProfile(
+        printer_model="QIDI Max4",
+        brand="QIDI Tech",
+        kinematics="corexy",
+        enclosed=True,
+        active_chamber_temp_c=65,
+        bed_xyz_mm=(390.0, 390.0, 340.0),
+        multicolor_capability="qidi_box",
+        max_slots=16,
+        slicer_preference="qidi",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="PAUSE",
+        swap_time_sec=65.0,
+        exclusion_note="390x390x340 mm engineering-grade chamber; QIDI Box swaps are slow (~60-70 s) for heavy multicolor PLA.",
+    ),
+    "flashforge-ad5x": PrinterProfile(
+        printer_model="Flashforge AD5X",
+        brand="Flashforge",
+        kinematics="corexy",
+        enclosed=False,
+        bed_xyz_mm=(220.0, 220.0, 220.0),
+        multicolor_capability="ifs_4",
+        max_slots=4,
+        slicer_preference="flashforge",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="M25",
+        swap_time_sec=75.0,
+        exclusion_note="Stock firmware uses M25 (ignores M600) and touchscreen overrides slicer flush multipliers.",
+    ),
+    "elegoo-cc2": PrinterProfile(
+        printer_model="Elegoo Centauri Carbon 2",
+        brand="Elegoo",
+        kinematics="corexy",
+        enclosed=True,
+        bed_xyz_mm=(256.0, 256.0, 256.0),
+        multicolor_capability="canvas_4",
+        max_slots=4,
+        slicer_preference="elegoo",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="M600",
+        swap_time_sec=70.0,
+        exclusion_note="CANVAS 4-slot RFID; use M600 (PAUSE/M25 hang on stock fw); steel nozzle attracts embedded magnets.",
+    ),
+    "snapmaker-u1": PrinterProfile(
+        printer_model="Snapmaker U1",
+        brand="Snapmaker",
+        kinematics="corexy",
+        enclosed=False,
+        bed_xyz_mm=(270.0, 270.0, 270.0),
+        multicolor_capability="toolchanger",
+        max_slots=4,
+        slicer_preference="snapmaker",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="PAUSE",
+        swap_time_sec=5.0,
+        exclusion_note="4 independent SnapSwap toolheads (<5 s swap, near-zero purge); optional Top Cover adds ABS/ASA/PA/PC.",
+    ),
+    "voron-2.4-350": PrinterProfile(
+        printer_model="Voron 2.4 350",
+        brand="Voron Design",
+        kinematics="corexy",
+        enclosed=True,
+        bed_xyz_mm=(350.0, 350.0, 330.0),
+        multicolor_capability="mmu_diy",
+        max_slots=4,
+        slicer_preference="orca",
+        three_mf_dialect="dual",
+        pause_gcode="PAUSE",
+        swap_time_sec=55.0,
+        exclusion_note="Klipper + BoxTurtle AFC (4 lanes) or ERCF v2 (6-12+ lanes); 110 C AC bed for ABS/ASA/PA/PC.",
+    ),
+    "sovol-sv08": PrinterProfile(
+        printer_model="Sovol SV08",
+        brand="Sovol",
+        kinematics="corexy",
+        enclosed=False,
+        bed_xyz_mm=(350.0, 350.0, 345.0),
+        multicolor_capability="none",
+        max_slots=1,
+        slicer_preference="orca",
+        three_mf_dialect="bambu_bbs",
+        pause_gcode="PAUSE",
+        swap_time_sec=0.0,
+        exclusion_note="Open-source Klipper CoreXY; 100 C bed cap (watch ABS edge warp on large prints).",
+    ),
+}
+
+_PRESET_ALIASES: dict[str, str] = {
+    "a1": "bambu-a1",
+    "a1-mini": "bambu-a1-mini",
+    "a1mini": "bambu-a1-mini",
+    "p1s": "bambu-p1s",
+    "p2s": "bambu-p2s",
+    "h2d": "bambu-h2d",
+    "h2c": "bambu-h2c",
+    "h3c": "bambu-h3c",
+    "mk4s": "prusa-mk4s-mmu3",
+    "core-one": "prusa-core-one-indx",
+    "coreone": "prusa-core-one-indx",
+    "xl": "prusa-xl-5",
+    "prusa-xl": "prusa-xl-5",
+    "k2-plus": "creality-k2-plus",
+    "k2plus": "creality-k2-plus",
+    "hi": "creality-hi",
+    "kobra-3": "anycubic-kobra-3-v2",
+    "kobra-3-v2": "anycubic-kobra-3-v2",
+    "kobra-s1": "anycubic-kobra-s1",
+    "q2": "qidi-q2",
+    "max4": "qidi-max4",
+    "ad5x": "flashforge-ad5x",
+    "cc2": "elegoo-cc2",
+    "centauri-carbon-2": "elegoo-cc2",
+    "u1": "snapmaker-u1",
+    "voron": "voron-2.4-350",
+    "voron-2.4": "voron-2.4-350",
+    "sv08": "sovol-sv08",
+}
+
+BAMBU_A1_AMS_LITE_DEFAULT = PRINTER_PRESETS["bambu-a1"]
+
+
+def get_printer_profile(name_or_alias: str) -> PrinterProfile:
+    """Resolve a printer preset key or short alias (case-insensitive) to a PrinterProfile."""
+    key = name_or_alias.strip().lower().replace("_", "-").replace(" ", "-")
+    canonical = _PRESET_ALIASES.get(key, key)
+    if canonical in PRINTER_PRESETS:
+        return PRINTER_PRESETS[canonical]
+    for k, prof in PRINTER_PRESETS.items():
+        if key in k or key in prof.printer_model.lower().replace(" ", "-"):
+            return prof
+    raise KeyError(
+        f"Unknown printer preset '{name_or_alias}'. Available: {', '.join(sorted(PRINTER_PRESETS))}"
     )
-
-
-BAMBU_A1_AMS_LITE_DEFAULT = PrinterProfile()
 
 
 @dataclass(frozen=True)
 class AmsCostEstimate:
-    """Quantitative AMS / AMS lite color-change cost estimate."""
+    """Quantitative AMS / AMS lite / CFS / ACE / toolchanger color-change cost estimate."""
 
     colored_layers: int
     colors_per_layer: int
@@ -125,11 +494,7 @@ def estimate_ams_cost(
     model_mass_g: float | None = None,
     extra_transition_swaps: int = 0,
 ) -> AmsCostEstimate:
-    """Estimate AMS / AMS lite swap count, purge waste (g), and extra time (min).
-
-    Uses Bambu Studio layer-continuation rule: each multi-color layer with `N` colors
-    requires `N - 1` swaps (last filament of layer k starts layer k+1).
-    """
+    """Estimate swap count, purge waste (g), and extra swap time (min)."""
     n_colors = max(1, int(colors_per_layer))
     n_layers = max(0, int(colored_layers))
     swaps = n_layers * max(0, n_colors - 1) + max(0, int(extra_transition_swaps))
@@ -169,6 +534,8 @@ class StrategyRecommendation:
     reason: str
     recommended_color_depth_mm: float | None
     cost_estimate: AmsCostEstimate
+    pause_gcode: str = "M400 U1"
+    three_mf_dialect: str = "bambu_bbs"
     dfm_checklist: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -179,6 +546,7 @@ def recommend_multicolor_strategy(
     num_colors: int,
     part_xyz_mm: tuple[float, float, float],
     model_mass_g: float,
+    material: str = "PLA",
     colors_strictly_by_z: bool = False,
     graphic_is_planar_single_face: bool = True,
     colored_zone_height_mm: float = 0.6,
@@ -186,34 +554,52 @@ def recommend_multicolor_strategy(
     has_translucent_color: bool = False,
     batch_copies: int = 1,
 ) -> StrategyRecommendation:
-    """Route a multi-color FDM job to the optimal manufacturing strategy (RES-0028 §2 & §3.3)."""
-    bx, by, bz = profile.bed_xyz_mm
-    px, py, pz = part_xyz_mm
+    """Route a multi-color FDM job to the optimal manufacturing strategy (RES-0028 & RES-0029)."""
     n_colors = max(1, int(num_colors))
+    effective_bed = (
+        profile.dual_nozzle_bed_xyz_mm
+        if (n_colors > 1 and profile.dual_nozzle_bed_xyz_mm is not None)
+        else profile.bed_xyz_mm
+    )
+    bx, by, bz = effective_bed
+    px, py, pz = part_xyz_mm
     colored_layers = max(1, int(math.ceil(max(0.0, colored_zone_height_mm) / max(0.05, layer_height_mm))))
     dfm: list[str] = []
     warnings: list[str] = []
+
+    mat_upper = material.upper()
+    if mat_upper in ENCLOSURE_REQUIRED_MATERIALS and not profile.enclosed:
+        warnings.append(
+            f"Material '{mat_upper}' is warp/fume-prone on open-frame {profile.printer_model}; "
+            "use an enclosed/heated-chamber printer or switch to PLA/PETG."
+        )
+
+    if profile.exclusion_note:
+        dfm.append(f"Printer note ({profile.printer_model}): {profile.exclusion_note}")
 
     if has_translucent_color:
         dfm.append("Disable 'Flush into objects' infill' (prevents dark purge showing through translucent walls).")
         dfm.append("Use >= 0.80 mm (4 layers) translucent diffuser depth and >= 3 opaque black walls (1.26 mm) to block LED bleed.")
 
-    # 1. Build volume hard ceiling
+    # 1. Build volume hard ceiling (including dual-nozzle overlap for H2D/H2C)
     if px > bx or py > by or pz > bz:
-        cost = estimate_ams_cost(colored_layers=0, colors_per_layer=1, model_mass_g=model_mass_g)
+        cost = estimate_ams_cost(colored_layers=0, colors_per_layer=1, material=mat_upper, model_mass_g=model_mass_g)
         warnings.append(
-            f"Part ({px:.1f}x{py:.1f}x{pz:.1f} mm) exceeds {profile.printer_model} bed ({bx:.0f}x{by:.0f}x{bz:.0f} mm)."
+            f"Part ({px:.1f}x{py:.1f}x{pz:.1f} mm) exceeds {profile.printer_model} usable bed "
+            f"({bx:.0f}x{by:.0f}x{bz:.0f} mm)."
         )
         return StrategyRecommendation(
             strategy="physical_split",
-            reason="Part exceeds printer build volume; split into interlocked mono-color or bed-sized sub-assemblies.",
+            reason="Part exceeds usable printer build volume; split into interlocked sub-assemblies.",
             recommended_color_depth_mm=None,
             cost_estimate=cost,
+            pause_gcode=profile.pause_gcode,
+            three_mf_dialect=profile.three_mf_dialect,
             dfm_checklist=dfm,
             warnings=warnings,
         )
 
-    # 2. Strictly Z-tiered colors -> M400 U1 / M600 layer swap (zero same-layer waste)
+    # 2. Strictly Z-tiered colors -> firmware-accurate layer pause (zero same-layer waste)
     if colors_strictly_by_z:
         cost = estimate_ams_cost(
             colored_layers=0,
@@ -221,68 +607,86 @@ def recommend_multicolor_strategy(
             extra_transition_swaps=max(0, n_colors - 1),
             purge_multiplier=profile.purge_multiplier,
             swap_time_sec=profile.swap_time_sec,
+            material=mat_upper,
             model_mass_g=model_mass_g,
         )
-        pause_cmd = "M400 U1" if "bambu" in profile.printer_model.lower() else "M600"
-        dfm.append(f"Use layer-boundary filament change ({pause_cmd} on manual printer, or AMS by-layer with Prime Tower OFF).")
+        dfm.append(
+            f"Use layer-boundary filament change ({profile.pause_gcode} for manual pause on "
+            f"{profile.printer_model}, or automatic by-layer swap with Prime Tower OFF)."
+        )
         return StrategyRecommendation(
             strategy="m400_layer_swap",
-            reason="All color boundaries are strictly horizontal in Z; layer-based swap eliminates same-layer purge waste.",
+            reason=f"All color boundaries are strictly horizontal in Z; layer-based swap ({profile.pause_gcode}) eliminates same-layer purge waste.",
             recommended_color_depth_mm=colored_zone_height_mm,
             cost_estimate=cost,
+            pause_gcode=profile.pause_gcode,
+            three_mf_dialect=profile.three_mf_dialect,
             dfm_checklist=dfm,
             warnings=warnings,
         )
 
-    # 3. Printer lacks multi-color hardware
+    # 3. Printer lacks automated multi-color hardware
     if profile.multicolor_capability in ("none", "manual_m600"):
-        cost = estimate_ams_cost(colored_layers=0, colors_per_layer=1, model_mass_g=model_mass_g)
+        cost = estimate_ams_cost(colored_layers=0, colors_per_layer=1, material=mat_upper, model_mass_g=model_mass_g)
         warnings.append(f"Printer capability '{profile.multicolor_capability}' cannot print same-layer multi-color automatically.")
         return StrategyRecommendation(
             strategy="physical_split",
             reason="Printer has no automated multi-color changer; split into separate mono-color parts with >= 0.20 mm assembly clearance.",
             recommended_color_depth_mm=None,
             cost_estimate=cost,
+            pause_gcode=profile.pause_gcode,
+            three_mf_dialect=profile.three_mf_dialect,
             dfm_checklist=dfm,
             warnings=warnings,
         )
 
-    # 4. Color count exceeds hardware slot ceiling (e.g., >4 on A1 + AMS lite)
+    # 4. Color count exceeds hardware slot ceiling
     if n_colors > profile.max_slots:
-        cost = estimate_ams_cost(colored_layers=0, colors_per_layer=1, model_mass_g=model_mass_g)
+        cost = estimate_ams_cost(colored_layers=0, colors_per_layer=1, material=mat_upper, model_mass_g=model_mass_g)
         warnings.append(
             f"Design uses {n_colors} colors, exceeding {profile.printer_model} ceiling of {profile.max_slots} slots."
         )
         return StrategyRecommendation(
             strategy="physical_split",
-            reason=f"Color count ({n_colors}) exceeds loaded hardware slots ({profile.max_slots}); reduce palette or split extra colors.",
+            reason=f"Color count ({n_colors}) exceeds hardware slots ({profile.max_slots}); reduce palette or split extra colors.",
             recommended_color_depth_mm=None,
             cost_estimate=cost,
+            pause_gcode=profile.pause_gcode,
+            three_mf_dialect=profile.three_mf_dialect,
             dfm_checklist=dfm,
             warnings=warnings,
         )
 
-    # 5. Toolchanger / multi-nozzle hardware
-    if profile.multicolor_capability == "toolchanger":
+    # 5. Toolchanger / dual-nozzle (when n_colors <= 2 on dual_nozzle, or <= max_slots on toolchanger)
+    if profile.multicolor_capability == "toolchanger" or (
+        profile.multicolor_capability == "dual_nozzle" and n_colors <= 2
+    ):
+        swap_s = max(3.5, profile.swap_time_sec)
         cost = estimate_ams_cost(
             colored_layers=colored_layers,
             colors_per_layer=n_colors,
-            avg_flush_mm3_per_swap=40.0,
+            avg_flush_mm3_per_swap=30.0,
             purge_multiplier=1.0,
-            swap_time_sec=15.0,
-            swap_time_upper_sec=20.0,
+            swap_time_sec=swap_s,
+            swap_time_upper_sec=round(swap_s * 1.35, 1),
+            material=mat_upper,
             model_mass_g=model_mass_g,
         )
         return StrategyRecommendation(
             strategy="multi_nozzle",
-            reason="Toolchanger/multi-nozzle printer enables low-waste multi-color printing without single-nozzle purge penalties.",
+            reason=(
+                f"{profile.printer_model} ({profile.multicolor_capability}) switches heads in ~{swap_s:.0f} s "
+                "with near-zero purge waste."
+            ),
             recommended_color_depth_mm=colored_zone_height_mm,
             cost_estimate=cost,
+            pause_gcode=profile.pause_gcode,
+            three_mf_dialect=profile.three_mf_dialect,
             dfm_checklist=dfm,
             warnings=warnings,
         )
 
-    # 6. Single-nozzle AMS / AMS lite / MMU routing
+    # 6. Single-nozzle AMS / AMS lite / CFS / ACE Pro / QIDI Box / IFS / CANVAS / MMU3 / DIY MMU
     if graphic_is_planar_single_face:
         recommended_depth = 0.8 if has_translucent_color else 0.6
         flush_layers = max(3, int(math.ceil(recommended_depth / max(0.05, layer_height_mm))))
@@ -291,12 +695,14 @@ def recommend_multicolor_strategy(
             colors_per_layer=n_colors,
             purge_multiplier=profile.purge_multiplier,
             swap_time_sec=profile.swap_time_sec,
+            swap_time_upper_sec=max(profile.swap_time_sec * 1.35, 90.0),
+            material=mat_upper,
             model_mass_g=model_mass_g,
         )
         if flush_cost.total_swaps <= 50:
             dfm.extend([
                 f"Orient colored face flat onto {profile.build_plate} plate; limit color inlay depth to {recommended_depth:.1f} mm ({flush_layers} layers @ {layer_height_mm:.2f} mm).",
-                "Set Bambu Studio 'First layer filament sequence' = Customize: lightest/translucent color FIRST, black LAST.",
+                "Set slicer 'First layer filament sequence' = Customize: lightest/translucent color FIRST, black LAST.",
                 "Enable Arachne wall generator and Elephant Foot Compensation = 0.15-0.20 mm; keep XY strokes >= 0.6 mm.",
             ])
             return StrategyRecommendation(
@@ -307,30 +713,35 @@ def recommend_multicolor_strategy(
                 ),
                 recommended_color_depth_mm=recommended_depth,
                 cost_estimate=flush_cost,
+                pause_gcode=profile.pause_gcode,
+                three_mf_dialect=profile.three_mf_dialect,
                 dfm_checklist=dfm,
                 warnings=warnings,
             )
 
-    # Non-planar or multi-layer relief / 3D multi-color: check reversal thresholds
     cost = estimate_ams_cost(
         colored_layers=colored_layers,
         colors_per_layer=n_colors,
         purge_multiplier=profile.purge_multiplier,
         swap_time_sec=profile.swap_time_sec,
+        swap_time_upper_sec=max(profile.swap_time_sec * 1.35, 90.0),
+        material=mat_upper,
         model_mass_g=model_mass_g * max(1, int(batch_copies)),
     )
     effective_waste_ratio = cost.waste_ratio_vs_model or 0.0
 
     if cost.total_swaps > 150 or (effective_waste_ratio > 1.0 and batch_copies <= 1):
         warnings.append(
-            f"AMS same-layer threshold exceeded: {cost.total_swaps} swaps (>150) or "
+            f"Single-nozzle multi-color threshold exceeded: {cost.total_swaps} swaps (>150) or "
             f"waste ratio {effective_waste_ratio:.2f}x (>1.0x single-unit mass)."
         )
         return StrategyRecommendation(
             strategy="physical_split",
-            reason="AMS same-layer swap count or purge waste exceeds single-unit threshold; split into mono-color parts or flatten graphic face-down.",
+            reason="Same-layer swap count or purge waste exceeds single-unit threshold; split into mono-color parts or flatten graphic face-down.",
             recommended_color_depth_mm=None,
             cost_estimate=cost,
+            pause_gcode=profile.pause_gcode,
+            three_mf_dialect=profile.three_mf_dialect,
             dfm_checklist=dfm,
             warnings=warnings,
         )
@@ -340,18 +751,20 @@ def recommend_multicolor_strategy(
     return StrategyRecommendation(
         strategy=strat,
         reason=(
-            f"Within AMS budget ({cost.total_swaps} swaps, ~{cost.purge_waste_tuned_g:.1f} g tuned purge, "
+            f"Within multi-color budget ({cost.total_swaps} swaps, ~{cost.purge_waste_tuned_g:.1f} g tuned purge, "
             f"+{cost.extra_swap_time_min:.0f} min)."
         ),
         recommended_color_depth_mm=colored_zone_height_mm,
         cost_estimate=cost,
+        pause_gcode=profile.pause_gcode,
+        three_mf_dialect=profile.three_mf_dialect,
         dfm_checklist=dfm,
         warnings=warnings,
     )
 
 
 # ---------------------------------------------------------------------------
-# Pure-Python STL Reader & Multi-Part Assembly `.3mf` Writer
+# Pure-Python STL Reader & Multi-Part Assembly `.3mf` Writer (Bambu/Orca + Prusa)
 # ---------------------------------------------------------------------------
 
 @dataclass
@@ -359,7 +772,7 @@ class MeshPart:
     """Single watertight sub-mesh belonging to a multi-color `.3mf` assembly."""
 
     name: str
-    extruder: int  # 1-based AMS slot (1..N)
+    extruder: int  # 1-based slot (1..N)
     vertices: list[tuple[float, float, float]]
     triangles: list[tuple[int, int, int]]
 
@@ -497,7 +910,6 @@ def _build_3dmodel_xml(
         )
     lines.append('    </basematerials>')
 
-    # Sub-mesh objects start at object id=2 (id=1 is basematerials)
     for idx, part in enumerate(parts, start=2):
         mat_idx = max(0, min(len(spools) - 1, part.extruder - 1))
         lines.append(
@@ -516,7 +928,6 @@ def _build_3dmodel_xml(
         lines.append('      </mesh>')
         lines.append('    </object>')
 
-    # Single composite assembly object locks all sub-parts in exact relative coordinates
     lines.append(f'    <object id="{assembly_id}" type="model" name="{_xml_escape(assembly_name)}">')
     lines.append('      <components>')
     for idx in range(2, 2 + len(parts)):
@@ -540,6 +951,7 @@ def _build_model_settings_xml(
     assembly_id: int,
     plate_name: str = "Plate 1",
 ) -> str:
+    """Build Bambu/Orca/Creality/Anycubic/QIDI `Metadata/model_settings.config`."""
     root_extruder = parts[0].extruder if parts else 1
     lines: list[str] = [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -567,8 +979,40 @@ def _build_model_settings_xml(
     return "\n".join(lines) + "\n"
 
 
+def _build_slic3r_pe_model_xml(
+    parts: Sequence[MeshPart],
+    *,
+    assembly_name: str,
+    assembly_id: int,
+) -> str:
+    """Build PrusaSlicer `Metadata/Slic3r_PE_model.config` for cross-slicer `dual`/`prusa_slic3rpe` export."""
+    lines: list[str] = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<config>',
+        f'  <object id="{assembly_id}" instances_count="1">',
+        f'    <metadata type="object" key="name" value="{_xml_escape(assembly_name)}"/>',
+    ]
+    tri_offset = 0
+    for part in parts:
+        first_id = tri_offset
+        last_id = tri_offset + len(part.triangles) - 1
+        tri_offset += len(part.triangles)
+        lines.extend([
+            f'    <volume firstid="{first_id}" lastid="{last_id}">',
+            f'      <metadata type="volume" key="name" value="{_xml_escape(part.name)}"/>',
+            '      <metadata type="volume" key="volume_type" value="ModelPart"/>',
+            f'      <metadata type="volume" key="extruder" value="{part.extruder}"/>',
+            '    </volume>',
+        ])
+    lines.extend([
+        '  </object>',
+        '</config>',
+    ])
+    return "\n".join(lines) + "\n"
+
+
 def _build_project_settings_json(profile: PrinterProfile, spools: Sequence[SpoolSlot]) -> str:
-    """Build 0-based parallel filament arrays for Bambu Studio / OrcaSlicer."""
+    """Build 0-based parallel filament arrays for `bambu_bbs` family slicers."""
     payload = {
         "printer_model": profile.printer_model,
         "printer_variant": profile.printer_variant,
@@ -594,11 +1038,13 @@ def export_multicolor_3mf(
     assembly_name: str = "MulticolorAssembly",
     plate_name: str = "Plate 1",
     center_on_bed: bool = True,
+    dialect: str | None = None,
 ) -> dict[str, Any]:
-    """Write a Bambu Studio / OrcaSlicer native multi-color assembly `.3mf` file."""
+    """Write a native multi-color assembly `.3mf` (`bambu_bbs`, `prusa_slic3rpe`, or `dual`)."""
     if not parts:
         raise ValueError("export_multicolor_3mf requires at least one MeshPart.")
 
+    active_dialect = (dialect or profile.three_mf_dialect or "bambu_bbs").lower()
     max_extruder = max(p.extruder for p in parts)
     spools = list(profile.spools)
     while len(spools) < max_extruder:
@@ -619,38 +1065,64 @@ def export_multicolor_3mf(
         bed_xy_mm=(profile.bed_xyz_mm[0], profile.bed_xyz_mm[1]),
         center_on_bed=center_on_bed,
     )
-    model_settings = _build_model_settings_xml(
-        parts,
-        assembly_name=assembly_name,
-        assembly_id=assembly_id,
-        plate_name=plate_name,
-    )
-    project_settings = _build_project_settings_json(profile, spools)
 
+    written_metadata: list[str] = []
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("[Content_Types].xml", content_types)
         zf.writestr("_rels/.rels", rels)
         zf.writestr("3D/3dmodel.model", model_xml)
-        zf.writestr("Metadata/model_settings.config", model_settings)
-        zf.writestr("Metadata/project_settings.config", project_settings)
+
+        if active_dialect in ("bambu_bbs", "dual"):
+            zf.writestr(
+                "Metadata/model_settings.config",
+                _build_model_settings_xml(
+                    parts,
+                    assembly_name=assembly_name,
+                    assembly_id=assembly_id,
+                    plate_name=plate_name,
+                ),
+            )
+            zf.writestr(
+                "Metadata/project_settings.config",
+                _build_project_settings_json(profile, spools),
+            )
+            written_metadata.extend(["Metadata/model_settings.config", "Metadata/project_settings.config"])
+
+        if active_dialect in ("prusa_slic3rpe", "dual"):
+            zf.writestr(
+                "Metadata/Slic3r_PE_model.config",
+                _build_slic3r_pe_model_xml(
+                    parts,
+                    assembly_name=assembly_name,
+                    assembly_id=assembly_id,
+                ),
+            )
+            written_metadata.append("Metadata/Slic3r_PE_model.config")
 
     bmin, bmax = _compute_combined_bbox(parts)
     size_xyz = tuple(round(bmax[i] - bmin[i], 3) for i in range(3))
     used_slots = sorted({p.extruder for p in parts})
+    usable_bed = (
+        profile.dual_nozzle_bed_xyz_mm
+        if (len(used_slots) > 1 and profile.dual_nozzle_bed_xyz_mm is not None)
+        else profile.bed_xyz_mm
+    )
 
     return {
         "ok": True,
         "output_3mf": str(out),
         "assembly_name": assembly_name,
         "printer_model": profile.printer_model,
+        "three_mf_dialect": active_dialect,
+        "metadata_files": written_metadata,
         "part_count": len(parts),
         "total_triangles": sum(len(p.triangles) for p in parts),
         "used_extruder_slots_1based": used_slots,
         "size_xyz_mm": list(size_xyz),
         "fits_bed": (
-            size_xyz[0] <= profile.bed_xyz_mm[0]
-            and size_xyz[1] <= profile.bed_xyz_mm[1]
-            and size_xyz[2] <= profile.bed_xyz_mm[2]
+            size_xyz[0] <= usable_bed[0]
+            and size_xyz[1] <= usable_bed[1]
+            and size_xyz[2] <= usable_bed[2]
         ),
     }
 
@@ -665,43 +1137,79 @@ def _parse_part_arg(spec: str) -> tuple[str, Path, int]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Multi-Color .3mf Assembly Exporter & Strategy Router (RES-0028)")
+    parser = argparse.ArgumentParser(description="Multi-Color .3mf Exporter, Printer Presets & Strategy Router")
     sub = parser.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("list-printers", help="List all built-in 2025-2026 printer presets as JSON")
 
     exp = sub.add_parser("export", help="Pack co-registered STLs into one multi-color assembly .3mf")
     exp.add_argument("--out", required=True, help="Output .3mf path")
     exp.add_argument("--part", action="append", required=True, help="Sub-part spec: name=path.stl:slot (1-based)")
     exp.add_argument("--assembly-name", default="MulticolorAssembly", help="Root assembly name")
-    exp.add_argument("--printer", default="Bambu Lab A1", help="Printer model string")
+    exp.add_argument("--preset", default="bambu-a1", help="Printer preset key/alias (e.g. a1, h2d, k2-plus, core-one)")
+    exp.add_argument("--dialect", default=None, choices=("bambu_bbs", "prusa_slic3rpe", "dual"), help="Override 3MF dialect")
     exp.add_argument("--colors", default="", help="Comma-separated hex colors for slots 1..N")
 
-    rec = sub.add_parser("recommend", help="Recommend multi-color FDM strategy and estimate AMS cost")
+    rec = sub.add_parser("recommend", help="Recommend multi-color FDM strategy and estimate swap cost")
+    rec.add_argument("--preset", default="bambu-a1", help="Printer preset key/alias")
     rec.add_argument("--colors", type=int, required=True, help="Number of colors in design")
     rec.add_argument("--size", required=True, help="Part size X,Y,Z in mm (e.g. 240,240,26)")
     rec.add_argument("--mass-g", type=float, required=True, help="Estimated part mass in grams")
+    rec.add_argument("--material", default="PLA", help="Filament material (e.g. PLA, PETG, ABS, PA-CF)")
     rec.add_argument("--colored-height-mm", type=float, default=0.6, help="Height of multi-color zone in mm")
     rec.add_argument("--layer-height-mm", type=float, default=0.2, help="Layer height in mm")
     rec.add_argument("--z-only", action="store_true", help="Colors separated strictly by Z height")
     rec.add_argument("--non-planar", action="store_true", help="Graphic is NOT planar on a single bed-facing plane")
     rec.add_argument("--translucent", action="store_true", help="Design uses translucent filament")
-    rec.add_argument("--capability", default="ams_lite_4", help="Printer multi-color capability")
-    rec.add_argument("--max-slots", type=int, default=4, help="Max hardware filament slots")
 
     args = parser.parse_args(argv)
+    if args.cmd == "list-printers":
+        summary = {
+            k: {
+                "printer_model": p.printer_model,
+                "brand": p.brand,
+                "bed_xyz_mm": list(p.bed_xyz_mm),
+                "dual_nozzle_bed_xyz_mm": list(p.dual_nozzle_bed_xyz_mm) if p.dual_nozzle_bed_xyz_mm else None,
+                "enclosed": p.enclosed,
+                "active_chamber_temp_c": p.active_chamber_temp_c,
+                "multicolor_capability": p.multicolor_capability,
+                "max_slots": p.max_slots,
+                "three_mf_dialect": p.three_mf_dialect,
+                "pause_gcode": p.pause_gcode,
+            }
+            for k, p in PRINTER_PRESETS.items()
+        }
+        print(json.dumps(summary, indent=2, ensure_ascii=False))
+        return 0
+
     if args.cmd == "export":
-        spools = list(BAMBU_A1_AMS_LITE_DEFAULT.spools)
+        base_prof = get_printer_profile(args.preset)
+        spools = list(base_prof.spools)
         if args.colors:
             hexes = [c.strip() for c in args.colors.split(",") if c.strip()]
             spools = [
                 SpoolSlot(slot=i, material="PLA", color_hex=hx, name=f"Slot {i}")
                 for i, hx in enumerate(hexes, start=1)
             ]
-        profile = PrinterProfile(printer_model=args.printer, spools=tuple(spools), max_slots=max(4, len(spools)))
+        profile = PrinterProfile(
+            **{
+                **asdict(base_prof),
+                "bed_xyz_mm": base_prof.bed_xyz_mm,
+                "dual_nozzle_bed_xyz_mm": base_prof.dual_nozzle_bed_xyz_mm,
+                "spools": tuple(spools),
+            }
+        )
         parts = []
         for spec in args.part:
             name, path, slot = _parse_part_arg(spec)
             parts.append(read_stl_mesh(path, name=name, extruder=slot))
-        res = export_multicolor_3mf(parts, args.out, profile=profile, assembly_name=args.assembly_name)
+        res = export_multicolor_3mf(
+            parts,
+            args.out,
+            profile=profile,
+            assembly_name=args.assembly_name,
+            dialect=args.dialect,
+        )
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0
 
@@ -709,12 +1217,13 @@ def main(argv: list[str] | None = None) -> int:
         dims = tuple(float(v) for v in args.size.split(","))
         if len(dims) != 3:
             raise SystemExit("--size must be X,Y,Z in mm")
-        profile = PrinterProfile(multicolor_capability=args.capability, max_slots=args.max_slots)
+        profile = get_printer_profile(args.preset)
         res = recommend_multicolor_strategy(
             profile,
             num_colors=args.colors,
             part_xyz_mm=(dims[0], dims[1], dims[2]),
             model_mass_g=args.mass_g,
+            material=args.material,
             colors_strictly_by_z=args.z_only,
             graphic_is_planar_single_face=not args.non_planar,
             colored_zone_height_mm=args.colored_height_mm,
