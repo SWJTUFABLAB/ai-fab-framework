@@ -1727,7 +1727,7 @@ html[data-theme="dark"] .laser-subasm-pill.split {{ color: var(--accent); }}
 <button id="fabThemeBtn" type="button" title="切换浅色图纸 / 深色暗房模式">🌙 暗房</button>
 <div class="wrap">
   <section class="hero">
-    <div class="kicker">柴火创客空间 × Seeed Studio · 数字制造交互驾驶舱 ({html.escape(version)})</div>
+    <div class="kicker">Fablab SWJTU x 地火创客 x 柴火创客空间 × Seeed Studio · 数字制造交互驾驶舱 ({html.escape(version)})</div>
     <h1{(' data-en-title="' + html.escape(title_en, quote=True) + '"') if title_en else ''}>{html.escape(title)}</h1>
     <p class="sub">{html.escape(subtitle)}</p>
     <div class="badges">{badge_html}</div>
