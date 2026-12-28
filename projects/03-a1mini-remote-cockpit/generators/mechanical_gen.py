@@ -353,8 +353,13 @@ def build_fascia() -> list[Tri]:
     return tris
 
 
-def build_sleeve_boom() -> list[Tri]:
-    """Top-down 56 x 56 x 20 sleeve with a -Y boom and two-hole mounting pad."""
+def build_sleeve_boom(with_tail: bool = True) -> list[Tri]:
+    """Top-down 56 x 56 x 20 sleeve with a -Y boom and two-hole mounting pad.
+
+    with_tail=False (P0): drop the 6 mm-wide tail strip (z 3..6) that used to
+    stand above the pad, so the pad top (z=3) is a clean flat face for the
+    horizontal plate to sit on directly (no 3 mm air gap under the plate).
+    """
     tris: list[Tri] = []
     xyz: Map2 = lambda x, y, z: (x, y, z)
     cap = orient([
@@ -387,11 +392,22 @@ def build_sleeve_boom() -> list[Tri]:
         (3, -44.5), (3, -64.5), (-3, -64.5), (-3, -44.5),
     ])
     add_cap(tris, cavity_floor, [], 3, xyz, upward=True)
-    add_cap(tris, pad_step, pad_holes, 3, xyz, upward=True)
-    add_walls(tris, c_with_tail, [], 3, 6, xyz)
-    add_walls(tris, c_wall, [], 6, 20, xyz)
-    tail_top = densify_axis_aligned(rect(-3, -64.5, 3, -28), [], [-64.5, -44.5, -28])
-    add_cap(tris, tail_top, [], 6, xyz, upward=True)
+    if with_tail:
+        add_cap(tris, pad_step, pad_holes, 3, xyz, upward=True)
+        add_walls(tris, c_with_tail, [], 3, 6, xyz)
+        add_walls(tris, c_wall, [], 6, 20, xyz)
+        tail_top = densify_axis_aligned(rect(-3, -64.5, 3, -28), [], [-64.5, -44.5, -28])
+        add_cap(tris, tail_top, [], 6, xyz, upward=True)
+    else:
+        # P0: no tail -> clean flat pad top (z=3) for the horizontal plate;
+        # sleeve ring runs 3..20 at once.  Cap = neck (x +-3, y -28..-44.5)
+        # UNION pad (x +-23, y -44.5..-67.5), with the two pad holes.
+        no_tail_top = orient([
+            (-3, -28), (-3, -44.5), (-23, -44.5), (-23, -67.5),
+            (23, -67.5), (23, -44.5), (3, -44.5), (3, -28),
+        ])
+        add_cap(tris, no_tail_top, pad_holes, 3, xyz, upward=True)
+        add_walls(tris, c_wall, [], 3, 20, xyz)
     add_cap(tris, c_wall, [], 20, xyz, upward=True)
     return tris
 

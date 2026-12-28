@@ -90,9 +90,55 @@ def single_layer_topology():
           "; ".join(mismatches) if mismatches else "all common pins match")
 
 
+def p0_through_holes_not_covered():
+    """PIT-016: 04 的枢轴孔/弧槽必须真贯通（盖板不得静默覆盖孔）。"""
+    stl = ROOT / "design/p0/04-zero3-horizontal.stl"
+    if not stl.exists():
+        return
+    import math
+    import struct
+
+    d = stl.read_bytes()
+    n = struct.unpack("<I", d[80:84])[0]
+    tris = []
+    for i in range(n):
+        v = struct.unpack("<12fH", d[84 + i * 50:84 + i * 50 + 50])
+        tris.append(((v[3], v[4], v[5]), (v[6], v[7], v[8]), (v[9], v[10], v[11])))
+
+    def inside(px, py, a, b, c, eps=1e-7):
+        def cr(u, v):
+            return u[0] * v[1] - u[1] * v[0]
+
+        ab = (b[0] - a[0], b[1] - a[1])
+        bc = (c[0] - b[0], c[1] - b[1])
+        ca = (a[0] - c[0], a[1] - c[1])
+        ap = (px - a[0], py - a[1])
+        bp = (px - b[0], py - b[1])
+        cp = (px - c[0], py - c[1])
+        d1, d2, d3 = cr(ab, ap), cr(bc, bp), cr(ca, cp)
+        neg = (d1 < -eps) or (d2 < -eps) or (d3 < -eps)
+        pos = (d1 > eps) or (d2 > eps) or (d3 > eps)
+        return not (neg and pos)
+
+    def cnt(px, py, z):
+        return sum(
+            1 for a, b, c in tris
+            if abs(a[2] - z) < 1e-4 and abs(b[2] - z) < 1e-4 and abs(c[2] - z) < 1e-4
+            and inside(px, py, (a[0], a[1]), (b[0], b[1]), (c[0], c[1]))
+        )
+
+    # 04 local coords: pivot (0,-43.5); slot at radius 14, +10deg from +Y
+    slot_pt = (14 * math.sin(math.radians(10)), -43.5 + 14 * math.cos(math.radians(10)))
+    samples = [("pivot", (0.5, -43.0)), ("slot", slot_pt)]
+    bad = [lbl for lbl, (px, py) in samples if cnt(px, py, 3.0) or cnt(px, py, 0.0)]
+    check("PIT-016/04-holes-through-not-covered", not bad,
+          f"covered: {bad}" if bad else "pivot & slot are through (top/bottom clear)")
+
+
 if __name__ == "__main__":
     zero3_13pin_numbering_and_header_offsets()
     all_cots_measured_before_stage3()
     single_layer_topology()
+    p0_through_holes_not_covered()
     print(f"\n{len(FAILURES)} FAIL")
     sys.exit(1 if FAILURES else 0)

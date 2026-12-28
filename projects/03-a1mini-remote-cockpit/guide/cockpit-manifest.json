@@ -58,6 +58,13 @@
       "detail": "自生成单面 PCB 已实测脚本 PASS：18/18 网络均为单连通分量，最小异网间距 0.428mm、板边 1.282mm、3/3 跳线、无过孔。当前本机无 KiCad CLI，因此原理图 ERC、原生 DRC 和 KiCad 原生 SVG 未运行；整体 NOT READY 代表尚未进入 Stage 4 制造放行，不否定上述自生成门禁结果。",
       "blocks": "Stage 4 制造放行",
       "owner": "安装 KiCad 9 后复核，并完成装配/COTS/限流通电实测"
+    },
+    {
+      "kind": "test",
+      "title": "P0 免焊原型用户测试（载板开发已暂停，先验证需求）",
+      "detail": "2026-12-22 需求变更：暂不做 Zero 3 载板，改用排针杜邦直连 + 现有 5 件打印外壳出 P0，跑 5 人一轮用户测试（T1–T6，含远程状态）。载板、激光件与固件全部留档不改；只有测试过线并把灯效语义、屏幕信息优先级、输入方式、远程入口、亮度上限、摄像头补光六项写回 PRD 后，才恢复开板。",
+      "blocks": "载板 v2 与激光件定稿",
+      "owner": "完成 P0 接线与 5 人测试，回填 p0-observation-sheet.csv"
     }
   ],
   "prd_summary": {
@@ -297,6 +304,13 @@
   ],
   "downloads": [
     {"label": "一页纸 PRD", "href": "../prd.md", "kind": "doc"},
+    {"label": "P0 免焊 BOM CSV", "href": "../prototype/p0-bom.csv", "kind": "bom"},
+    {"label": "P0 免焊接线图 SVG", "href": "../prototype/p0-wiring.svg", "kind": "wiring"},
+    {"label": "P0 同源接线清单 JSON", "href": "../prototype/p0-wiring-manifest.json", "kind": "source"},
+    {"label": "P0 用户测试计划", "href": "../prototype/p0-user-test-plan.md", "kind": "doc"},
+    {"label": "P0 制造计划（照单加工）", "href": "../prototype/p0-manufacturing-plan.md", "kind": "doc"},
+    {"label": "P0 制造包页面（3D 检视 + 下载）", "href": "../prototype/index.html", "kind": "doc"},
+    {"label": "P0 观察记录表 CSV", "href": "../prototype/p0-observation-sheet.csv", "kind": "source"},
     {"label": "1:1 BOM CSV", "href": "../electronics/pcb/bom.csv", "kind": "bom"},
     {"label": "电子工程接线图 SVG", "href": "../electronics/wiring/wiring.svg", "kind": "wiring"},
     {"label": "接线图同源清单 JSON", "href": "../electronics/wiring/wiring-manifest.json", "kind": "source"},

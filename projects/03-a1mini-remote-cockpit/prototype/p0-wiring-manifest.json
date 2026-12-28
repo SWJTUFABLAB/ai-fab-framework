@@ -1,0 +1,109 @@
+{
+  "title": "A1 mini 远程驾驶舱 · P0 免焊接线图",
+  "subtitle": "Orange Pi Zero 3 排针直连 · 无载板 · 全功能（含远程状态） · REV P0 / 2026-12-22",
+  "mcu": {
+    "id": "CORE",
+    "name": "Orange Pi Zero 3（无载板直连）",
+    "spec": "26pin / 13pin 杜邦直连 · USB-C 5V/3A 板载供电",
+    "left_pins": [
+      {"id": "SCL", "label": "26#23 PH6 / SPI1_CLK"},
+      {"id": "SDA", "label": "26#19 PH7 / SPI1_MOSI"},
+      {"id": "DC", "label": "26#7 PC9 / TFT_DC"},
+      {"id": "RES", "label": "26#11 PC6 / TFT_RES"},
+      {"id": "3V3", "label": "26#1 3V3（屏 + 编码器模块）"},
+      {"id": "GND", "label": "26#20 / 26#25 GND"},
+      {"id": "EA", "label": "26#12 PC11 / EC11_A"},
+      {"id": "EB", "label": "26#26 PC10 / EC11_B"},
+      {"id": "ESW", "label": "26#16 PC15 / EC11_SW"},
+      {"id": "PC8", "label": "26#15 PC8 / WS2812 数据"},
+      {"id": "5V", "label": "26#2 +5V（灯条）"}
+    ],
+    "right_pins": [
+      {"id": "C5V", "label": "13#1 5V（方形焊盘在最下）"},
+      {"id": "CGND", "label": "13#2 GND"},
+      {"id": "CDM", "label": "13#3 USB2_DM"},
+      {"id": "CDP", "label": "13#4 USB2_DP"},
+      {"id": "PWR", "label": "板载 USB-C 电源口"}
+    ]
+  },
+  "left_modules": [
+    {
+      "id": "TFT",
+      "name": "ST7735S 1.8 寸 SPI 屏模块",
+      "spec": "8Pin 2.54 直排 · 杜邦母头直插",
+      "pins": [
+        {"id": "1", "label": "1 GND"}, {"id": "2", "label": "2 VCC 3V3"},
+        {"id": "3", "label": "3 SCL"}, {"id": "4", "label": "4 SDA"},
+        {"id": "5", "label": "5 RES"}, {"id": "6", "label": "6 DC"},
+        {"id": "7", "label": "7 CS → GND"}, {"id": "8", "label": "8 BL → 3V3"}
+      ]
+    },
+    {
+      "id": "EC11",
+      "name": "EC11 编码器模块（带上拉）",
+      "spec": "5Pin 2.54 · 板上 10k 上拉 · 带旋钮",
+      "pins": [
+        {"id": "VCC", "label": "VCC 3V3"}, {"id": "A", "label": "A"},
+        {"id": "B", "label": "B"}, {"id": "SW", "label": "SW"},
+        {"id": "GND", "label": "GND"}
+      ]
+    },
+    {
+      "id": "PSU",
+      "name": "USB-C 5V/3A 适配器",
+      "spec": "直插 Zero 3 板载 USB-C 口",
+      "pins": [{"id": "USBC", "label": "USB-C 5V/3A"}, {"id": "GND", "label": "GND 回流"}]
+    }
+  ],
+  "right_modules": [
+    {
+      "id": "CAM",
+      "name": "13pin USB2 摄像头（转接小板）",
+      "spec": "13pin 转 USB-A · UVC 1080p",
+      "pins": [
+        {"id": "1", "label": "13#1 / 模组 1：5V"},
+        {"id": "2", "label": "13#2 / 模组 4：GND"},
+        {"id": "3", "label": "13#3 / 模组 2：DM"},
+        {"id": "4", "label": "13#4 / 模组 3：DP"}
+      ]
+    },
+    {
+      "id": "LED",
+      "name": "WS2812B 8 灯条",
+      "spec": "5V · 亮度 ≤ 50% · 330R 串联",
+      "pins": [
+        {"id": "5V", "label": "5V"}, {"id": "DIN", "label": "DIN（经 330R）"},
+        {"id": "GND", "label": "GND"}
+      ]
+    }
+  ],
+  "nets": [
+    {"from": "CORE.SCL", "to": "TFT.3", "label": "SCL / 26#23", "kind": "spi", "gauge": "26AWG"},
+    {"from": "CORE.SDA", "to": "TFT.4", "label": "MOSI / 26#19", "kind": "spi", "gauge": "26AWG"},
+    {"from": "CORE.DC", "to": "TFT.6", "label": "DC / 26#7", "kind": "gpio", "gauge": "26AWG"},
+    {"from": "CORE.RES", "to": "TFT.5", "label": "RES / 26#11", "kind": "gpio", "gauge": "26AWG"},
+    {"from": "CORE.GND", "to": "TFT.7", "label": "CS = GND（SPI1 独占）", "kind": "gnd", "gauge": "26AWG"},
+    {"from": "CORE.3V3", "to": "TFT.8", "label": "BL = 3V3（常亮）", "kind": "3v3", "gauge": "26AWG"},
+    {"from": "CORE.3V3", "to": "TFT.2", "label": "3V3 / 26#1", "kind": "3v3", "gauge": "26AWG"},
+    {"from": "CORE.GND", "to": "TFT.1", "label": "GND", "kind": "gnd", "gauge": "26AWG"},
+    {"from": "CORE.EA", "to": "EC11.A", "label": "EC11_A / 26#12", "kind": "gpio", "gauge": "26AWG"},
+    {"from": "CORE.EB", "to": "EC11.B", "label": "EC11_B / 26#26", "kind": "gpio", "gauge": "26AWG"},
+    {"from": "CORE.ESW", "to": "EC11.SW", "label": "EC11_SW / 26#16", "kind": "gpio", "gauge": "26AWG"},
+    {"from": "CORE.3V3", "to": "EC11.VCC", "label": "模块上拉供电", "kind": "3v3", "gauge": "26AWG"},
+    {"from": "CORE.GND", "to": "EC11.GND", "label": "GND", "kind": "gnd", "gauge": "26AWG"},
+    {"from": "PSU.USBC", "to": "CORE.PWR", "label": "USB-C 5V/3A 供电", "kind": "5v", "gauge": "20AWG 等效"},
+    {"from": "CORE.C5V", "to": "CAM.1", "label": "5V / 13#1", "kind": "5v", "gauge": "24AWG"},
+    {"from": "CORE.CGND", "to": "CAM.2", "label": "GND / 13#2", "kind": "gnd", "gauge": "24AWG"},
+    {"from": "CORE.CDM", "to": "CAM.3", "label": "USB_DM / 13#3", "kind": "uart", "gauge": "28AWG 双绞"},
+    {"from": "CORE.CDP", "to": "CAM.4", "label": "USB_DP / 13#4", "kind": "i2s", "gauge": "28AWG 双绞"},
+    {"from": "CORE.PC8", "to": "LED.DIN", "label": "26#15 → 330R → DIN", "kind": "pwm", "gauge": "26AWG"},
+    {"from": "CORE.5V", "to": "LED.5V", "label": "26#2 +5V", "kind": "5v", "gauge": "22AWG"},
+    {"from": "CORE.GND", "to": "LED.GND", "label": "GND", "kind": "gnd", "gauge": "22AWG"}
+  ],
+  "power_notes": [
+    "P0 无载板、无过孔、无自恢复保险丝：输入保护靠电源适配器自身，上电前必须用万用表逐网络通断复核，首次上电串一个 USB 电流表观察。",
+    "灯条 5V 从 26#2 取电，P0 限制亮度 ≤ 50%（约 200 mA）；若测试需要全亮，改从适配器经 Y 线直供灯条，禁止继续走排针。",
+    "13pin 方向红线：方形焊盘 pin1=5V 在最下，只用 #1/#2/#3/#4；旧 #10–#13 接法已作废。",
+    "EC11 必须使用带板上拉的模块；裸编码器无上拉会让 A/B 读不到。TFT 的 CS 与 BL 仍按固定接法（GND / 3V3），固件零改动。"
+  ]
+}

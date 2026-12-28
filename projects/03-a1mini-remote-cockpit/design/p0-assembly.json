@@ -1,0 +1,10 @@
+{
+ "schema": "fab-assembly-transforms/v1",
+ "units": "mm",
+ "coordinate_system": "Z up, +Y away from the user. P0 minimal set: 3 printed parts. 03 sleeve-boom sits on the A1 Z pillar (origin = sleeve centre). 04 zero3 horizontal plate sits directly on the boom pad top (pos [0,-90,3], world y -152..-28, z 3..6): boom holes at world (+-12,-56) land on sleeve pad_holes; Zero3 bosses at world x=+-25, y=-79/-34; the yaw turntable is at world (0,-133.5) (pivot hole + arc slot R14, +/-22 deg). 05 vertical plate is exported in assembled (standing) pose: its 40 wide x 38.5 deep foot block (y -152..-113.5, z 6..9; front flush with 04 plate edge) rides on the horizontal plate top (z 6); pivot hole (0,-133.5) and lock hole (0,-119.5, R14) align with the pivot hole and arc slot. Tighten both M3 bolts = friction lock; loosen = swing +/-20 deg (yaw) and retighten.",
+ "parts": [
+  {"file": "03-z-pillar-clamp.stl", "pos": [0, 0, 0]},
+  {"file": "04-zero3-horizontal.stl", "pos": [0, -90, 3]},
+  {"file": "../p0-posed/05-vertical-plate-posed.stl", "pos": [0, 0, 0]}
+ ]
+}

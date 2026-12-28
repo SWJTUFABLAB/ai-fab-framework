@@ -198,6 +198,20 @@ def build_panels() -> tuple[list[dict], dict]:
             "outline_mm": rounded_rectangle(105.0, 9.0, 117.0, 15.0, INNER_R_MM),
             "interface": {"fascia_bounds_mm": {"x": [40.0, 52.0], "y": [9.0, 15.0]}, "size_mm": [12.0, 6.0]},
         },
+        {
+            "id": "boom-mount-hole-left",
+            "cx_mm": 53.0,
+            "cy_mm": 63.5,
+            "d_mm": 3.4,
+            "interface": {"aligns_with": "sleeve-boom pad_hole at (-12, -56)"},
+        },
+        {
+            "id": "boom-mount-hole-right",
+            "cx_mm": 77.0,
+            "cy_mm": 63.5,
+            "d_mm": 3.4,
+            "interface": {"aligns_with": "sleeve-boom pad_hole at (+12, -56)"},
+        },
     ]
 
     panels = [
@@ -242,8 +256,8 @@ def build_panels() -> tuple[list[dict], dict]:
             "subassembly": "a1mini-front",
             "w_mm": 130.0,
             "h_mm": 97.0,
-            "thickness_mm": 2.0,
-            "material": "opaque_cast_acrylic",
+            "thickness_mm": 3.0,
+            "material": "plywood_3mm",
             "color_opacity": "opaque",
             "outline_mm": front_outline,
             "holes": front_holes,

@@ -1,0 +1,375 @@
+{
+ "language": "zh",
+ "title": "A1 mini 遥控舱 · P0 制造包",
+ "title_en": "A1 mini Remote Cockpit · P0 Fabrication Pack",
+ "subtitle": "3 件 FDM（Z 柱夹 + Zero3 水平板 + 元件竖直板）· 竖直板可左右摆 ±20°（yaw 转台 + 摩擦锁）· 免焊杜邦直连",
+ "case_id": "03-a1mini-remote-cockpit-p0",
+ "version": "P0 / 2026-12-27",
+ "stage": 5,
+ "stage_label": "P0 制造与实测",
+ "stage_summary": "本页只覆盖 P0：打印 3 件（Z 柱夹 + Zero3 水平板 + 元件竖直板），竖直板底部 40×38.5 脚块落在水平板转台上（枢轴孔 + 弧槽 R14 ±22°），2×M3 螺栓松紧可左右摆 ±20° 调视野、拧紧摩擦锁住；免焊接线、分级上电，然后进 5 人用户测试。不打印外壳、不做载板、不切激光板。",
+ "process": "hybrid",
+ "pending_actions": [
+  {
+   "text": "采购 EC11 模块（必须带板上拉）",
+   "source": "procurement"
+  },
+  {
+   "text": "Z 柱夹内孔 50.3 按立柱实测锉配",
+   "source": "measurement"
+  }
+ ],
+ "prd_summary": {
+  "goal": "P0 目标不是验证电路，而是验证需求：用免焊原型 + 现有外壳，先回答「用户是否看得懂、愿不愿用、会不会长期用」。载板推迟到需求冻结之后。",
+  "states": [
+   "BOOT 上电自检",
+   "IDLE 待机",
+   "PRINTING 打印中",
+   "REMOTE 远程会话",
+   "ALERT 异常告警"
+  ],
+  "scope_in": [
+   "3 件 FDM（Z 柱夹 + Zero3 水平板 + 元件竖直板）",
+   "竖直板 yaw 可调 ±20°（枢轴 + 弧槽 + 摩擦锁）",
+   "排针杜邦直连屏 / 灯条 / 编码器 / 摄像头",
+   "5 人用户测试 T1–T6"
+  ],
+  "scope_out": [
+   "不打印外壳壳体（结构最简）",
+   "不做自制载板与 PCB",
+   "不加保险丝/TVS、不长期通电",
+   "不做服务端与打印控制"
+  ]
+ },
+ "parts": [
+  {
+   "id": "clamp",
+   "name": "Z 柱夹 + 伸臂",
+   "stl": "../design/p0/03-z-pillar-clamp.stl",
+   "category": "printed",
+   "step": 1,
+   "process": "FDM PLA",
+   "qty": 1,
+   "note": "内孔 50.3 按立柱实测锉配到 50.0 · 横臂朝前托住 Zero3 水平板"
+  },
+  {
+   "id": "zerohorizontal",
+   "name": "Zero3 水平板（带 4 支撑柱 + yaw 弧槽转台）",
+   "stl": "../design/p0/04-zero3-horizontal.stl",
+   "category": "printed",
+   "step": 1,
+   "process": "FDM PLA（需支撑）",
+   "qty": 1,
+   "note": "130×124×8 · 底板 3mm + 4×Ø8 支撑柱 5mm（抬升 Zero3）· 4×Ø3.4 Zero3 M3 孔（中心距 50×45）· 2×Ø3.4 伸臂孔（世界 ±12,-56）· 转台枢轴孔 (0,-133.5) + 弧槽 R14 ±22°（绕枢轴，锁紧螺栓滑动）· 平躺打印"
+  },
+  {
+   "id": "verticalplate",
+   "name": "元件竖直板（带 yaw 转台脚块）",
+   "stl": "../design/p0-posed/05-vertical-plate-posed.stl",
+   "category": "printed",
+   "step": 1,
+   "process": "FDM PLA（需支撑）",
+   "qty": 1,
+   "note": "130×120×3 竖板 + 底部 40×38.5×3 脚块（脚块贴水平板上表面）· 5 个元件孔：TFT 29.3×35.58 / 镜头 Ø24 / 灯带 46×6 / EC11 Ø8 / USB 12×6 · 脚块 2×Ø3.4 孔（枢轴 (0,-133.5) + 锁紧 (0,-119.5)）· 松开两螺栓可左右摆 ±20°（摩擦锁）· 渲染用装配姿态（打印请用 design/p0/05-vertical-plate.stl）"
+  }
+ ],
+ "hardware_items": [
+  {
+   "name": "M3 热熔螺母 + M3×8 螺钉",
+   "spec": "4.0mm 底孔 · 8 套",
+   "qty": 8,
+   "category": "fasteners",
+   "step": 5
+  },
+  {
+   "name": "M2×6 自攻螺钉（摄像头）",
+   "spec": "M2×6",
+   "qty": 4,
+   "category": "fasteners",
+   "step": 5
+  },
+  {
+   "name": "EC11 编码器模块（带上拉）",
+   "spec": "5Pin 2.54 · 板上 10k",
+   "qty": 1,
+   "category": "electronics",
+   "step": 4
+  },
+  {
+   "name": "杜邦线 母-母 20cm",
+   "spec": "分色 20 根",
+   "qty": 20,
+   "category": "cables",
+   "step": 4
+  },
+  {
+   "name": "330Ω 串阻",
+   "spec": "1/4W",
+   "qty": 1,
+   "category": "electronics",
+   "step": 4
+  }
+ ],
+ "assembly_steps": [
+  {
+   "step": 1,
+   "title": "Z 柱夹锉配立柱",
+   "desc": "打印 03-z-pillar-clamp.stl（56×56×20，免支撑）。内孔 50.3 按 A1 mini Z 立柱实测锉配到 50.0，夹紧后不晃，横臂朝前。",
+   "parts": [
+    "clamp"
+   ]
+  },
+  {
+   "step": 2,
+   "title": "Zero3 水平板锁上伸臂",
+   "desc": "打印 04-zero3-horizontal.stl（130×124×8，平躺；boss 下方需支撑）。把板上 2×Ø3.4 伸臂孔（世界 ±12,-56）对准伸臂 pad 孔，2×M3×12 从下面穿过伸臂+水平板，螺母在板面上方拧紧。板上 4 个 Ø8 支撑柱（高 5mm）；Zero3 用 4×M3 螺丝穿过支撑柱孔锁住（中心距 50×45，Zero3 板中心世界 y=-56.5）。板前部世界 (0,-133.5) 有转台枢轴孔 + R14 弧槽（±22°）。",
+   "parts": [
+    "zerohorizontal"
+   ]
+  },
+  {
+   "step": 3,
+   "title": "竖直板脚块落到转台上（可左右摆 yaw、摩擦锁）",
+   "desc": "打印 05-vertical-plate.stl（130×120×3 + 底部 40×38.5×3 脚块，平躺，脚块穿床需支撑）。把竖直板立起：脚块贴水平板上表面（世界 z 6），脚块枢轴孔 (0,-133.5) 对准水平板枢轴孔，锁紧孔 (0,-119.5) 对准水平板弧槽。2×M3×12 从脚块上方穿入，穿过水平板，螺母在板下拧紧。松开两螺栓可左右摆 ±20° 调整视野，再拧紧靠摩擦锁定（枢轴螺栓定位置、锁紧螺栓压紧摩擦面）。",
+   "parts": [
+    "verticalplate"
+   ]
+  },
+  {
+   "step": 4,
+   "title": "装 5 个面板元件 + 免焊接线并分级上电",
+   "desc": "TFT 屏从竖直板背面穿过 TFT 孔（29.3×35.58），镜头从 Ø24 孔穿出，EC11 轴从 Ø8 孔穿出，灯条贴灯带孔（46×6）背侧，USB 线从 12×6 孔引出。按 p0-wiring.svg 接 21 网；万用表复核通断，再分级上电（L0~L4）。",
+   "parts": [
+    "verticalplate"
+   ]
+  }
+ ],
+ "assembly_json": "../design/p0-assembly.json",
+ "pcb": {
+  "mode": "cots_reference",
+  "title": "P0 不做载板：Zero 3 排针经杜邦线直连（载板设计已留档于 electronics/pcb/，需求冻结后再恢复）"
+ },
+ "wiring_svg": "p0-wiring.svg",
+ "wiring_manifest": "p0-wiring-manifest.json",
+ "bom_csv": "p0-bom.csv",
+ "pins": [
+  {
+   "pin": "26#23",
+   "signal": "SPI1_CLK",
+   "device": "TFT SCL",
+   "note": "SPI1 独占"
+  },
+  {
+   "pin": "26#19",
+   "signal": "SPI1_MOSI",
+   "device": "TFT SDA",
+   "note": ""
+  },
+  {
+   "pin": "26#7",
+   "signal": "PC9",
+   "device": "TFT DC",
+   "note": ""
+  },
+  {
+   "pin": "26#11",
+   "signal": "PC6",
+   "device": "TFT RES",
+   "note": ""
+  },
+  {
+   "pin": "26#1",
+   "signal": "3V3",
+   "device": "TFT VCC/BL + EC11 模块 VCC",
+   "note": "BL 固定 3V3，不做调光"
+  },
+  {
+   "pin": "26#20 / 26#25",
+   "signal": "GND",
+   "device": "公共地",
+   "note": "P0 全部地线汇流点"
+  },
+  {
+   "pin": "26#12",
+   "signal": "PC11",
+   "device": "EC11 A",
+   "note": "模块自带 10k 上拉"
+  },
+  {
+   "pin": "26#26",
+   "signal": "PC10",
+   "device": "EC11 B",
+   "note": ""
+  },
+  {
+   "pin": "26#16",
+   "signal": "PC15",
+   "device": "EC11 SW",
+   "note": ""
+  },
+  {
+   "pin": "26#15",
+   "signal": "PC8",
+   "device": "WS2812 DIN（经 330Ω）",
+   "note": "P0 直接 3.3V 数据"
+  },
+  {
+   "pin": "26#2",
+   "signal": "+5V",
+   "device": "WS2812 5V",
+   "note": "亮度 ≤ 50%，约 200mA"
+  },
+  {
+   "pin": "13#1",
+   "signal": "5V",
+   "device": "摄像头 5V",
+   "note": "方形焊盘 pin1 在最下"
+  },
+  {
+   "pin": "13#2",
+   "signal": "GND",
+   "device": "摄像头 GND",
+   "note": ""
+  },
+  {
+   "pin": "13#3",
+   "signal": "USB2_DM",
+   "device": "摄像头 DM",
+   "note": "只用 #1–#4"
+  },
+  {
+   "pin": "13#4",
+   "signal": "USB2_DP",
+   "device": "摄像头 DP",
+   "note": "旧 #10–#13 接法作废"
+  }
+ ],
+ "checklist": [
+  {
+   "gate": "G1",
+   "item": "3 件打印件过 DFM（单连通壳体、0 开口、0 微零件）"
+  },
+  {
+   "gate": "G2",
+   "item": "打印首件实测：Z 柱夹 50.0 配合不晃；水平板 4 支撑柱高 5mm、Zero3 孔距 50×45 对位"
+  },
+  {
+   "gate": "G3",
+   "item": "90° 转台实测：竖直板脚块贴水平板，2×M3 螺栓松紧可左右摆 ±20°、拧紧摩擦锁住不晃，五元件孔与屏/镜头/灯带/旋钮/USB 对位"
+  },
+  {
+   "gate": "G4",
+   "item": "免焊接线逐网通断 + L0–L4 分级上电全部通过"
+  },
+  {
+   "gate": "G5",
+   "item": "装壳后复测 L1–L3 通过，且竖直板（元件板）与水平板（Zero3）不拉扯线束"
+  }
+ ],
+ "manufacturing_plan": {
+  "can_start_now": [
+   "打印 03 Z 柱夹 → 按立柱实测锉配内孔",
+   "打印 04 Zero3 水平板（需支撑）→ 检查 4 个支撑柱高度、枢轴孔与弧槽",
+   "打印 05 元件竖直板（平躺，脚块需支撑）→ 检查 5 个元件孔与脚块两孔"
+  ],
+  "gated_items": [
+   "免焊接线与上电（需 EC11 带上拉模块到货）",
+   "5 人用户测试（需 G1–G5 全过）"
+  ],
+  "print_jobs": [
+   {
+    "name": "03 Z 柱夹与伸臂",
+    "stl": "../design/p0/03-z-pillar-clamp.stl",
+    "material": "PLA",
+    "orientation": "与 Stage 3 套筒同姿态",
+    "settings": "0.2mm 层高 / 3 壁 / 15% 填充 / 免支撑",
+    "qty": 1
+   },
+   {
+    "name": "04 Zero3 水平板（4 支撑柱 + yaw 转台弧槽）",
+    "stl": "../design/p0/04-zero3-horizontal.stl",
+    "material": "PLA",
+    "orientation": "板面平贴床，支撑柱朝上",
+    "settings": "0.2mm 层高 / 3 壁 / 15% 填充 / 需支撑（boss 底面 annulus）",
+    "qty": 1
+   },
+   {
+    "name": "05 元件竖直板（带 yaw 转台脚块）",
+    "stl": "../design/p0/05-vertical-plate.stl",
+    "material": "PLA",
+    "orientation": "板面平贴床，脚块立起（脚块跨过床面，需支撑；建议降速 50% 或加 brim）",
+    "settings": "0.2mm 层高 / 3 壁 / 15% 填充 / 需支撑（脚块部分）",
+    "qty": 1
+   }
+  ],
+  "bringup_steps": [
+   "L0 只插 Zero 3，确认能登录",
+   "L1 接屏 + 旋钮，确认出图与翻页",
+   "L2 接灯条（≤50% 亮度），串 USB 电流表看 ≤1.2A",
+   "L3 接摄像头，确认 /dev/video* 与局域网 MJPEG",
+   "L4 装壳后重跑 L1–L3，重点查排线受力"
+  ]
+ },
+ "downloads": [
+  {
+   "label": "P0 制造计划（照单加工）",
+   "href": "p0-manufacturing-plan.md",
+   "kind": "doc"
+  },
+  {
+   "label": "P0 用户测试计划",
+   "href": "p0-user-test-plan.md",
+   "kind": "doc"
+  },
+  {
+   "label": "整机 Stage 3 驾驶舱（载板留档）",
+   "href": "../guide/index.html",
+   "kind": "doc"
+  },
+  {
+   "label": "一页纸 PRD（含 P0 阶段策略）",
+   "href": "../prd.md",
+   "kind": "doc"
+  },
+  {
+   "label": "STL 03 Z 柱夹伸臂（打印方向）",
+   "href": "../design/p0/03-z-pillar-clamp.stl",
+   "kind": "stl"
+  },
+  {
+   "label": "STL 04 Zero3 水平板（130×124，带 4 支撑柱 + yaw 转台弧槽，需支撑）",
+   "href": "../design/p0/04-zero3-horizontal.stl",
+   "kind": "stl"
+  },
+  {
+   "label": "STL 05 元件竖直板（打印姿态，带 yaw 转台脚块）",
+   "href": "../design/p0/05-vertical-plate.stl",
+   "kind": "stl"
+  },
+  {
+   "label": "STL 05 元件竖直板（装配姿态，供 3D 检视）",
+   "href": "../design/p0-posed/05-vertical-plate-posed.stl",
+   "kind": "stl"
+  },
+  {
+   "label": "装配坐标表 p0-assembly.json",
+   "href": "../design/p0-assembly.json",
+   "kind": "doc"
+  },
+  {
+   "label": "DFM 四视图体检",
+   "href": "../guide/_qa_shots/dfm-multiview.png",
+   "kind": "img"
+  },
+  {
+   "label": "整机 Stage 3 驾驶舱（载板/多件留档）",
+   "href": "../guide/index.html",
+   "kind": "page"
+  },
+  {
+   "label": "一页纸 PRD（含 P0 阶段策略）",
+   "href": "../guide/doc-prd.html",
+   "kind": "doc"
+  }
+ ]
+}

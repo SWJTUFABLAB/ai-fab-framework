@@ -266,12 +266,12 @@
       "subassembly": "a1mini-front",
       "w_mm": 130.0,
       "h_mm": 97.0,
-      "thickness_mm": 2.0,
-      "material": "opaque_cast_acrylic",
+      "thickness_mm": 3.0,
+      "material": "plywood_3mm",
       "color_opacity": "opaque",
       "fascia_datum": "local_x = fascia_x + 65; local_y = fascia_y",
       "outer_corner_radius_mm": 1.5,
-      "hole_count": 5,
+      "hole_count": 7,
       "holes": [
         {
           "fascia_center_mm": [
@@ -333,6 +333,14 @@
             6.0
           ],
           "id": "usb-service-aperture"
+        },
+        {
+          "aligns_with": "sleeve-boom pad_hole at (-12, -56)",
+          "id": "boom-mount-hole-left"
+        },
+        {
+          "aligns_with": "sleeve-boom pad_hole at (+12, -56)",
+          "id": "boom-mount-hole-right"
         }
       ],
       "svg": "03-front-panel.svg",
@@ -396,6 +404,20 @@
       "role": "inner_cut",
       "kerf_side": "in",
       "compensation_status": "not_baked__cam_after_first_article"
+    },
+    {
+      "id": "03-front-panel-boom-mount-hole-left",
+      "part": "03-front-panel",
+      "role": "inner_cut",
+      "kerf_side": "in",
+      "compensation_status": "not_baked__cam_after_first_article"
+    },
+    {
+      "id": "03-front-panel-boom-mount-hole-right",
+      "part": "03-front-panel",
+      "role": "inner_cut",
+      "kerf_side": "in",
+      "compensation_status": "not_baked__cam_after_first_article"
     }
   ],
   "exports": {
@@ -444,21 +466,21 @@
         "part": "03-front-panel",
         "svg": "03-front-panel.svg",
         "svg_layer_counts": {
-          "inner_cut": 5,
+          "inner_cut": 7,
           "outer_cut": 1,
           "engrave": 7
         },
         "stl": "03-front-panel.stl",
-        "stl_triangle_count": 1104,
+        "stl_triangle_count": 1624,
         "stl_bbox_mm": [
           0.0,
           0.0,
           0.0,
           130.0,
           97.0,
-          2.0
+          3.0
         ],
-        "stl_volume_mm3": 21436.634
+        "stl_volume_mm3": 32100.564
       }
     ],
     "assembly_stl": "laser-panels-assembly.stl",
@@ -474,7 +496,7 @@
     "assembly_thickness_by_part_mm": {
       "01-tft-window": 2.0,
       "02-light-guide": 3.0,
-      "03-front-panel": 2.0
+      "03-front-panel": 3.0
     },
     "nesting": [
       {
@@ -485,7 +507,7 @@
         "sheet_index": 1,
         "svg": "nesting-300x200.svg",
         "layer_counts": {
-          "inner_cut": 5,
+          "inner_cut": 7,
           "outer_cut": 3,
           "engrave": 63
         },
@@ -518,7 +540,7 @@
         "sheet_index": 1,
         "svg": "nesting-600x400.svg",
         "layer_counts": {
-          "inner_cut": 5,
+          "inner_cut": 7,
           "outer_cut": 3,
           "engrave": 63
         },

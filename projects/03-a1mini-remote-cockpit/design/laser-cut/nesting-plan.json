@@ -137,7 +137,7 @@
       "sheet_index": 1,
       "svg": "nesting-300x200.svg",
       "layer_counts": {
-        "inner_cut": 5,
+        "inner_cut": 7,
         "outer_cut": 3,
         "engrave": 63
       },
@@ -170,7 +170,7 @@
       "sheet_index": 1,
       "svg": "nesting-600x400.svg",
       "layer_counts": {
-        "inner_cut": 5,
+        "inner_cut": 7,
         "outer_cut": 3,
         "engrave": 63
       },
