@@ -3162,7 +3162,7 @@ html[data-theme="dark"] .fc-iss-warn {{ color: #FCD34D; }}
           <div id="kinHud" class="hud kin-hud" style="display:none;flex-wrap:wrap;gap:8px;align-items:center;"></div>
           <div class="hud">
             <label>爆炸 <input id="explodeRange" type="range" min="0" max="100" value="0" style="width:74px;vertical-align:middle;"></label>
-            <select id="explodeMode" title="爆炸展开方向"><option value="axial">Z 轴向</option><option value="radial">径向</option></select>
+            <select id="explodeMode" title="爆炸展开方向"><option value="axial">智能轴向</option><option value="radial">径向</option></select>
             <label title="全局不透明度">透明 <input id="opacityRange" type="range" min="15" max="100" value="100" style="width:52px;vertical-align:middle;"></label>
             <button id="btnEdges" type="button" class="on" title="快捷键 E">棱线</button>
             <button id="btnGhost" type="button">幽灵</button>
@@ -3556,7 +3556,46 @@ CTX_VOLS.forEach((v, idx) => {{
 }});
 const ALL_3D = [...PARTS, ...CTX_VOLS];
 const gCenter = [(gMin[0]+gMax[0])/2, (gMin[1]+gMax[1])/2, (gMin[2]+gMax[2])/2];
-const gSpan = Math.max(20, Math.hypot(gMax[0]-gMin[0], gMax[1]-gMin[1], gMax[2]-gMin[2]));
+const gSize = [Math.max(1, gMax[0]-gMin[0]), Math.max(1, gMax[1]-gMin[1]), Math.max(1, gMax[2]-gMin[2])];
+const gSpan = Math.max(20, Math.hypot(gSize[0], gSize[1], gSize[2]));
+const autoExplodeAxis = (gSize[1] < Math.min(gSize[0], gSize[2]) * 0.45) ? 1 : ((gSize[0] < Math.min(gSize[1], gSize[2]) * 0.45) ? 0 : 2);
+(function computeExplodeLayerRanks() {{
+  const dirGroups = new Map();
+  ALL_3D.forEach(it => {{
+    if (!it.explode_dir || !Array.isArray(it.explode_dir) || it.explode_dir.length < 3) return;
+    const dx = Number(it.explode_dir[0]) || 0, dy = Number(it.explode_dir[1]) || 0, dz = Number(it.explode_dir[2]) || 0;
+    const mag = Math.hypot(dx, dy, dz);
+    if (mag < 1e-4) return;
+    const ux = dx / mag, uy = dy / mag, uz = dz / mag;
+    const key = `${{ux.toFixed(2)}},${{uy.toFixed(2)}},${{uz.toFixed(2)}}`;
+    if (!dirGroups.has(key)) dirGroups.set(key, {{ u: [ux, uy, uz], items: [] }});
+    dirGroups.get(key).items.push({{ it, mag }});
+  }});
+  dirGroups.forEach(grp => {{
+    if (grp.items.length < 2) return;
+    const mags = grp.items.map(x => x.mag);
+    if (Math.max(...mags) - Math.min(...mags) > 0.05) return; // preserve explicit staggered magnitudes
+    const [ux, uy, uz] = grp.u;
+    const scored = grp.items.map(({{ it }}) => {{
+      const proj = (it.center[0] - gCenter[0]) * ux + (it.center[1] - gCenter[1]) * uy + (it.center[2] - gCenter[2]) * uz;
+      return {{ it, proj }};
+    }}).sort((a, b) => a.proj - b.proj);
+    const layers = [];
+    scored.forEach(entry => {{
+      if (!layers.length || Math.abs(entry.proj - layers[layers.length - 1].proj) >= 0.5) {{
+        layers.push({{ proj: entry.proj, members: [entry.it] }});
+      }} else {{
+        layers[layers.length - 1].members.push(entry.it);
+      }}
+    }});
+    if (layers.length < 2) return;
+    const K = layers.length;
+    layers.forEach((layer, r) => {{
+      const scale = 0.40 + r * (0.90 / (K - 1));
+      layer.members.forEach(it => {{ it._explodeRankScale = scale; }});
+    }});
+  }});
+}})();
 
 let matrixSpan = gSpan;
 function recomputeMatrixLayout(includeCtx) {{
@@ -3651,24 +3690,41 @@ function getItemShift(it) {{
   if (soloId === it.id) return [it.offset[0], it.offset[1], it.offset[2]];
   if (matrixMode) return it.matrixShift || [0,0,0];
   if (explode <= 1e-4) return [it.offset[0], it.offset[1], it.offset[2]];
-  if (it.explode_dir && Array.isArray(it.explode_dir)) {{
-    const s = explode * gSpan * 0.45;
-    return [it.offset[0] + it.explode_dir[0]*s, it.offset[1] + it.explode_dir[1]*s, it.offset[2] + it.explode_dir[2]*s];
-  }}
+  const hasDir = !!(it.explode_dir && Array.isArray(it.explode_dir) && it.explode_dir.length >= 3);
+  const rankMult = it._explodeRankScale || 1.0;
   if (explodeMode === 'axial') {{
-    const dz = (it.center[2] - gCenter[2]);
-    const zBoost = dz * explode * 1.15 + (it._isCtx ? 0 : (it._idx - PARTS.length / 2) * explode * Math.max(2.5, gSpan * 0.035));
-    return [
+    if (hasDir) {{
+      const s = explode * gSpan * 0.45 * rankMult;
+      return [it.offset[0] + it.explode_dir[0]*s, it.offset[1] + it.explode_dir[1]*s, it.offset[2] + it.explode_dir[2]*s];
+    }}
+    const ax = autoExplodeAxis;
+    const sh = [
       it.offset[0] + (it.center[0] - gCenter[0]) * explode * 0.14,
       it.offset[1] + (it.center[1] - gCenter[1]) * explode * 0.14,
-      it.offset[2] + zBoost
+      it.offset[2] + (it.center[2] - gCenter[2]) * explode * 0.14
+    ];
+    const da = (it.center[ax] - gCenter[ax]);
+    sh[ax] = it.offset[ax] + da * explode * 1.15 + (it._isCtx ? 0 : (it._idx - PARTS.length / 2) * explode * Math.max(2.5, gSpan * 0.035));
+    return sh;
+  }}
+  // Radial mode: never short-circuited by explode_dir; combines radial spread with thin-axis layer separation
+  if (hasDir) {{
+    const s = explode * gSpan * 0.36 * rankMult;
+    return [
+      it.offset[0] + (it.center[0] - gCenter[0]) * explode * 0.35 + it.explode_dir[0]*s,
+      it.offset[1] + (it.center[1] - gCenter[1]) * explode * 0.35 + it.explode_dir[1]*s,
+      it.offset[2] + (it.center[2] - gCenter[2]) * explode * 0.35 + it.explode_dir[2]*s
     ];
   }}
-  return [
+  const rad = [
     it.offset[0] + (it.center[0] - gCenter[0]) * explode * 0.75,
     it.offset[1] + (it.center[1] - gCenter[1]) * explode * 0.75,
     it.offset[2] + (it.center[2] - gCenter[2]) * explode * 0.75
   ];
+  if (gSize[autoExplodeAxis] < gSpan * 0.25) {{
+    rad[autoExplodeAxis] += (it.center[autoExplodeAxis] - gCenter[autoExplodeAxis]) * explode * 1.6;
+  }}
+  return rad;
 }}
 function getItemWorldCenter(it) {{
   const sh = getItemShift(it), b = it.bbox;

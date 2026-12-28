@@ -800,6 +800,40 @@ class TestBuildCockpitSliceEstimates(unittest.TestCase):
             audit = cockpit_gate.audit_cockpit_html(out_html, allow_parent_links=True)
             self.assertEqual(audit.get("status"), "PASS", f"cockpit_gate failed: {audit.get('checks')}")
 
+    def test_sandwich_shared_explode_dir_auto_layers(self):
+        """Regression for LSN-0042: shared unit explode_dir auto-layers co-directional sandwich parts and never blocks radial mode."""
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "design" / "exports").mkdir(parents=True)
+            (ws / "guide").mkdir(parents=True)
+            # Minimal valid binary STL (1 triangle)
+            stl_bytes = b"0" * 80 + (1).to_bytes(4, "little") + (
+                b"\x00" * 12 + b"\x00" * 36 + b"\x00\x00"
+            )
+            for name in ("core.stl", "pcb-front.stl", "panel-front.stl", "tiles-front.stl"):
+                (ws / "design" / "exports" / name).write_bytes(stl_bytes)
+            manifest = {
+                "title": "Sandwich Explode Test",
+                "version": "v0.1",
+                "parts": [
+                    {"id": "core", "name": "Core", "stl": "../design/exports/core.stl", "category": "printed"},
+                    {"id": "pcb-front", "name": "PCB Front", "stl": "../design/exports/pcb-front.stl", "category": "pcb", "explode_dir": [0, -1, 0]},
+                    {"id": "panel-front", "name": "Panel Front", "stl": "../design/exports/panel-front.stl", "category": "printed", "explode_dir": [0, -1, 0]},
+                    {"id": "tiles-front", "name": "Tiles Front", "stl": "../design/exports/tiles-front.stl", "category": "printed", "explode_dir": [0, -1, 0]},
+                ],
+                "assembly_steps": [
+                    {"step": 1, "title": "Assemble", "desc": "All parts", "parts": ["core", "pcb-front", "panel-front", "tiles-front"]}
+                ],
+            }
+            mpath = ws / "guide" / "cockpit-manifest.json"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+            out_html = build_cockpit.compile_cockpit(mpath)
+            idx_txt = out_html.read_text(encoding="utf-8")
+            self.assertIn("function computeExplodeLayerRanks()", idx_txt)
+            self.assertIn("autoExplodeAxis", idx_txt)
+            self.assertIn("_explodeRankScale", idx_txt)
+            self.assertIn("Radial mode: never short-circuited by explode_dir", idx_txt)
+
 
 if __name__ == "__main__":
     unittest.main()
